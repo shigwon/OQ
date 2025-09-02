@@ -91,5 +91,4 @@ style: 세미콜론 누락 및 공백 정리
    → `main`에서 `hotfix/이슈명` 브랜치 생성  
    → 수정 후 `main` + `develop`에 각각 merge
 
-5. 
 ---
