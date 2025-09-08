@@ -1,0 +1,132 @@
+# ===========================================================
+# Claude Code AI 관련 파일
+# ===========================================================
+# Claude AI 설정 파일 및 디렉토리
+.claude/
+claude.md
+
+# ===========================================================
+# 환경 변수 및 보안 설정
+# ===========================================================
+# 환경 변수 파일 (데이터베이스, 이메일, JWT 설정 등)
+.env
+
+# ===========================================================
+# IntelliJ IDEA 설정 파일
+# ===========================================================
+# 개인 작업환경 설정 파일들
+/shelf/
+/workspace.xml
+/mavenHomeManager.xml
+
+# HTTP 클라이언트 요청 파일
+/httpRequests/
+
+# 데이터소스 로컬 저장소 파일들
+/dataSources/
+/dataSources.local.xml
+
+# 사용자별 설정 파일들
+.idea/**/workspace.xml
+.idea/**/tasks.xml
+.idea/**/usage.statistics.xml
+.idea/**/dictionaries
+.idea/**/shelf
+
+# AWS 사용자별 설정
+.idea/**/aws.xml
+
+# 자동 생성 파일들
+.idea/**/contentModel.xml
+
+# 민감하거나 자주 변경되는 파일들
+.idea/**/dataSources/
+.idea/**/dataSources.ids
+.idea/**/dataSources.local.xml
+.idea/**/sqlDataSources.xml
+.idea/**/dynamic.xml
+.idea/**/uiDesigner.xml
+.idea/**/dbnavigator.xml
+
+# Gradle 관련 IDE 설정
+.idea/**/gradle.xml
+.idea/**/libraries
+
+# 프로젝트 파일 형식 관련
+*.iws
+
+# IntelliJ 출력 디렉토리
+out/
+
+# 플러그인별 설정 파일들
+.idea_modules/
+atlassian-ide-plugin.xml
+.idea/replstate.xml
+.idea/sonarlint/
+.idea/**/sonarlint/
+.idea/**/sonarIssues.xml
+.idea/**/markdown-navigator.xml
+.idea/**/markdown-navigator-enh.xml
+.idea/**/markdown-navigator/
+.idea/$CACHE_FILE$
+.idea/codestream.xml
+.idea/**/azureSettings.xml
+
+# 에디터 기반 REST 클라이언트
+.idea/httpRequests
+
+# MongoDB 탐색기 플러그인
+.idea/**/mongoSettings.xml
+
+# Android Studio 3.1+ 직렬화된 캐시 파일
+.idea/caches/build_file_checksums.ser
+
+# Crashlytics 플러그인 (Android Studio와 IntelliJ용)
+com_crashlytics_export_strings.xml
+crashlytics.properties
+crashlytics-build.properties
+fabric.properties
+
+# CMake 빌드 디렉토리
+cmake-build-*/
+
+# ===========================================================
+# Gradle 빌드 시스템
+# ===========================================================
+# Gradle 캐시 및 빌드 디렉토리
+.gradle
+**/build/
+!src/**/build/
+
+# Gradle GUI 설정
+gradle-app.setting
+
+# Gradle 래퍼 JAR 파일 (보통 무시되지만 이 파일은 유지)
+!gradle-wrapper.jar
+
+# Gradle 래퍼 속성 파일
+!gradle-wrapper.properties
+
+# 프로젝트 캐시
+.gradletasknamecache
+
+# Eclipse Gradle 플러그인 생성 파일들
+.project
+.classpath
+
+# 자바 힙 덤프 파일
+*.hprof
+
+# ===========================================================
+# 기타 자동 가져오기 관련 (필요시 주석 해제)
+# ===========================================================
+# Gradle 또는 Maven 자동 가져오기 사용 시,
+# 모듈 파일들은 자동 재생성되므로 제외할 수 있습니다.
+# .idea/artifacts
+# .idea/compiler.xml
+# .idea/jarRepositories.xml
+# .idea/modules.xml
+# .idea/*.iml
+# .idea/modules
+# *.iml
+# *.ipr
