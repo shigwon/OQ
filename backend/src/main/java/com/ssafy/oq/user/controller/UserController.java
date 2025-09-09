@@ -1,5 +1,6 @@
 package com.ssafy.oq.user.controller;
 
+import com.ssafy.oq.image.service.ImageUploadService;
 import com.ssafy.oq.user.dto.*;
 import com.ssafy.oq.user.entity.User;
 import com.ssafy.oq.user.service.EmailService;
@@ -27,6 +28,7 @@ public class UserController {
     
     private final UserService userService;
     private final EmailService emailService;
+    private final ImageUploadService imageUploadService;
     
     @PostMapping("/signup")
     @Operation(summary = "회원가입", description = "새로운 사용자를 등록합니다. 이메일 인증이 필요합니다.")
@@ -94,6 +96,13 @@ public class UserController {
     public ResponseEntity<UserResponseDto> getMyInfo(@AuthenticationPrincipal User user) {
         log.info("내 정보 조회 요청: {}", user.getLoginId());
         UserResponseDto userResponse = UserResponseDto.fromEntity(user);
+        
+        // 모델 이미지 URL 처리 (현재는 원본 URL 유지)
+        if (userResponse.getModelImg() != null && !userResponse.getModelImg().isEmpty()) {
+            String publicUrl = imageUploadService.createPublicAccessibleUrl(userResponse.getModelImg());
+            userResponse.setModelImg(publicUrl);
+        }
+        
         return ResponseEntity.ok(userResponse);
     }
     
