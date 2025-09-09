@@ -228,6 +228,19 @@ public class UserService {
     }
     
     /**
+     * 사용자 모델 이미지 업데이트
+     */
+    public void updateModelImage(Integer userId, String imageUrl) {
+        log.info("사용자 모델 이미지 업데이트: userId = {}, imageUrl = {}", userId, imageUrl);
+        
+        User user = findUserByUserId(userId);
+        user.setModelImg(imageUrl);
+        userRepository.save(user);
+        
+        log.info("사용자 모델 이미지 업데이트 완료: userId = {}", userId);
+    }
+    
+    /**
      * 중복 사용자 검증
      */
     private void validateDuplicateUser(SignUpRequestDto signUpRequestDto) {
