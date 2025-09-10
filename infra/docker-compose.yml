@@ -71,11 +71,11 @@ services:
     networks:
       - oq-network
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
+      test: ["CMD", "curl", "-f", "http://localhost:8080/swagger-ui.html"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 25s
 
   frontend:
     build:
