@@ -12,7 +12,7 @@ pipeline {
   }
 
   stages {
-	  // Compose Down (optional)
+    // Compose Down (optional)
     stage('모든 컨테이너 종료') {
       when { expression { return params.DOCKER_DOWN } }
       steps {
@@ -47,7 +47,7 @@ pipeline {
       }
     }
 
-		// Pre-Clean (optional)
+    // Pre-Clean (optional)
     stage('기존 폴더 삭제 및 재 빌드') {
       when { expression { return !params.DOCKER_DOWN && params.CLEAN_WORKSPACE } }
       steps {
@@ -56,13 +56,13 @@ pipeline {
       }
     }
 
-		// hello world !!
+    // hello world !!
     stage('Hello World !') {
       when { expression { return !params.DOCKER_DOWN } }
       steps { echo 'Hello World' }
     }
 
-		// Clone release branch from GitLab
+    // Clone release branch from GitLab
     stage('GitLab에서 release 브랜치 Clone') {
       when { expression { return !params.DOCKER_DOWN } }
       steps {
@@ -78,7 +78,7 @@ pipeline {
       }
     }
 
-		// Inject .env from Jenkins Credential
+    // Inject .env from Jenkins Credential
     stage('.env 파일 삽입') {
       when { expression { return !params.DOCKER_DOWN } }
       steps {
@@ -93,129 +93,33 @@ pipeline {
       }
     }
 
-		// Build & Deploy
-    stage('빌드 & 배포') {
-      when { expression { return !params.DOCKER_DOWN } }
-      steps {
-        echo '[INFO] Docker Compose로 전체 시스템을 빌드하고 배포합니다.'
-        sh '''
-          set -e
-          cd infra
-
-          # 기존 컨테이너 정리
-          docker compose down || true
-
-          # 전체 서비스 빌드 및 시작 (Frontend 컨테이너가 npm build 수행)
-          echo "[INFO] Frontend 빌드 및 전체 서비스 시작..."
-          docker compose up -d --build --quiet-pull
-
-          # 빌드 완료 대기
-          echo "[INFO] Frontend 빌드 완료 확인..."
-          sleep 20
-
-          # 서비스 상태 확인
-          echo "[INFO] 서비스 상태 확인:"
-          docker compose ps
-
-          # nginx 헬스체크 대기
-          echo "[INFO] nginx 헬스체크 대기 중..."
-          timeout 120 sh -c 'until docker compose ps | grep nginx | grep -q healthy; do sleep 5; done' || echo "[WARN] nginx 헬스체크 타임아웃"
-
-          # 최종 상태 확인
-          echo "[INFO] 배포 완료! 최종 서비스 상태:"
-          docker compose ps
-          docker compose logs nginx --tail=10
-        '''
-      }
-    }
-  }
-
-  post {
-    always {
-      echo (params.DOCKER_DOWN ? 'down만 수행하고 종료합니다.' : '파이프라인 실행을 종료합니다.')
-    }
-
-    // 아래 스테이지들은 DOCKER_DOWN=false 일 때만 실행
-    // Pre-Clean & Reset
-    stage('컨테이너/이미지/볼륨 제거') {
-      when { expression { return !params.DOCKER_DOWN && params.CLEAN_REBUILD } }
-      steps {
-        echo '[옵션] 완전 초기화: 워크스페이스/컨테이너/이미지/볼륨 정리'
-        cleanWs()
-        sh '''
-          set +e
-          if [ -d infra ]; then
-            cd infra
-            docker compose down -v --rmi all --remove-orphans || true
-          fi
-          set -e
-        '''
-      }
-    }
-
-		// Pre-Clean (optional)
-    stage('기존 폴더 삭제 및 재 빌드') {
-      when { expression { return !params.DOCKER_DOWN && params.CLEAN_WORKSPACE } }
-      steps {
-        echo '요청에 따라 빌드 시작 전에 워크스페이스를 정리합니다.'
-        cleanWs()
-      }
-    }
-
-		// hello world !!
-    stage('Hello World !') {
-      when { expression { return !params.DOCKER_DOWN } }
-      steps { echo 'Hello World' }
-    }
-
-		// Clone release branch from GitLab
-    stage('GitLab에서 release 브랜치 Clone') {
-      when { expression { return !params.DOCKER_DOWN } }
-      steps {
-        checkout([
-          $class: 'GitSCM',
-          branches: [[name: '*/release']],
-          userRemoteConfigs: [[
-            url: 'https://lab.ssafy.com/s13-bigdata-dist-sub1/S13P21C202.git',
-            credentialsId: 'gitlab_token_username_with_password'
-          ]],
-          extensions: [[$class: 'CloneOption', depth: 1, noTags: true, shallow: true]]
-        ])
-      }
-    }
-
-		// Inject .env from Jenkins Credential
-    stage('.env 파일 삽입') {
-      when { expression { return !params.DOCKER_DOWN } }
-      steps {
-        withCredentials([file(credentialsId: 'ENV_FILE', variable: 'ENV_FILE')]) {
-          sh '''
-            set -e
-            cp "$ENV_FILE" infra/.env
-            chmod 600 infra/.env
-            echo "[INFO] /infra/.env injected for docker compose"
-          '''
-        }
-      }
-    }
-
-		// Frontend Build
+    // Frontend Build
     stage('Frontend 빌드') {
       when { expression { return !params.DOCKER_DOWN } }
+      agent {
+        docker {
+          image 'node:20-alpine'
+          reuseNode true
+        }
+      }
       steps {
         echo '[INFO] Frontend 빌드를 시작합니다.'
-        sh '''
-          set -e
-          cd frontend
-          npm ci
-          npm run build
-          echo "[INFO] Frontend build completed in frontend/dist"
-          ls -la dist/
-        '''
+        dir('frontend') {
+          withNPM(npmrcConfig: 'node-js') {
+            sh '''
+              echo "Node version: $(node --version)"
+              echo "NPM version: $(npm --version)"
+              npm ci
+              npm run build
+              echo "[INFO] Frontend build completed in frontend/dist"
+              ls -la dist/
+            '''
+          }
+        }
       }
     }
 
-		// Build & Test
+    // Build & Test
     stage('빌드 & 테스트') {
       when { expression { return !params.DOCKER_DOWN } }
       steps {
@@ -226,18 +130,18 @@ pipeline {
           # dist 폴더 확인
           echo "[INFO] Frontend dist 폴더 확인:"
           ls -la ../frontend/dist/
-          
+
           # nginx 정지 (기존 캐시 제거)
           docker compose stop nginx || true
-          
+
           # 전체 서비스 시작
           docker compose up -d --quiet-pull
-          
+
           # 서비스 상태 확인
           echo "[INFO] 서비스 상태 확인 중..."
           sleep 10
           docker compose ps
-          
+
           # nginx 헬스체크 대기
           echo "[INFO] nginx 헬스체크 대기 중..."
           timeout 60 sh -c 'until docker compose ps | grep nginx | grep -q healthy; do sleep 2; done' || echo "[WARN] nginx 헬스체크 타임아웃"
