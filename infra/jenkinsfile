@@ -96,16 +96,26 @@ pipeline {
 		// Frontend Build
     stage('Frontend 빌드') {
       when { expression { return !params.DOCKER_DOWN } }
+      agent {
+        docker {
+          image 'node:20-alpine'
+          reuseNode true
+        }
+      }
       steps {
         echo '[INFO] Frontend 빌드를 시작합니다.'
-        sh '''
-          set -e
-          cd frontend
-          npm ci
-          npm run build
-          echo "[INFO] Frontend build completed in frontend/dist"
-          ls -la dist/
-        '''
+        dir('frontend') {
+          withNPM(npmrcConfig: 'node-js') {
+            sh '''
+              echo "Node version: $(node --version)"
+              echo "NPM version: $(npm --version)"
+              npm ci
+              npm run build
+              echo "[INFO] Frontend build completed in frontend/dist"
+              ls -la dist/
+            '''
+          }
+        }
       }
     }
 
