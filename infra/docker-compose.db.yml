@@ -11,13 +11,14 @@ services:
       MYSQL_USER: ${DB_USERNAME:-ssafy}
       MYSQL_PASSWORD: ${DB_PASSWORD:-ssafy}
     ports:
-      - "3307:3307"
+      - "3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     networks:
       - oq-network
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
       timeout: 20s
       retries: 10
 
@@ -43,4 +44,4 @@ volumes:
 
 networks:
   oq-network:
-    driver: bridge
+    external: true

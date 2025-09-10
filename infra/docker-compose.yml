@@ -26,9 +26,6 @@ services:
       AWS_S3_BUCKET_NAME: ${AWS_S3_BUCKET_NAME}
       AWS_S3_MODEL_IMG_FOLDER: ${AWS_S3_MODEL_IMG_FOLDER}
       AWS_REGION: ${AWS_REGION:-ap-northeast-2}
-    external_links:
-      - oq-mysql:mysql
-      - oq-redis:redis
     networks:
       - oq-network
     healthcheck:
