@@ -41,7 +41,7 @@ services:
   backend:
     build:
       context: ../backend
-      dockerfile: ../backend/Dockerfile
+      dockerfile: Dockerfile
     container_name: oq-backend
     restart: unless-stopped
     ports:
