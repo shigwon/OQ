@@ -23,10 +23,10 @@ public class ImageUploadService {
     private final S3Client s3Client;
     private final ImageSecurityValidator imageSecurityValidator;
 
-    @Value("${AWS_S3_BUCKET_NAME}")
+    @Value("${aws.s3.bucket-name}")
     private String bucketName;
 
-    @Value("${S3_MODEL_IMG_FOLDER}")
+    @Value("${aws.s3.model-img-folder}")
     private String modelImgFolder;
     
     public enum ImageType {
