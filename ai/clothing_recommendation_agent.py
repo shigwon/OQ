@@ -1,0 +1,1477 @@
+import os
+from typing import TypedDict, Annotated, List, Dict
+from langgraph.graph import StateGraph, END
+from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
+from openai import OpenAI
+import json
+from dotenv import load_dotenv
+from database_manager import DatabaseManager
+from weather_service import WeatherService
+
+load_dotenv()
+
+class AgentState(TypedDict):
+    messages: Annotated[List, "The list of messages"]
+    user_info: Dict
+    user_preferences: Dict
+    weather_info: str
+    style_category: str
+    recommendations: List[Dict]
+    conversation_history: List[Dict]
+    recent_history: List[Dict]
+    history_summary: str
+    needs_clarification: bool
+    clarification_questions: List[str]
+    # TPO 관련 추가 필드
+    tpo_analysis: Dict
+    weather_requirements: Dict
+    body_info: Dict
+    style_features: str
+    style_combinations: List[str]
+    # 피드백 관련 추가 필드
+    has_feedback: bool
+    feedback_analysis: Dict
+    feedback_constraints: Dict
+    # 지역 정보 관련 필드
+    needs_location_clarification: bool
+    vague_location: str
+    # 선택 대기 관련 필드
+    waiting_for_selection: bool
+    last_recommendations: List[Dict]
+    has_selection: bool
+    selected_recommendation: str
+
+class ClothingRecommendationAgent:
+    def __init__(self, gms_api_key: str, user_name: str):
+        self.client = OpenAI(
+            api_key=gms_api_key,
+            base_url="https://gms.ssafy.io/gmsapi/api.openai.com/v1"
+        )
+        self.db = DatabaseManager()
+        self.weather_service = WeatherService()
+        self.user_info = None
+        self.conversation_history = []
+        self.workflow = self._create_workflow()
+        
+        # 사용자 인증
+        if not self._authenticate_user(user_name):
+            raise ValueError(f"사용자 '{user_name}'를 데이터베이스에서 찾을 수 없습니다.")
+    
+    def _authenticate_user(self, user_name: str) -> bool:
+        """데이터베이스에서 사용자 인증"""
+        if not self.db.connect():
+            print("데이터베이스 연결 실패")
+            return False
+        
+        user = self.db.get_user_by_name(user_name)
+        if user:
+            self.user_info = user
+            print(f"사용자 인증 성공: {user['name']}")
+            return True
+        else:
+            print(f"사용자 '{user_name}'를 찾을 수 없습니다.")
+            return False
+    
+    def _create_workflow(self):
+        workflow = StateGraph(AgentState)
+        
+        workflow.add_node("check_ambiguity", self.check_ambiguity)
+        workflow.add_node("ask_clarification", self.ask_clarification)
+        workflow.add_node("check_selection", self.check_selection)
+        workflow.add_node("process_selection", self.process_selection)
+        workflow.add_node("check_feedback", self.check_feedback)
+        workflow.add_node("process_feedback", self.process_feedback)
+        workflow.add_node("manage_history", self.manage_history)
+        workflow.add_node("analyze_preferences", self.analyze_preferences)
+        workflow.add_node("get_weather_context", self.get_weather_context)
+        workflow.add_node("determine_style", self.determine_style)
+        workflow.add_node("generate_recommendations", self.generate_recommendations)
+        workflow.add_node("format_response", self.format_response)
+        
+        workflow.set_entry_point("check_ambiguity")
+        
+        # 조건부 라우팅
+        workflow.add_conditional_edges(
+            "check_ambiguity",
+            self._should_ask_clarification,
+            {
+                "clarify": "ask_clarification",
+                "selection": "check_selection", 
+                "feedback": "check_feedback",
+                "continue": "manage_history"
+            }
+        )
+        
+        workflow.add_conditional_edges(
+            "check_selection",
+            self._should_process_selection,
+            {
+                "process": "process_selection",
+                "continue": "manage_history"
+            }
+        )
+        
+        workflow.add_conditional_edges(
+            "check_feedback",
+            self._should_process_feedback,
+            {
+                "process": "process_feedback",
+                "continue": "manage_history"
+            }
+        )
+        
+        workflow.add_edge("ask_clarification", END)
+        workflow.add_edge("process_selection", END)
+        workflow.add_edge("process_feedback", "manage_history")
+        workflow.add_edge("manage_history", "analyze_preferences")
+        workflow.add_edge("analyze_preferences", "get_weather_context")
+        workflow.add_edge("get_weather_context", "determine_style")
+        workflow.add_edge("determine_style", "generate_recommendations")
+        workflow.add_edge("generate_recommendations", "format_response")
+        workflow.add_edge("format_response", END)
+        
+        return workflow.compile()
+    
+    def _should_ask_clarification(self, state: AgentState) -> str:
+        user_message = state["messages"][-1].content if state["messages"] else ""
+        print(f"DEBUG - Route decision for: '{user_message}'")
+        
+        if state.get("needs_clarification", False):
+            print("DEBUG - Route: clarify")
+            return "clarify"
+        elif self._is_selection_message(state):
+            print("DEBUG - Route: selection")
+            return "selection"
+        elif self._is_feedback_message(state):
+            print("DEBUG - Route: feedback")
+            return "feedback" 
+        else:
+            print("DEBUG - Route: continue")
+            return "continue"
+    
+    def _should_process_selection(self, state: AgentState) -> str:
+        return "process" if state.get("has_selection", False) else "continue"
+        
+    def _should_process_feedback(self, state: AgentState) -> str:
+        return "process" if state.get("has_feedback", False) else "continue"
+    
+    def _is_feedback_message(self, state: AgentState) -> bool:
+        """사용자 메시지가 피드백인지 확인"""
+        user_message = state["messages"][-1].content if state["messages"] else ""
+        
+        # 피드백 키워드 확인
+        feedback_keywords = [
+            "마음에 들지", "맘에 안", "별로", "다른", "바꿔", "바꾸", 
+            "다시", "재추천", "아니야", "싫어", "없나", "다른걸로",
+            "너무", "좀 더", "말고", "제외", "빼고", "안 좋", "좋지 않"
+        ]
+        
+        return any(keyword in user_message for keyword in feedback_keywords)
+    
+    def _is_selection_message(self, state: AgentState) -> bool:
+        """사용자 메시지가 선택 관련인지 확인"""
+        user_message = state["messages"][-1].content if state["messages"] else ""
+        
+        # 현재 대화 히스토리에서 최근에 추천이 있었는지 확인 (더 간단한 방법)
+        conversation_history = state.get("conversation_history", [])
+        
+        # 최근 대화에서 추천 관련 키워드가 있었는지 확인 
+        has_recent_recommendation = len(conversation_history) > 0
+        
+        # 선택 관련 키워드 확인 (더 포괄적으로)
+        selection_keywords = [
+            "번째", "첫번째", "두번째", "세번째", "네번째", "다섯번째",
+            "1번", "2번", "3번", "4번", "5번",
+            "선택", "정했어", "정했습니다", "정할게", "정하겠", "결정", "이걸로", "이것으로",
+            "맘에 들어", "마음에 들어", "좋아", "좋네", "괜찮", "이거다", "이거로"
+        ]
+        
+        # 선택 키워드가 있고 최근에 대화가 있었다면 선택으로 판단
+        has_selection_keyword = any(keyword in user_message for keyword in selection_keywords)
+        
+        print(f"DEBUG - Selection check: '{user_message}' -> has_recent: {has_recent_recommendation}, has_keyword: {has_selection_keyword}")
+        
+        return has_recent_recommendation and has_selection_keyword
+    
+    def check_ambiguity(self, state: AgentState) -> AgentState:
+        user_message = state["messages"][-1].content if state["messages"] else ""
+        recent_history = state.get("recent_history", [])
+        
+        # 이전 대화 내역 포함
+        history_context = ""
+        if recent_history:
+            history_context = "\n이전 대화 내역:\n"
+            for i, conv in enumerate(recent_history, 1):
+                history_context += f"{i}. {conv['user_input']}\n"
+        
+        prompt = f"""
+        사용자의 메시지와 이전 대화를 종합하여 TPO(Time, Place, Occasion) 기반 옷 추천이 가능한지 판단하세요.
+        
+        {history_context}
+        현재 사용자 메시지: {user_message}
+        
+        **TPO 우선순위 분석 기준:**
+        1. Time(시간): 언제 입을지 - 아침, 점심, 저녁, 밤, 하루종일, 평일, 주말 등
+        2. Place(장소): 어디서 입을지 - 회사, 학교, 집, 카페, 레스토랑, 쇼핑몰, 야외, 실내 등
+        3. Occasion(상황/목적): 무엇을 할 때 입을지 - 데이트, 미팅, 파티, 운동, 쇼핑, 식사 등
+        
+        **추천 가능한 경우 (명확한 TPO 정보 하나라도 있음):**
+        - Time: "오늘 저녁에", "주말에", "평일 아침에" 등
+        - Place: "회사에서", "카페에서", "야외에서", "학교에" 등  
+        - Occasion: "데이트", "미팅", "파티", "쇼핑", "식사", "운동" 등
+        - 스타일: "클래식", "포멀", "캐주얼", "댄디", "미니멀" 등
+        - 아이템: "슬렉스", "셔츠", "정장", "코트" 등
+        
+        **질문 필요한 경우 (TPO 정보가 전혀 없음):**
+        - "옷 추천해줘", "좋은 옷", "예쁜 옷", "멋진 옷" 등 TPO 정보 없음
+        - "트렌디한", "예쁜", "멋진" 등 추상적 형용사만 있고 TPO 없음
+        - 패션 취향을 알고자 하는 타겟층을 위해 구체적인 상황 파악 필요
+        
+        JSON 형식으로 응답하세요:
+        {{
+            "needs_clarification": true/false,
+            "identified_tpo": {{
+                "time": "추출된 시간 정보 또는 null",
+                "place": "추출된 장소 정보 또는 null", 
+                "occasion": "추출된 상황 정보 또는 null"
+            }},
+            "missing_tpo": ["부족한 TPO 요소들"],
+            "clarification_questions": ["TPO 기반 질문 1-2개"]
+        }}
+        
+        예시:
+        - "옷 추천해줘" → needs_clarification: true (TPO 없음)
+        - "회사 미팅용 옷" → needs_clarification: false (Place: 회사, Occasion: 미팅)
+        - "저녁 데이트룩" → needs_clarification: false (Time: 저녁, Occasion: 데이트)
+        - "주말 쇼핑몰에서" → needs_clarification: false (Time: 주말, Place: 쇼핑몰)
+        """
+        
+        try:
+            response = self.client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.3
+            )
+            
+            response_text = response.choices[0].message.content.strip()
+            if response_text.startswith('```json'):
+                response_text = response_text[7:-3].strip()
+            elif response_text.startswith('```'):
+                response_text = response_text[3:-3].strip()
+            
+            ambiguity_check = json.loads(response_text)
+            state["needs_clarification"] = ambiguity_check["needs_clarification"]
+            state["clarification_questions"] = ambiguity_check.get("clarification_questions", [])
+            state["identified_tpo"] = ambiguity_check.get("identified_tpo", {})
+            state["missing_tpo"] = ambiguity_check.get("missing_tpo", [])
+            
+        except Exception as e:
+            print(f"모호성 검사 오류: {e}")
+            state["needs_clarification"] = False
+            state["clarification_questions"] = []
+        
+        return state
+    
+    def ask_clarification(self, state: AgentState) -> AgentState:
+        questions = state["clarification_questions"]
+        missing_tpo = state.get("missing_tpo", [])
+        identified_tpo = state.get("identified_tpo", {})
+        
+        clarification_response = "**🎯 패션 취향 분석을 위해 TPO 정보가 필요해요!**\n\n"
+        
+        # 이미 파악된 TPO 정보 표시
+        if any(identified_tpo.values()):
+            clarification_response += "**파악된 정보:**\n"
+            if identified_tpo.get("time"):
+                clarification_response += f"⏰ 시간: {identified_tpo['time']}\n"
+            if identified_tpo.get("place"):
+                clarification_response += f"📍 장소: {identified_tpo['place']}\n"
+            if identified_tpo.get("occasion"):
+                clarification_response += f"🎪 상황: {identified_tpo['occasion']}\n"
+            clarification_response += "\n"
+        
+        # 부족한 TPO 정보 안내
+        if missing_tpo:
+            clarification_response += f"**추가로 필요한 정보: {', '.join(missing_tpo)}**\n\n"
+        
+        # 구체적인 질문
+        for i, question in enumerate(questions, 1):
+            clarification_response += f"{i}. {question}\n"
+        
+        clarification_response += "\n💡 **TPO 기반으로 더 정확한 추천을 위해 답변해주세요!**"
+        
+        state["messages"].append(AIMessage(content=clarification_response))
+        return state
+    
+    def check_feedback(self, state: AgentState) -> AgentState:
+        """사용자의 피드백 메시지를 분석하여 개선점 파악"""
+        user_message = state["messages"][-1].content if state["messages"] else ""
+        recent_history = state.get("recent_history", [])
+        
+        # 이전 추천 기록이 있는지 확인
+        has_previous_recommendations = False
+        for conv in reversed(recent_history):
+            if "추천" in conv.get("user_input", "") or "코디" in conv.get("user_input", ""):
+                has_previous_recommendations = True
+                break
+        
+        if not has_previous_recommendations:
+            state["has_feedback"] = False
+            return state
+            
+        # 피드백 분석 프롬프트
+        history_context = ""
+        if recent_history:
+            history_context = "\n이전 대화 내역:\n"
+            for i, conv in enumerate(recent_history, 1):
+                history_context += f"{i}. {conv['user_input']}\n"
+        
+        prompt = f"""
+        사용자의 피드백 메시지를 분석하여 이전 추천의 어떤 부분을 개선해야 하는지 파악하세요.
+        
+        {history_context}
+        현재 피드백 메시지: {user_message}
+        
+        다음 기준으로 피드백을 분석하세요:
+        
+        **피드백 유형 분석:**
+        - 스타일 관련: "너무 격식적", "너무 캐주얼", "좀 더 트렌디하게" 등
+        - 색상 관련: "색깔이 별로", "밝은 색상", "어두운 색상" 등  
+        - 아이템 관련: "셔츠 말고", "진 빼고", "다른 신발" 등
+        - 상황 관련: "좀 더 편하게", "좀 더 정중하게" 등
+        - 체형 관련: "너무 타이트", "너무 루즈" 등
+        
+        JSON 형식으로 응답하세요:
+        {{
+            "has_feedback": true/false,
+            "feedback_type": "스타일/색상/아이템/상황/체형/기타",
+            "specific_dislikes": ["구체적으로 싫어하는 요소들"],
+            "improvement_requests": ["개선 요청 사항들"],
+            "style_direction": "원하는 스타일 방향"
+        }}
+        """
+        
+        try:
+            response = self.client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.3
+            )
+            
+            response_text = response.choices[0].message.content.strip()
+            if response_text.startswith('```json'):
+                response_text = response_text[7:-3].strip()
+            elif response_text.startswith('```'):
+                response_text = response_text[3:-3].strip()
+            
+            feedback_analysis = json.loads(response_text)
+            state["has_feedback"] = feedback_analysis["has_feedback"]
+            state["feedback_analysis"] = feedback_analysis
+            
+        except Exception as e:
+            print(f"피드백 분석 오류: {e}")
+            state["has_feedback"] = False
+            state["feedback_analysis"] = {}
+        
+        return state
+    
+    def process_feedback(self, state: AgentState) -> AgentState:
+        """피드백을 바탕으로 선호도와 제외 조건을 업데이트"""
+        feedback_analysis = state.get("feedback_analysis", {})
+        
+        if not feedback_analysis.get("has_feedback", False):
+            return state
+        
+        # 피드백 정보를 state에 추가하여 다음 추천시 반영
+        state["feedback_constraints"] = {
+            "dislikes": feedback_analysis.get("specific_dislikes", []),
+            "improvements": feedback_analysis.get("improvement_requests", []),
+            "style_direction": feedback_analysis.get("style_direction", ""),
+            "feedback_type": feedback_analysis.get("feedback_type", "기타")
+        }
+        
+        # 사용자에게 피드백 접수 확인 메시지
+        feedback_response = f"""
+**📝 피드백을 확인했습니다!**
+
+🔍 **분석된 피드백:**
+- 타입: {feedback_analysis.get('feedback_type', '기타')}
+- 개선 방향: {feedback_analysis.get('style_direction', '조정 중')}
+
+💡 **반영 사항:**
+"""
+        
+        dislikes = feedback_analysis.get("specific_dislikes", [])
+        if dislikes:
+            feedback_response += f"❌ 제외할 요소: {', '.join(dislikes)}\n"
+            
+        improvements = feedback_analysis.get("improvement_requests", [])
+        if improvements:
+            feedback_response += f"✨ 개선 요청: {', '.join(improvements)}\n"
+        
+        feedback_response += "\n🔄 **새로운 추천을 준비하고 있습니다...**"
+        
+        # 피드백 처리 완료 표시
+        print("🔄 피드백을 바탕으로 새로운 추천 생성 중...")
+        
+        return state
+    
+    def check_selection(self, state: AgentState) -> AgentState:
+        """사용자의 선택 메시지를 분석"""
+        user_message = state["messages"][-1].content if state["messages"] else ""
+        
+        print(f"DEBUG - Checking selection for: '{user_message}'")
+        
+        # 선택 번호 추출 시도
+        selection_number = self._extract_selection_number(user_message)
+        
+        if selection_number:
+            state["has_selection"] = True
+            state["selected_recommendation"] = selection_number
+            print(f"DEBUG - Found selection number: {selection_number}")
+        else:
+            # 긍정적인 반응인지 확인
+            positive_keywords = ["좋아", "괜찮", "맘에", "마음에", "선택", "정했", "정할게", "정하겠"]
+            if any(keyword in user_message for keyword in positive_keywords):
+                state["has_selection"] = True
+                state["selected_recommendation"] = "general_positive"
+                print(f"DEBUG - Found positive selection")
+            else:
+                state["has_selection"] = False
+                print(f"DEBUG - No selection found")
+        
+        return state
+    
+    def _extract_selection_number(self, message):
+        """메시지에서 선택 번호 추출"""
+        import re
+        
+        # 숫자 + 번 패턴
+        number_pattern = r'(\d+)번'
+        match = re.search(number_pattern, message)
+        if match:
+            return int(match.group(1))
+        
+        # 한글 숫자 패턴
+        korean_numbers = {
+            "첫": 1, "두": 2, "세": 3, "네": 4, "다섯": 5,
+            "첫번째": 1, "두번째": 2, "세번째": 3, "네번째": 4, "다섯번째": 5
+        }
+        
+        for korean, num in korean_numbers.items():
+            if korean in message:
+                return num
+        
+        return None
+    
+    def process_selection(self, state: AgentState) -> AgentState:
+        """선택 처리 및 완료 메시지"""
+        selected_recommendation = state.get("selected_recommendation")
+        
+        print(f"DEBUG - Processing selection: {selected_recommendation}")
+        
+        if selected_recommendation == "general_positive":
+            selection_response = """
+**🎉 선택해주셔서 감사합니다!**
+
+추천드린 스타일로 멋진 하루 보내세요! ✨
+
+**🔥 다른 상황을 위한 새로운 추천이 필요하시면 언제든 말씀해주세요!**
+- "회사 미팅용 옷 추천해줘"
+- "주말 친구 만날 때 입을 옷"
+- "결혼식 참석할 때 옷차림"
+
+새로운 TPO 상황을 알려주시면 맞춤 추천을 드리겠습니다! 🎯
+"""
+        elif isinstance(selected_recommendation, int):
+            selection_response = f"""
+**🎉 {selected_recommendation}번 추천을 선택해주셔서 감사합니다!**
+
+훌륭한 선택이네요! 그 스타일로 멋진 하루 보내세요! ✨
+
+**🔥 다른 상황을 위한 새로운 추천이 필요하시면 언제든 말씀해주세요!**
+- "회사 미팅용 옷 추천해줘"  
+- "주말 친구 만날 때 입을 옷"
+- "결혼식 참석할 때 옷차림"
+
+새로운 TPO 상황을 알려주시면 맞춤 추천을 드리겠습니다! 🎯
+"""
+        else:
+            selection_response = """
+**😊 감사합니다!**
+
+새로운 상황을 위한 옷 추천이 필요하시면 언제든 말씀해주세요!
+"""
+        
+        # 이전 추천 상태 클리어 및 대화 히스토리 초기화
+        state["waiting_for_selection"] = False
+        state["last_recommendations"] = []
+        
+        # 대화 히스토리도 클리어해서 다음 질문이 새로운 질문으로 처리되도록
+        self.conversation_history = []  # 클래스 변수도 클리어
+        
+        # 완료 메시지 설정
+        state["messages"].append(AIMessage(content=selection_response))
+        
+        return state
+    
+    def manage_history(self, state: AgentState) -> AgentState:
+        current_message = state["messages"][-1].content if state["messages"] else ""
+        
+        # 현재 대화를 히스토리에 추가
+        conversation_entry = {
+            "user_input": current_message,
+            "timestamp": "현재"
+        }
+        
+        self.conversation_history.append(conversation_entry)
+        
+        # 최근 5개만 유지하고 나머지는 요약
+        if len(self.conversation_history) > 5:
+            # 오래된 대화들을 요약
+            old_conversations = self.conversation_history[:-5]
+            
+            summary_prompt = f"""
+            다음 이전 대화들을 요약해주세요:
+            {json.dumps(old_conversations, ensure_ascii=False, indent=2)}
+            
+            사용자의 선호도, 스타일, 상황 등 중요한 정보만 간단히 요약하세요.
+            """
+            
+            try:
+                response = self.client.chat.completions.create(
+                    model="gpt-4o-mini",
+                    messages=[{"role": "user", "content": summary_prompt}],
+                    temperature=0.3
+                )
+                
+                state["history_summary"] = response.choices[0].message.content
+                
+            except Exception as e:
+                print(f"히스토리 요약 오류: {e}")
+                state["history_summary"] = "이전 대화 요약 실패"
+            
+            # 최근 5개만 보관
+            self.conversation_history = self.conversation_history[-5:]
+        
+        state["recent_history"] = self.conversation_history
+        state["conversation_history"] = self.conversation_history
+        
+        return state
+    
+    def analyze_preferences(self, state: AgentState) -> AgentState:
+        user_message = state["messages"][-1].content if state["messages"] else ""
+        recent_history = state.get("recent_history", [])
+        history_summary = state.get("history_summary", "")
+        user_info = state.get("user_info", {})
+        
+        # 사용자 정보 컨텍스트 생성
+        user_context = ""
+        if user_info:
+            user_context = f"""
+사용자 기본 정보:
+- 이름: {user_info.get('name', '알 수 없음')}
+- 성별: {user_info.get('gender', '알 수 없음')}
+- 나이: {user_info.get('age', '알 수 없음')}세
+- 주소: {user_info.get('address', '알 수 없음')}
+
+"""
+        
+        history_context = ""
+        if history_summary:
+            history_context += f"이전 대화 요약: {history_summary}\n\n"
+        
+        if recent_history:
+            history_context += "최근 대화 내역:\n"
+            for i, conv in enumerate(recent_history[:-1], 1):  # 현재 메시지 제외
+                history_context += f"{i}. {conv['user_input']}\n"
+            history_context += "\n"
+        
+        prompt = f"""
+        패션 감각이 없어서 자신의 패션 취향을 알고자 하는 타겟층을 위한 TPO 기반 분석을 수행하세요.
+        
+        {user_context}{history_context}현재 사용자 메시지: {user_message}
+        
+        **TPO 우선순위 분석:**
+        1. Time(시간): 언제 입을지 - 평일/주말, 아침/점심/저녁, 하루종일 등
+        2. Place(장소): 어디서 입을지 - 실내/야외, 회사/학교/카페/레스토랑 등  
+        3. Occasion(상황): 무엇을 할 때 입을지 - 데이트/미팅/파티/운동/쇼핑 등
+        
+        **추가 고려사항:**
+        - 날씨 정보 (장소 이동시 목적지 날씨 고려)
+        - 사용자 체형 정보 (BMI 기준으로 추후 스타일 팁 제공)
+        - 명시되지 않은 정보는 합리적인 기본값 설정
+        - "알아서", "적당히" 등은 "중간"으로 처리
+        
+        JSON 형식으로 응답하세요:
+        {{
+            "tpo_analysis": {{
+                "time": "추출된 시간 정보 또는 적절한 기본값",
+                "place": "추출된 장소 정보 또는 적절한 기본값",
+                "occasion": "추출된 상황 정보 또는 적절한 기본값"
+            }},
+            "weather_requirements": {{
+                "destination": "이동할 장소 (있는 경우)",
+                "indoor_outdoor": "실내/야외/둘다",
+                "season_preference": "봄/여름/가을/겨울 또는 '현재'"
+            }},
+            "user_preferences": {{
+                "gender": "남성/여성/무관",
+                "budget": "저렴/중간/고급",
+                "colors": ["선호색상 또는 TPO에 맞는 기본색상"],
+                "style_preference": "미니멀/클래식/트렌디/캐주얼/포멀/댄디 등",
+                "age_group": "연령대 (명시되면 사용)"
+            }},
+            "body_info": {{
+                "body_type": "마른형/보통/통통 또는 null",
+                "height": "키 정보 또는 null",
+                "weight": "체중 정보 또는 null",
+                "bmi_category": "저체중/정상/과체중/비만 또는 null"
+            }}
+        }}
+        """
+        
+        try:
+            response = self.client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.3
+            )
+            
+            response_text = response.choices[0].message.content.strip()
+            # JSON 블록 마크다운 제거
+            if response_text.startswith('```json'):
+                response_text = response_text[7:-3].strip()
+            elif response_text.startswith('```'):
+                response_text = response_text[3:-3].strip()
+            
+            analysis_result = json.loads(response_text)
+            
+            # TPO 분석 결과 저장
+            state["tpo_analysis"] = analysis_result.get("tpo_analysis", {})
+            state["weather_requirements"] = analysis_result.get("weather_requirements", {})
+            state["user_preferences"] = analysis_result.get("user_preferences", {})
+            state["body_info"] = analysis_result.get("body_info", {})
+            
+            # 기존 format과의 호환성을 위해 일부 정보 복사
+            tpo = state["tpo_analysis"]
+            prefs = state["user_preferences"]
+            weather_req = state["weather_requirements"]
+            
+            # 기존 키들 유지 (하위 호환성)
+            state["user_preferences"].update({
+                "occasion": tpo.get("occasion", "캐주얼"),
+                "season": weather_req.get("season_preference", "현재"),
+                "body_type": state["body_info"].get("body_type", None)
+            })
+            
+        except Exception as e:
+            print(f"선호도 분석 오류: {e}")
+            # 기본값 설정
+            state["tpo_analysis"] = {
+                "time": "하루종일",
+                "place": "실내",
+                "occasion": "캐주얼"
+            }
+            state["weather_requirements"] = {
+                "destination": None,
+                "indoor_outdoor": "실내",
+                "season_preference": "현재"
+            }
+            state["user_preferences"] = {
+                "gender": "무관",
+                "budget": "중간",
+                "colors": ["블랙", "화이트"],
+                "style_preference": "캐주얼",
+                "age_group": "20대",
+                "occasion": "캐주얼",
+                "season": "현재"
+            }
+            state["body_info"] = {
+                "body_type": None,
+                "height": None,
+                "weight": None,
+                "bmi_category": None
+            }
+        
+        return state
+    
+    def get_weather_context(self, state: AgentState) -> AgentState:
+        user_info = state.get("user_info", {})
+        user_address = user_info.get("address", "")
+        weather_requirements = state.get("weather_requirements", {})
+        tpo_analysis = state.get("tpo_analysis", {})
+        
+        # 이동할 목적지가 있는지 확인
+        destination = weather_requirements.get("destination")
+        place = tpo_analysis.get("place", "실내")
+        indoor_outdoor = weather_requirements.get("indoor_outdoor", "실내")
+        
+        weather_location = destination if destination else user_address
+        
+        # 지역 정보가 모호한 경우 체크 (예: "공원")
+        is_vague_location = self._is_vague_location(destination) if destination else False
+        
+        if weather_location and not is_vague_location:
+            location_name = destination if destination else user_address
+            print(f"🌤️ {location_name} 지역의 실시간 날씨 조회 중...")
+            weather_data = self.weather_service.get_weather_from_address(weather_location)
+            
+            if weather_data:
+                base_weather_context = self.weather_service.get_clothing_weather_context(weather_data)
+                print(f"날씨 정보 조회 완료: {weather_data['temperature']}°C, {weather_data['weather_description']}")
+                
+                # TPO와 날씨를 결합한 컨텍스트 생성
+                combined_context = self._create_weather_tpo_context(
+                    base_weather_context, 
+                    weather_data,
+                    place,
+                    indoor_outdoor,
+                    destination is not None
+                )
+                state["weather_info"] = combined_context
+                state["weather_data"] = weather_data  # 원본 날씨 데이터도 저장
+                
+            else:
+                # 날씨 조회 실패시 사용자 주소로 폴백
+                if destination and user_address:
+                    print(f"📍 {destination} 날씨 조회 실패, 사용자 주소({user_address}) 기반으로 조회 중...")
+                    fallback_weather = self.weather_service.get_weather_from_address(user_address)
+                    if fallback_weather:
+                        base_weather_context = self.weather_service.get_clothing_weather_context(fallback_weather)
+                        print(f"폴백 날씨 정보: {fallback_weather['temperature']}°C, {fallback_weather['weather_description']}")
+                        combined_context = self._create_weather_tpo_context(
+                            base_weather_context, fallback_weather, place, indoor_outdoor, True
+                        )
+                        state["weather_info"] = combined_context
+                        state["weather_data"] = fallback_weather
+                    else:
+                        print("폴백 날씨 조회도 실패, 기본 컨텍스트 사용")
+                        state["weather_info"] = self._get_default_weather_context(
+                            place, indoor_outdoor, weather_requirements.get("season_preference", "현재")
+                        )
+                else:
+                    print("실시간 날씨 조회 실패, TPO 기반 기본 컨텍스트 사용")
+                    state["weather_info"] = self._get_default_weather_context(
+                        place, indoor_outdoor, weather_requirements.get("season_preference", "현재")
+                    )
+        elif is_vague_location:
+            # 모호한 지역 정보인 경우 재질문 플래그 설정
+            state["needs_location_clarification"] = True
+            state["vague_location"] = destination
+            # 일단 사용자 주소나 기본 날씨로 처리
+            if user_address:
+                print(f"📍 '{destination}'은 모호한 지역명입니다. 사용자 주소({user_address}) 기반으로 날씨 조회합니다.")
+                fallback_weather = self.weather_service.get_weather_from_address(user_address)
+                if fallback_weather:
+                    base_weather_context = self.weather_service.get_clothing_weather_context(fallback_weather)
+                    combined_context = self._create_weather_tpo_context(
+                        base_weather_context, fallback_weather, place, indoor_outdoor, True
+                    )
+                    state["weather_info"] = combined_context
+                    state["weather_data"] = fallback_weather
+                else:
+                    state["weather_info"] = self._get_default_weather_context(place, indoor_outdoor, "현재")
+            else:
+                state["weather_info"] = self._get_default_weather_context(place, indoor_outdoor, "현재")
+        else:
+            # 주소 정보가 없는 경우 TPO와 계절 정보로 기본 컨텍스트 생성
+            season = weather_requirements.get("season_preference", "현재")
+            state["weather_info"] = self._get_default_weather_context(place, indoor_outdoor, season)
+        
+        return state
+    
+    def _is_vague_location(self, location):
+        """지역명이 모호한지 판단"""
+        if not location:
+            return False
+            
+        vague_terms = [
+            "공원", "카페", "레스토랑", "쇼핑몰", "마트", "병원", "학교", "회사", 
+            "집", "집근처", "동네", "근처", "주변", "여기", "거기", "저기",
+            "바다", "산", "강", "호수", "계곡", "폭포"
+        ]
+        
+        return any(term in location for term in vague_terms)
+    
+    def _create_weather_tpo_context(self, base_weather_context, weather_data, place, indoor_outdoor, has_destination):
+        """날씨와 TPO를 결합한 상세 컨텍스트 생성"""
+        temp = weather_data.get('temperature', 20)
+        weather_desc = weather_data.get('weather_description', '')
+        
+        context = f"{base_weather_context}\n\n"
+        
+        # 이동 고려사항
+        if has_destination:
+            context += f"🚶‍♂️ 목적지 이동: {place}로 이동 예정, 이동 시간과 날씨 변화 고려 필요\n"
+        
+        # 실내/실외 고려사항  
+        if indoor_outdoor == "야외":
+            context += f"🏞️ 야외 활동: 직접적인 날씨 노출, 온도 {temp}°C에 맞는 보온/통풍 고려\n"
+        elif indoor_outdoor == "실내":
+            context += f"🏢 실내 활동: 에어컨/난방 환경, 실내외 온도 차이 고려한 레이어링\n"
+        else:  # 둘다
+            context += f"🔄 실내외 이동: 실내외 온도차 ({temp}°C 기준) 고려한 탈착 용이한 옷\n"
+            
+        # 날씨별 추가 팁
+        if "비" in weather_desc or "rain" in weather_desc.lower():
+            context += "☔ 비 예보: 방수/발수 소재나 우산 사용 고려\n"
+        elif "바람" in weather_desc or "wind" in weather_desc.lower():
+            context += "💨 바람: 바람막이 기능이나 밀착된 핏 고려\n"
+        
+        return context
+    
+    def _get_default_weather_context(self, place, indoor_outdoor, season):
+        """기본 날씨 컨텍스트 생성 (실시간 날씨 정보가 없을 때)"""
+        weather_contexts = {
+            "봄": "온화하고 변화가 많은 날씨 (15-20°C). 레이어링이 중요하고 가벼운 아우터 필요",
+            "여름": "덥고 습한 날씨 (25-30°C). 통풍성이 좋고 시원한 소재의 옷이 필요", 
+            "가을": "선선하고 건조한 날씨 (10-20°C). 따뜻한 색감과 중간 두께의 옷이 적절",
+            "겨울": "춥고 건조한 날씨 (0-10°C). 보온성이 높은 두꺼운 옷과 아우터 필요",
+            "현재": "현재 계절에 맞는 적절한 온도와 습도 고려"
+        }
+        
+        base_context = weather_contexts.get(season, weather_contexts["현재"])
+        
+        # 장소와 실내외 정보 추가
+        if place and place != "실내":
+            base_context += f"\n📍 장소 고려: {place}에 적합한 복장"
+            
+        if indoor_outdoor == "야외":
+            base_context += "\n🏞️ 야외 환경: 날씨 직접 노출 대비"
+        elif indoor_outdoor == "실내":  
+            base_context += "\n🏢 실내 환경: 냉난방 고려한 적정 온도"
+        else:
+            base_context += "\n🔄 실내외 이동: 온도 변화에 대응 가능한 레이어링"
+            
+        return base_context
+    
+    def determine_style(self, state: AgentState) -> AgentState:
+        tpo_analysis = state.get("tpo_analysis", {})
+        preferences = state.get("user_preferences", {})
+        
+        occasion = tpo_analysis.get("occasion", "캐주얼")
+        place = tpo_analysis.get("place", "실내") 
+        time = tpo_analysis.get("time", "하루종일")
+        style_pref = preferences.get("style_preference", "캐주얼")
+        gender = preferences.get("gender", "무관")
+        
+        # 스타일 데이터베이스 - 각 스타일별 특징과 5-8개 조합
+        style_database = self._get_style_combinations_database()
+        
+        # TPO 기반 스타일 결정
+        style_key = self._determine_style_key(occasion, place, time, style_pref, gender)
+        selected_style = style_database.get(style_key, style_database["캐주얼_기본"])
+        
+        state["style_category"] = selected_style["category"]
+        state["style_features"] = selected_style["features"] 
+        state["style_combinations"] = selected_style["combinations"]
+        
+        return state
+    
+    def _determine_style_key(self, occasion, place, time, style_pref, gender):
+        """TPO를 기반으로 스타일 키 결정"""
+        # 우선순위: Occasion > Place > Style Preference
+        
+        # 비즈니스/업무 관련
+        if occasion in ["미팅", "회의", "업무", "비즈니스"] or place in ["회사", "사무실", "오피스"]:
+            if style_pref in ["포멀", "클래식"]:
+                return "비즈니스_포멀"
+            else:
+                return "비즈니스_캐주얼"
+        
+        # 데이트/만남
+        elif occasion in ["데이트", "소개팅", "만남"]:
+            if style_pref == "미니멀":
+                return "데이트_미니멀"
+            elif style_pref in ["트렌디", "모던"]:
+                return "데이트_트렌디" 
+            else:
+                return "데이트_클래식"
+        
+        # 파티/이벤트
+        elif occasion in ["파티", "이벤트", "축제", "웨딩"]:
+            return "파티_글래머"
+            
+        # 운동/액티브
+        elif occasion in ["운동", "스포츠", "헬스", "아웃도어"] or place in ["헬스장", "야외"]:
+            return "스포츠_캐주얼"
+            
+        # 쇼핑/외출
+        elif occasion in ["쇼핑", "외출", "나들이"] or place in ["쇼핑몰", "카페", "레스토랑"]:
+            if style_pref == "미니멀":
+                return "외출_미니멀"
+            else:
+                return "외출_트렌디"
+        
+        # 기본 캐주얼
+        else:
+            if style_pref == "미니멀":
+                return "캐주얼_미니멀"
+            elif style_pref in ["클래식", "댄디"]:
+                return "캐주얼_클래식"
+            else:
+                return "캐주얼_기본"
+    
+    def _get_style_combinations_database(self):
+        """각 스타일별 특징과 5-8개 대중적 조합 데이터베이스"""
+        return {
+            "비즈니스_포멀": {
+                "category": "비즈니스 포멀",
+                "features": "정장 기반의 전문적이고 신뢰감 있는 스타일. 깔끔하고 단정한 라인이 특징",
+                "combinations": [
+                    "네이비 정장 + 화이트 셔츠 + 실크 넥타이 + 블랙 구두",
+                    "차콜 그레이 정장 + 라이트블루 셔츠 + 스트라이프 넥타이 + 브라운 구두", 
+                    "블랙 정장 + 화이트 셔츠 + 솔리드 넥타이 + 블랙 구두",
+                    "네이비 블레이저 + 그레이 슬랙스 + 화이트 셔츠 + 로퍼",
+                    "미디 그레이 정장 + 핀크 셔츠 + 도트 넥타이 + 블랙 옥스포드",
+                    "다크 브라운 정장 + 크림 셔츠 + 브라운 톤 넥타이 + 브라운 윙팁"
+                ]
+            },
+            "비즈니스_캐주얼": {
+                "category": "비즈니스 캐주얼",
+                "features": "업무 환경에 적합한 편안하면서도 단정한 스타일. 넥타이 없이도 전문적인 인상",
+                "combinations": [
+                    "네이비 블레이저 + 치노 팬츠 + 화이트 셔츠 + 로퍼",
+                    "그레이 니트 + 네이비 치노 + 브라운 벨트 + 브라운 구두",
+                    "체크 셔츠 + 카키 치노 + 네이비 블레이저 + 스니커즈",
+                    "폴로 셔츠 + 슬랙스 + 가디건 + 로퍼",
+                    "옥스포드 셔츠 + 네이비 치노 + 스웨터 + 데크 슈즈",
+                    "린넨 셔츠 + 베이지 치노 + 라이트 블레이저 + 로퍼"
+                ]
+            },
+            "데이트_미니멀": {
+                "category": "미니멀 데이트룩",
+                "features": "깔끔하고 세련된 미니멀 스타일. 과하지 않으면서 세심한 디테일이 돋보임",
+                "combinations": [
+                    "화이트 셔츠 + 블랙 슬랙스 + 미니멀 스니커즈 + 심플 워치",
+                    "베이지 니트 + 네이비 진 + 화이트 스니커즈 + 레더 백",
+                    "그레이 후드티 + 블랙 진 + 화이트 스니커즈 + 캡",
+                    "화이트 티셔츠 + 카키 팬츠 + 브라운 로퍼 + 크로스백",
+                    "네이비 셔츠 + 베이지 치노 + 화이트 스니커즈 + 미니멀 가방",
+                    "올화이트 룩 + 데님 자켓 + 화이트 스니커즈 + 실버 액세서리"
+                ]
+            },
+            "데이트_트렌디": {
+                "category": "트렌디 데이트룩", 
+                "features": "유행을 반영한 스타일리시한 룩. 개성 있으면서도 매력적인 포인트가 특징",
+                "combinations": [
+                    "오버핏 셔츠 + 스키니 진 + 첼시 부츠 + 크로스백",
+                    "그래픽 티셔츠 + 와이드 팬츠 + 트렌디 스니커즈 + 버킷햇",
+                    "니트 조끼 + 화이트 셔츠 + 스키니 팬츠 + 더비 슈즈",
+                    "프린트 셔츠 + 블랙 진 + 하이탑 스니커즈 + 스냅백",
+                    "레이어드 룩 + 디스트로이드 진 + 부츠 + 스트릿 백",
+                    "컬러 블록 니트 + 카고 팬츠 + 트레킹 슈즈 + 아웃도어 백"
+                ]
+            },
+            "데이트_클래식": {
+                "category": "클래식 데이트룩",
+                "features": "시대를 타지 않는 정통 스타일. 품격 있고 안정감 있는 매력이 포인트",
+                "combinations": [
+                    "블레이저 + 셔츠 + 치노 팬츠 + 로퍼",
+                    "카디건 + 셔츠 + 슬랙스 + 옥스포드 슈즈", 
+                    "니트 + 셔츠 + 울 팬츠 + 더비 슈즈",
+                    "트렌치 코트 + 니트 + 진 + 첼시 부츠",
+                    "피코트 + 셔츠 + 치노 + 로퍼",
+                    "스웨터 + 셔츠 + 코듀로이 팬츠 + 브로그 슈즈"
+                ]
+            },
+            "파티_글래머": {
+                "category": "파티 글래머",
+                "features": "화려하고 돋보이는 스타일. 특별한 순간을 위한 드레시한 포멀 룩",
+                "combinations": [
+                    "블랙 수트 + 화이트 셔츠 + 보타이 + 특별한 구두",
+                    "벨벳 블레이저 + 블랙 팬츠 + 화려한 셔츠 + 펜던트",
+                    "메탈릭 셔츠 + 블랙 슬랙스 + 레더 구두 + 고급 워치",
+                    "컬러 수트 + 화이트 셔츠 + 매칭 타이 + 브로그",
+                    "새틴 셔츠 + 턱시도 팬츠 + 커머번드 + 오페라 슈즈",
+                    "패턴 블레이저 + 블랙 팬츠 + 화이트 셔츠 + 포켓스퀘어"
+                ]
+            },
+            "스포츠_캐주얼": {
+                "category": "스포츠 캐주얼",
+                "features": "활동적이고 편안한 애슬레져 스타일. 기능성과 스타일을 모두 고려",
+                "combinations": [
+                    "트레이닝 세트 + 러닝화 + 스포츠 백 + 볼캡",
+                    "기능성 티셔츠 + 쇼츠 + 트레이닝화 + 손목밴드",
+                    "후드티 + 트레이닝 팬츠 + 스니커즈 + 크로스백",
+                    "드라이핏 폴로 + 하프 팬츠 + 운동화 + 선글라스",
+                    "집업 자켓 + 레깅스 + 크로스 트레이너 + 스포츠 워치",
+                    "탱크탑 + 조거 팬츠 + 러닝화 + 헤드밴드"
+                ]
+            },
+            "외출_미니멀": {
+                "category": "외출 미니멀",
+                "features": "일상 외출에 적합한 깔끔하고 심플한 스타일. 편안함과 세련됨의 조화",
+                "combinations": [
+                    "화이트 티셔츠 + 블랙 진 + 화이트 스니커즈 + 토트백",
+                    "베이직 니트 + 치노 팬츠 + 캔버스 신발 + 백팩",
+                    "무지 셔츠 + 데님 + 심플 로퍼 + 크로스백",
+                    "단색 후드티 + 조거 팬츠 + 미니멀 스니커즈 + 힙색",
+                    "라운드 티셔츠 + 카고 팬츠 + 플랫폼 스니커즈 + 에코백",
+                    "오버핏 니트 + 와이드 진 + 플랫 슈즈 + 숄더백"
+                ]
+            },
+            "외출_트렌디": {
+                "category": "외출 트렌디",
+                "features": "최신 트렌드를 반영한 스트릿 스타일. 개성 있고 젊은 감각의 룩",
+                "combinations": [
+                    "오버사이즈 티셔츠 + 와이드 진 + 청키 스니커즈 + 버킷햇",
+                    "크롭 후드티 + 하이웨스트 팬츠 + 플랫폼 신발 + 슬링백",
+                    "그래픽 스웨터 + 레더 팬츠 + 컴뱃 부츠 + 체인백",
+                    "유니크 프린트 셔츠 + 카고 쇼츠 + 다드 스니커즈 + 웨이스트백",
+                    "컬러풀 니트 + 스키니 진 + 하이탑 + 스트릿 백팩",
+                    "레이어드 탑 + 플리츠 스커트 + 마틴 부츠 + 체크 재킷"
+                ]
+            },
+            "캐주얼_미니멀": {
+                "category": "캐주얼 미니멀",
+                "features": "일상생활에 최적화된 편안하고 깔끔한 베이직 스타일",
+                "combinations": [
+                    "베이직 티셔츠 + 편안한 진 + 스니커즈 + 심플 가방",
+                    "단색 니트 + 치노 팬츠 + 로퍼 + 미니멀 워치",
+                    "면 셔츠 + 반바지 + 캔버스 신발 + 크로스백",
+                    "후드티 + 스웨트 팬츠 + 슬리퍼 + 백팩",
+                    "롱슬리브 + 레깅스 + 운동화 + 토트백",
+                    "가디건 + 티셔츠 + 스커트 + 플랫 슈즈"
+                ]
+            },
+            "캐주얼_클래식": {
+                "category": "캐주얼 클래식", 
+                "features": "전통적이고 품위 있는 일상복. 정제되면서도 편안한 클래식 룩",
+                "combinations": [
+                    "체크 셔츠 + 치노 팬츠 + 로퍼 + 가죽 벨트",
+                    "니트 조끼 + 셔츠 + 울 팬츠 + 더비 슈즈",
+                    "카디건 + 티셔츠 + 진 + 옥스포드 신발",
+                    "폴로 셔츠 + 버뮤다 쇼츠 + 보트 슈즈 + 가죽 워치",
+                    "트위드 자켓 + 니트 + 슬랙스 + 브로그 슈즈",
+                    "린넨 셔츠 + 면 팬츠 + 에스파드류 + 스트로 햇"
+                ]
+            },
+            "캐주얼_기본": {
+                "category": "기본 캐주얼",
+                "features": "누구나 편하게 입을 수 있는 무난하고 실용적인 일상복",
+                "combinations": [
+                    "티셔츠 + 진 + 스니커즈 + 백팩",
+                    "후드티 + 트레이닝 팬츠 + 운동화 + 크로스백",
+                    "맨투맨 + 치노 팬츠 + 캔버스 신발 + 숄더백",
+                    "셔츠 + 카고 팬츠 + 워커 + 메신저백",
+                    "니트 + 코듀로이 팬츠 + 부츠 + 토트백",
+                    "블라우스 + 스커트 + 플랫 슈즈 + 핸드백"
+                ]
+            }
+        }
+    
+    def generate_recommendations(self, state: AgentState) -> AgentState:
+        preferences = state["user_preferences"]
+        weather = state["weather_info"]
+        style_category = state["style_category"]
+        style_features = state.get("style_features", "")
+        style_combinations = state.get("style_combinations", [])
+        
+        # TPO와 체형 정보 수집
+        tpo_analysis = state.get("tpo_analysis", {})
+        body_info = state.get("body_info", {})
+        feedback_constraints = state.get("feedback_constraints", {})
+        
+        # BMI 기반 체형별 스타일 팁 생성
+        body_style_tips = self._get_body_style_tips(body_info)
+        
+        # 피드백 제약사항 정리
+        feedback_context = ""
+        if feedback_constraints:
+            feedback_context = f"""
+**이전 피드백 반영 사항:**
+- 제외할 요소: {', '.join(feedback_constraints.get('dislikes', []))}
+- 개선 요청: {', '.join(feedback_constraints.get('improvements', []))}
+- 스타일 방향: {feedback_constraints.get('style_direction', '')}
+- 피드백 타입: {feedback_constraints.get('feedback_type', '기타')}
+
+**주의: 위 피드백을 반드시 반영하여 추천해주세요!**
+"""
+        
+        prompt = f"""
+        패션 감각이 없어서 자신의 패션 취향을 알고자 하는 타겟층을 위한 TPO 기반 옷 추천을 해주세요.
+        
+        **TPO 분석 결과:**
+        - Time: {tpo_analysis.get('time', '정보없음')}
+        - Place: {tpo_analysis.get('place', '정보없음')}  
+        - Occasion: {tpo_analysis.get('occasion', '정보없음')}
+        
+        **결정된 스타일:**
+        - 카테고리: {style_category}
+        - 특징: {style_features}
+        
+        **참고할 대중적인 조합들:**
+        {json.dumps(style_combinations, ensure_ascii=False, indent=2)}
+        
+        **날씨/계절 정보:**
+        {weather}
+        
+        **사용자 정보:**
+        {json.dumps(preferences, ensure_ascii=False, indent=2)}
+        
+        **체형별 스타일 팁:**
+        {body_style_tips}
+        
+        {feedback_context}
+        
+        **추천 지침:**
+        1. 위의 대중적 조합들을 참고하되, TPO와 날씨에 맞게 조정
+        2. 체형별 스타일 팁을 반드시 포함
+        3. 모호한 단어는 대중적으로 해석
+        4. 각 추천마다 구체적인 이유 설명
+        5. 피드백이 있다면 반드시 반영하여 개선된 추천 제공
+        
+        다음 JSON 형식으로 3-5가지 추천 코디를 제공하세요:
+        {{
+            "recommendations": [
+                {{
+                    "title": "코디 제목 (TPO 상황 반영)",
+                    "description": "왜 이 TPO 상황에 적합한지 설명",
+                    "items": [
+                        {{
+                            "category": "상의/하의/아우터/신발/악세서리",
+                            "item": "구체적인 아이템명",
+                            "color": "색상",
+                            "material": "소재 (날씨 고려)",
+                            "brand_suggestion": "추천 브랜드 (선택적)",
+                            "price_range": "가격대"
+                        }}
+                    ],
+                    "styling_tips": "스타일링 팁 + 체형별 팁",
+                    "tpo_reason": "이 조합이 해당 TPO에 적합한 구체적 이유"
+                }}
+            ]
+        }}
+        """
+        
+        try:
+            response = self.client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.7
+            )
+            
+            response_text = response.choices[0].message.content.strip()
+            # JSON 블록 마크다운 제거
+            if response_text.startswith('```json'):
+                response_text = response_text[7:-3].strip()
+            elif response_text.startswith('```'):
+                response_text = response_text[3:-3].strip()
+            
+            recommendations_data = json.loads(response_text)
+            state["recommendations"] = recommendations_data["recommendations"]
+            
+        except Exception as e:
+            print(f"추천 생성 오류: {e}")
+            # 기본 추천 생성시에도 체형 팁 포함
+            body_tips = self._get_body_style_tips(state.get("body_info", {}))
+            state["recommendations"] = [{
+                "title": "기본 캐주얼 룩",
+                "description": "편안하고 무난한 일상 코디",
+                "items": [
+                    {"category": "상의", "item": "흰색 티셔츠", "color": "화이트", "material": "면", "price_range": "2-5만원"},
+                    {"category": "하의", "item": "청바지", "color": "네이비", "material": "데님", "price_range": "5-10만원"}
+                ],
+                "styling_tips": f"심플하고 깔끔한 매치. {body_tips}",
+                "tpo_reason": "기본적인 캐주얼 상황에 적합"
+            }]
+        
+        return state
+    
+    def _get_body_style_tips(self, body_info):
+        """BMI 기반 체형별 스타일 팁 생성"""
+        if not body_info:
+            return "체형 정보가 없어 일반적인 스타일 팁을 적용합니다."
+            
+        # None 타입 체크 및 안전한 처리
+        bmi_category = body_info.get("bmi_category", "")
+        body_type = body_info.get("body_type", "")
+        
+        # None이나 빈 문자열 처리
+        bmi_category = bmi_category.lower() if bmi_category else ""
+        body_type = body_type.lower() if body_type else ""
+        
+        # BMI 기준별 체형 팁
+        bmi_tips = {
+            "저체중": {
+                "general": "얇은 체형에는 레이어링과 볼륨감 있는 스타일이 도움됩니다.",
+                "tops": "오버핏이나 루즈한 핏의 상의로 상체 볼륨 연출",
+                "bottoms": "와이드 팬츠나 벌키한 실루엣으로 하체 볼륨 추가", 
+                "layering": "가디건, 베스트, 자켓 등 레이어링으로 입체감 표현",
+                "colors": "밝은 색상이나 패턴으로 시각적 볼륨 효과"
+            },
+            "정상": {
+                "general": "표준 체형으로 대부분의 스타일이 잘 어울립니다.",
+                "balance": "상하의 비율을 맞춰 균형 잡힌 실루엣 연출",
+                "fit": "슬림핏과 레귤러핏 모두 활용 가능",
+                "versatile": "트렌드 아이템도 무리 없이 소화 가능"
+            },
+            "과체중": {
+                "general": "체형 커버와 스타일링으로 자신감 있는 룩 연출이 가능합니다.",
+                "tops": "V넥이나 슬림한 핏의 상의로 상체 라인 정리",
+                "bottoms": "스트레이트나 부츠컷 팬츠로 하체 라인 보완",
+                "colors": "다크 톤 베이스에 포인트 색상 활용",
+                "avoid": "너무 타이트하거나 오버사이즈는 피하고 적절한 핏 선택"
+            },
+            "비만": {
+                "general": "편안하고 스타일리시한 핏으로 자연스러운 실루엣을 만들어보세요.",
+                "fit": "세미 루즈핏으로 편안함과 스타일 모두 고려",
+                "vertical": "세로 라인을 강조하는 스타일링으로 시각적 효과",
+                "layering": "적절한 레이어링으로 입체감과 스타일 연출",
+                "confidence": "편안한 착용감을 우선으로 자신감 있게 연출"
+            }
+        }
+        
+        # 체형별 추가 팁 
+        body_type_tips = {
+            "마른형": "볼륨감 있는 아이템과 레이어링으로 풍성한 실루엣 연출",
+            "보통": "다양한 스타일 시도 가능, 트렌드 아이템도 적극 활용",
+            "통통": "핏이 좋은 아이템 선택과 색상 활용으로 스타일리시한 룩 완성"
+        }
+        
+        # 팁 조합
+        tips = []
+        
+        if bmi_category in bmi_tips:
+            bmi_tip = bmi_tips[bmi_category]
+            tips.append(f"💡 BMI 기준 팁: {bmi_tip['general']}")
+            
+            # 세부 팁들 추가 
+            for key, tip in bmi_tip.items():
+                if key != "general" and tip:
+                    tips.append(f"- {tip}")
+        
+        if body_type in body_type_tips:
+            tips.append(f"📐 체형별 팁: {body_type_tips[body_type]}")
+            
+        if not tips:
+            tips.append("🌟 모든 체형에 어울리는 핏과 스타일로 자신감 있게 연출하세요!")
+            
+        return " ".join(tips)
+    
+    def format_response(self, state: AgentState) -> AgentState:
+        recommendations = state["recommendations"]
+        preferences = state["user_preferences"]
+        tpo_analysis = state.get("tpo_analysis", {})
+        feedback_constraints = state.get("feedback_constraints", {})
+        needs_location_clarification = state.get("needs_location_clarification", False)
+        vague_location = state.get("vague_location", "")
+        
+        # 지역 정보가 모호한 경우 안내 메시지 추가
+        if needs_location_clarification and vague_location:
+            location_clarification = f"""
+⚠️ **지역 정보 안내**
+'{vague_location}' 지역 정보가 구체적이지 않아 사용자 주소 기반으로 날씨를 조회했습니다.
+더 정확한 날씨 기반 추천을 원하시면 구체적인 지역명을 알려주세요!
+(예: "서울 강남구", "부산 해운대구", "대전 유성구" 등)
+
+"""
+        else:
+            location_clarification = ""
+        
+        # 피드백 반영 여부에 따라 제목 변경
+        title = "🔄 **피드백 반영 맞춤 추천**" if feedback_constraints else "🎯 **TPO 기반 맞춤 추천**"
+        
+        formatted_response = f"""
+{location_clarification}{title}
+
+🎪 **TPO 분석 결과:**
+- ⏰ Time (시간): {tpo_analysis.get('time', 'N/A')}
+- 📍 Place (장소): {tpo_analysis.get('place', 'N/A')}
+- 🎭 Occasion (상황): {tpo_analysis.get('occasion', 'N/A')}
+
+📋 **사용자 선호도:**
+- 스타일: {preferences.get('style_preference', 'N/A')}
+- 예산: {preferences.get('budget', 'N/A')}
+- 선호 색상: {', '.join(preferences.get('colors', []))}
+"""
+
+        # 피드백 정보가 있으면 추가
+        if feedback_constraints:
+            formatted_response += f"""
+✨ **피드백 반영사항:**
+- 개선 방향: {feedback_constraints.get('style_direction', 'N/A')}
+- 제외 요소: {', '.join(feedback_constraints.get('dislikes', ['없음']))}
+"""
+
+        formatted_response += "\n👕 **추천 코디:**\n\n"
+        
+        for i, rec in enumerate(recommendations, 1):
+            formatted_response += f"""
+**{i}. {rec['title']}**
+{rec['description']}
+
+**구성 아이템:**
+"""
+            for item in rec['items']:
+                formatted_response += f"• {item['category']}: {item['item']} ({item['color']}, {item['material']}) - {item['price_range']}\n"
+            
+            formatted_response += f"\n**스타일링 팁:** {rec['styling_tips']}\n"
+            
+            # TPO 적합 이유 추가
+            if rec.get('tpo_reason'):
+                formatted_response += f"**TPO 적합성:** {rec['tpo_reason']}\n"
+            
+            formatted_response += "\n---\n"
+        
+        # 선택 안내 메시지 추가
+        selection_guide = """
+🎯 **선택 안내:**
+마음에 드는 코디가 있으시면 선택해주세요!
+- "1번 선택!", "두번째 좋아요", "첫번째로 정했어요" 등
+- 선택하시면 새로운 상황에 대한 추천을 받을 수 있습니다!
+
+💬 **또는 피드백을 주세요:**
+- "색깔이 너무 어두워", "좀 더 캐주얼하게", "셔츠 말고 다른걸로" 등
+- 피드백을 바탕으로 더 나은 추천을 드리겠습니다 🎯
+"""
+        
+        formatted_response += selection_guide
+        
+        # 선택 대기 상태로 설정
+        state["waiting_for_selection"] = True
+        state["last_recommendations"] = recommendations
+        
+        state["messages"].append(AIMessage(content=formatted_response))
+        return state
+    
+    def run(self, user_input: str) -> str:
+        initial_state = {
+            "messages": [HumanMessage(content=user_input)],
+            "user_info": self.user_info,
+            "user_preferences": {},
+            "weather_info": "",
+            "style_category": "",
+            "recommendations": [],
+            "conversation_history": self.conversation_history,
+            "recent_history": self.conversation_history[-5:] if len(self.conversation_history) > 0 else [],
+            "history_summary": "",
+            "needs_clarification": False,
+            "clarification_questions": [],
+            # TPO 관련 필드 초기화
+            "tpo_analysis": {},
+            "weather_requirements": {},
+            "body_info": {},
+            "style_features": "",
+            "style_combinations": [],
+            # 피드백 관련 필드 초기화
+            "has_feedback": False,
+            "feedback_analysis": {},
+            "feedback_constraints": {},
+            # 지역 정보 관련 필드 초기화
+            "needs_location_clarification": False,
+            "vague_location": "",
+            # 선택 대기 관련 필드 초기화
+            "waiting_for_selection": False,
+            "last_recommendations": [],
+            "has_selection": False,
+            "selected_recommendation": ""
+        }
+        
+        result = self.workflow.invoke(initial_state)
+        content = result["messages"][-1].content
+        # 인코딩 문제를 일으키는 특수 문자 제거
+        import re
+        content = re.sub(r'[🌟⭐✨🔥💎🎯🌈👔🧥👗👜🥾💡]', '', content)
+        return content
+
+def main():
+    print("개인 맞춤 옷 추천 AI 에이전트에 오신 것을 환영합니다!")
+    print("먼저 사용자 인증을 진행합니다.\n")
+    
+    # 사용자 이름 입력
+    user_name = input("이름을 입력하세요: ").strip()
+    
+    if not user_name:
+        print("이름을 입력해주세요.")
+        return
+    
+    # GMS API 키 설정
+    api_key = os.getenv("GMS_API_KEY")
+    if not api_key:
+        api_key = input("GMS API 키를 입력하세요: ")
+    
+    # 에이전트 초기화 (사용자 인증 포함)
+    try:
+        agent = ClothingRecommendationAgent(api_key, user_name)
+    except ValueError as e:
+        print(str(e))
+        print("\n데이터베이스에 등록된 사용자만 이용 가능합니다.")
+        return
+    
+    print(f"\n🎉 {user_name}님, 환영합니다!")
+    print("🎯 TPO(Time, Place, Occasion) 기반 맞춤형 패션 추천 AI입니다!")
+    print("👥 패션 감각이 없어서 자신의 패션 취향을 알고자 하는 분들을 위한 서비스")
+    print("💾 데이터베이스의 회원 정보와 실시간 날씨까지 고려한 개인화 추천!")
+    print("\n📋 주요 기능:")
+    print("🔍 TPO 우선순위 분석 (시간→장소→상황)")
+    print("🌤️ 날씨 & 이동 경로 고려")
+    print("👔 각 스타일별 5-8개 대중적 조합 참고")
+    print("⚖️ BMI 기반 체형별 맞춤 스타일 팁")
+    print("🔄 피드백 기반 추천 개선")
+    print("\n사용 예시:")
+    print("- TPO 명확: '오늘 저녁 강남역에서 데이트'")
+    print("- 피드백: '색깔이 너무 어둡고, 셔츠 말고 다른걸로'")
+    print("- 체형 고려: '키 175cm, 마른 체형입니다'")
+    print("\n🚪 종료: 'quit', 'exit', '종료' 입력")
+    print("📊 히스토리 확인: 'history' 입력")
+    print("🔄 히스토리 초기화: 'clear' 입력")
+    print("\n" + "="*60 + "\n")
+    
+    while True:
+        user_input = input("사용자: ")
+        
+        if user_input.lower() in ['quit', 'exit', '종료']:
+            print("👋 이용해주셔서 감사합니다!")
+            break
+        
+        if user_input.lower() == 'history':
+            print(f"\n📊 **대화 히스토리** ({len(agent.conversation_history)}개)")
+            if not agent.conversation_history:
+                print("아직 대화 기록이 없습니다.")
+            else:
+                for i, conv in enumerate(agent.conversation_history, 1):
+                    print(f"{i}. {conv['user_input']}")
+            print("\n" + "="*50 + "\n")
+            continue
+        
+        if user_input.lower() == 'clear':
+            agent.conversation_history = []
+            print("🧹 대화 히스토리가 초기화되었습니다.\n")
+            continue
+        
+        if not user_input.strip():
+            continue
+        
+        try:
+            print("\n🤖 AI 에이전트 분석 중...")
+            response = agent.run(user_input)
+            print("\n" + response)
+            
+            # 히스토리 상태 표시
+            history_count = len(agent.conversation_history)
+            if history_count > 0:
+                print(f"\n📚 대화 기록: {history_count}개 저장됨")
+            
+            print("\n" + "="*60 + "\n")
+            
+        except Exception as e:
+            print(f"오류가 발생했습니다: {e}")
+            print("다시 시도해주세요.\n")
+
+if __name__ == "__main__":
+    main()
