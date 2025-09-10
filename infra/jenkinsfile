@@ -93,58 +93,38 @@ pipeline {
       }
     }
 
-    // Frontend Build
-    stage('Frontend 빌드') {
-      when { expression { return !params.DOCKER_DOWN } }
-      agent {
-        docker {
-          image 'node:20-alpine'
-          reuseNode true
-        }
-      }
-      steps {
-        echo '[INFO] Frontend 빌드를 시작합니다.'
-        dir('frontend') {
-          withNPM(npmrcConfig: 'node-js') {
-            sh '''
-              echo "Node version: $(node --version)"
-              echo "NPM version: $(npm --version)"
-              npm ci
-              npm run build
-              echo "[INFO] Frontend build completed in frontend/dist"
-              ls -la dist/
-            '''
-          }
-        }
-      }
-    }
-
-    // Build & Test
-    stage('빌드 & 테스트') {
+    // Build & Deploy
+    stage('빌드 & 배포') {
       when { expression { return !params.DOCKER_DOWN } }
       steps {
-        echo '[INFO] Docker Compose를 실행합니다.'
+        echo '[INFO] Docker Compose로 전체 시스템을 빌드하고 배포합니다.'
         sh '''
           set -e
           cd infra
-          # dist 폴더 확인
-          echo "[INFO] Frontend dist 폴더 확인:"
-          ls -la ../frontend/dist/
 
-          # nginx 정지 (기존 캐시 제거)
-          docker compose stop nginx || true
+          # 기존 컨테이너 정리
+          docker compose down || true
 
-          # 전체 서비스 시작
-          docker compose up -d --quiet-pull
+          # 전체 서비스 빌드 및 시작 (Frontend 컨테이너가 빌드하여 볼륨에 복사)
+          echo "[INFO] Frontend 빌드 및 전체 서비스 시작..."
+          docker compose up -d --build --quiet-pull
+
+          # 빌드 완료 대기
+          echo "[INFO] Frontend 빌드 완료 확인..."
+          sleep 20
 
           # 서비스 상태 확인
-          echo "[INFO] 서비스 상태 확인 중..."
-          sleep 10
+          echo "[INFO] 서비스 상태 확인:"
           docker compose ps
 
           # nginx 헬스체크 대기
           echo "[INFO] nginx 헬스체크 대기 중..."
-          timeout 60 sh -c 'until docker compose ps | grep nginx | grep -q healthy; do sleep 2; done' || echo "[WARN] nginx 헬스체크 타임아웃"
+          timeout 120 sh -c 'until docker compose ps | grep nginx | grep -q healthy; do sleep 5; done' || echo "[WARN] nginx 헬스체크 타임아웃"
+
+          # 최종 상태 확인
+          echo "[INFO] 배포 완료! 최종 서비스 상태:"
+          docker compose ps
+          docker compose logs nginx --tail=10
         '''
       }
     }
