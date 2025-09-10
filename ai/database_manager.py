@@ -1,0 +1,118 @@
+import mysql.connector
+from mysql.connector import Error
+import json
+from typing import Dict, List, Optional
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+class DatabaseManager:
+    def __init__(self):
+        self.host = 'localhost'
+        self.database = 'oq_db'
+        self.user = 'root'
+        self.password = 'ssafy'
+        self.connection = None
+
+    def connect(self):
+        try:
+            self.connection = mysql.connector.connect(
+                host=self.host,
+                database=self.database,
+                user=self.user,
+                password=self.password,
+                charset='utf8mb4',
+                use_unicode=True,
+                ssl_disabled=True,
+                autocommit=True,
+                sql_mode='',
+                init_command="SET SESSION character_set_results=utf8mb4;"
+            )
+            print("MySQL 데이터베이스 연결 성공")
+            return True
+        except Error as e:
+            print(f"MySQL 연결 오류: {e}")
+            return False
+
+    def disconnect(self):
+        if self.connection and self.connection.is_connected():
+            self.connection.close()
+            print("MySQL 연결 종료")
+
+    def execute_query(self, query: str, params: tuple = None) -> Optional[List]:
+        cursor = None
+        try:
+            cursor = self.connection.cursor(dictionary=True, buffered=True)
+            cursor.execute(query, params or ())
+            
+            if query.strip().upper().startswith('SELECT') or query.strip().upper().startswith('SHOW') or query.strip().upper().startswith('DESCRIBE'):
+                result = cursor.fetchall()
+                return result
+            else:
+                self.connection.commit()
+                return None
+                
+        except Error as e:
+            print(f"쿼리 실행 오류: {e}")
+            if self.connection:
+                self.connection.rollback()
+            return None
+        finally:
+            if cursor:
+                cursor.close()
+
+    def get_user_by_name(self, name: str) -> Optional[Dict]:
+        """이름으로 사용자 정보 조회"""
+        query = "SELECT * FROM users WHERE name = %s"
+        result = self.execute_query(query, (name,))
+        return result[0] if result else None
+
+    def get_all_tables(self) -> List[str]:
+        """데이터베이스의 모든 테이블 조회"""
+        query = "SHOW TABLES"
+        result = self.execute_query(query)
+        if result:
+            return [list(row.values())[0] for row in result]
+        return []
+
+    def get_table_columns(self, table_name: str) -> List[Dict]:
+        """특정 테이블의 컬럼 정보 조회"""
+        query = f"DESCRIBE {table_name}"
+        result = self.execute_query(query)
+        return result or []
+
+def test_database_connection():
+    """데이터베이스 연결 및 윤경일 사용자 조회 테스트"""
+    db = DatabaseManager()
+    
+    if db.connect():
+        print("데이터베이스 테이블 조회 중...")
+        tables = db.get_all_tables()
+        print(f"테이블 목록: {tables}")
+        
+        if 'users' in tables:
+            print("\nusers 테이블 구조:")
+            columns = db.get_table_columns('users')
+            for col in columns:
+                print(f"  - {col['Field']}: {col['Type']}")
+            
+            print("\n윤경일 사용자 조회 중...")
+            user = db.get_user_by_name('윤경일')
+            
+            if user:
+                print("윤경일 사용자 정보:")
+                for key, value in user.items():
+                    print(f"  {key}: {value}")
+                return user
+            else:
+                print("윤경일 사용자를 찾을 수 없습니다.")
+        else:
+            print("users 테이블을 찾을 수 없습니다.")
+        
+        db.disconnect()
+    
+    return None
+
+if __name__ == "__main__":
+    test_database_connection()
