@@ -1,4 +1,3 @@
-version: '3.8'
 
 services:
   backend:
@@ -29,7 +28,7 @@ services:
     networks:
       - oq-network
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/swagger-ui.html"]
+      test: ["CMD", "curl", "-f", "http://localhost:8080/swagger-ui/"]
       interval: 5s
       timeout: 3s
       retries: 6
