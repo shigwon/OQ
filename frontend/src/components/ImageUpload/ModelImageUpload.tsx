@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { imageService } from '../../services/imageService';
-import { ImageUploadResponse } from '../../types/api';
+import type { ImageUploadResponse } from '../../types/api';
 
 interface ModelImageUploadProps {
   currentImageUrl?: string;
