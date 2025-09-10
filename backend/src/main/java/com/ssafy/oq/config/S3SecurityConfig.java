@@ -18,7 +18,7 @@ public class S3SecurityConfig {
 
     private final S3Client s3Client;
     
-    @Value("${AWS_S3_BUCKET_NAME}")
+    @Value("${aws.s3.bucket-name}")
     private String bucketName;
 
     @PostConstruct
