@@ -280,17 +280,17 @@ class ClothingRecommendationAgent:
         missing_tpo = state.get("missing_tpo", [])
         identified_tpo = state.get("identified_tpo", {})
         
-        clarification_response = "**🎯 패션 취향 분석을 위해 TPO 정보가 필요해요!**\n\n"
+        clarification_response = "**패션 취향 분석을 위해 TPO 정보가 필요해요!**\n\n"
         
         # 이미 파악된 TPO 정보 표시
         if any(identified_tpo.values()):
             clarification_response += "**파악된 정보:**\n"
             if identified_tpo.get("time"):
-                clarification_response += f"⏰ 시간: {identified_tpo['time']}\n"
+                clarification_response += f"시간: {identified_tpo['time']}\n"
             if identified_tpo.get("place"):
-                clarification_response += f"📍 장소: {identified_tpo['place']}\n"
+                clarification_response += f"장소: {identified_tpo['place']}\n"
             if identified_tpo.get("occasion"):
-                clarification_response += f"🎪 상황: {identified_tpo['occasion']}\n"
+                clarification_response += f"상황: {identified_tpo['occasion']}\n"
             clarification_response += "\n"
         
         # 부족한 TPO 정보 안내
@@ -301,9 +301,108 @@ class ClothingRecommendationAgent:
         for i, question in enumerate(questions, 1):
             clarification_response += f"{i}. {question}\n"
         
-        clarification_response += "\n💡 **TPO 기반으로 더 정확한 추천을 위해 답변해주세요!**"
+        clarification_response += "\n**TPO 기반으로 더 정확한 추천을 위해 답변해주세요!**"
         
         state["messages"].append(AIMessage(content=clarification_response))
+        return state
+    
+    def check_selection(self, state: AgentState) -> AgentState:
+        """사용자의 선택 메시지를 분석"""
+        user_message = state["messages"][-1].content if state["messages"] else ""
+        
+        print(f"DEBUG - Checking selection for: '{user_message}'")
+        
+        # 선택 번호 추출 시도
+        selection_number = self._extract_selection_number(user_message)
+        
+        if selection_number:
+            state["has_selection"] = True
+            state["selected_recommendation"] = selection_number
+            print(f"DEBUG - Found selection number: {selection_number}")
+        else:
+            # 긍정적인 반응인지 확인
+            positive_keywords = ["좋아", "괜찮", "맘에", "마음에", "선택", "정했", "정할게", "정하겠"]
+            if any(keyword in user_message for keyword in positive_keywords):
+                state["has_selection"] = True
+                state["selected_recommendation"] = "general_positive"
+                print(f"DEBUG - Found positive selection")
+            else:
+                state["has_selection"] = False
+                print(f"DEBUG - No selection found")
+        
+        return state
+    
+    def _extract_selection_number(self, message):
+        """메시지에서 선택 번호 추출"""
+        import re
+        
+        # 숫자 + 번 패턴
+        number_pattern = r'(\d+)번'
+        match = re.search(number_pattern, message)
+        if match:
+            return int(match.group(1))
+        
+        # 한글 숫자 패턴
+        korean_numbers = {
+            "첫": 1, "두": 2, "세": 3, "네": 4, "다섯": 5,
+            "첫번째": 1, "두번째": 2, "세번째": 3, "네번째": 4, "다섯번째": 5
+        }
+        
+        for korean, num in korean_numbers.items():
+            if korean in message:
+                return num
+        
+        return None
+    
+    def process_selection(self, state: AgentState) -> AgentState:
+        """선택 처리 및 완료 메시지"""
+        selected_recommendation = state.get("selected_recommendation")
+        
+        print(f"DEBUG - Processing selection: {selected_recommendation}")
+        
+        if selected_recommendation == "general_positive":
+            selection_response = """
+**선택해주셔서 감사합니다!**
+
+추천드린 스타일로 멋진 하루 보내세요!
+
+**다른 상황을 위한 새로운 추천이 필요하시면 언제든 말씀해주세요!**
+- "회사 미팅용 옷 추천해줘"
+- "주말 친구 만날 때 입을 옷"
+- "결혼식 참석할 때 옷차림"
+
+새로운 TPO 상황을 알려주시면 맞춤 추천을 드리겠습니다!
+"""
+        elif isinstance(selected_recommendation, int):
+            selection_response = f"""
+**{selected_recommendation}번 추천을 선택해주셔서 감사합니다!**
+
+훌륭한 선택이네요! 그 스타일로 멋진 하루 보내세요!
+
+**다른 상황을 위한 새로운 추천이 필요하시면 언제든 말씀해주세요!**
+- "회사 미팅용 옷 추천해줘"  
+- "주말 친구 만날 때 입을 옷"
+- "결혼식 참석할 때 옷차림"
+
+새로운 TPO 상황을 알려주시면 맞춤 추천을 드리겠습니다!
+"""
+        else:
+            selection_response = """
+**감사합니다!**
+
+새로운 상황을 위한 옷 추천이 필요하시면 언제든 말씀해주세요!
+"""
+        
+        # 이전 추천 상태 클리어 및 대화 히스토리 초기화
+        state["waiting_for_selection"] = False
+        state["last_recommendations"] = []
+        
+        # 대화 히스토리도 클리어해서 다음 질문이 새로운 질문으로 처리되도록
+        self.conversation_history = []  # 클래스 변수도 클리어
+        
+        # 완료 메시지 설정
+        state["messages"].append(AIMessage(content=selection_response))
+        
         return state
     
     def check_feedback(self, state: AgentState) -> AgentState:
@@ -336,6 +435,7 @@ class ClothingRecommendationAgent:
         현재 피드백 메시지: {user_message}
         
         다음 기준으로 피드백을 분석하세요:
+        
         
         **피드백 유형 분석:**
         - 스타일 관련: "너무 격식적", "너무 캐주얼", "좀 더 트렌디하게" 등
@@ -398,126 +498,27 @@ class ClothingRecommendationAgent:
         
         # 사용자에게 피드백 접수 확인 메시지
         feedback_response = f"""
-**📝 피드백을 확인했습니다!**
+**피드백을 확인했습니다!**
 
-🔍 **분석된 피드백:**
+**분석된 피드백:**
 - 타입: {feedback_analysis.get('feedback_type', '기타')}
 - 개선 방향: {feedback_analysis.get('style_direction', '조정 중')}
 
-💡 **반영 사항:**
+**반영 사항:**
 """
         
         dislikes = feedback_analysis.get("specific_dislikes", [])
         if dislikes:
-            feedback_response += f"❌ 제외할 요소: {', '.join(dislikes)}\n"
+            feedback_response += f"제외할 요소: {', '.join(dislikes)}\n"
             
         improvements = feedback_analysis.get("improvement_requests", [])
         if improvements:
-            feedback_response += f"✨ 개선 요청: {', '.join(improvements)}\n"
+            feedback_response += f"개선 요청: {', '.join(improvements)}\n"
         
-        feedback_response += "\n🔄 **새로운 추천을 준비하고 있습니다...**"
+        feedback_response += "\n**새로운 추천을 준비하고 있습니다...**"
         
         # 피드백 처리 완료 표시
-        print("🔄 피드백을 바탕으로 새로운 추천 생성 중...")
-        
-        return state
-    
-    def check_selection(self, state: AgentState) -> AgentState:
-        """사용자의 선택 메시지를 분석"""
-        user_message = state["messages"][-1].content if state["messages"] else ""
-        
-        print(f"DEBUG - Checking selection for: '{user_message}'")
-        
-        # 선택 번호 추출 시도
-        selection_number = self._extract_selection_number(user_message)
-        
-        if selection_number:
-            state["has_selection"] = True
-            state["selected_recommendation"] = selection_number
-            print(f"DEBUG - Found selection number: {selection_number}")
-        else:
-            # 긍정적인 반응인지 확인
-            positive_keywords = ["좋아", "괜찮", "맘에", "마음에", "선택", "정했", "정할게", "정하겠"]
-            if any(keyword in user_message for keyword in positive_keywords):
-                state["has_selection"] = True
-                state["selected_recommendation"] = "general_positive"
-                print(f"DEBUG - Found positive selection")
-            else:
-                state["has_selection"] = False
-                print(f"DEBUG - No selection found")
-        
-        return state
-    
-    def _extract_selection_number(self, message):
-        """메시지에서 선택 번호 추출"""
-        import re
-        
-        # 숫자 + 번 패턴
-        number_pattern = r'(\d+)번'
-        match = re.search(number_pattern, message)
-        if match:
-            return int(match.group(1))
-        
-        # 한글 숫자 패턴
-        korean_numbers = {
-            "첫": 1, "두": 2, "세": 3, "네": 4, "다섯": 5,
-            "첫번째": 1, "두번째": 2, "세번째": 3, "네번째": 4, "다섯번째": 5
-        }
-        
-        for korean, num in korean_numbers.items():
-            if korean in message:
-                return num
-        
-        return None
-    
-    def process_selection(self, state: AgentState) -> AgentState:
-        """선택 처리 및 완료 메시지"""
-        selected_recommendation = state.get("selected_recommendation")
-        
-        print(f"DEBUG - Processing selection: {selected_recommendation}")
-        
-        if selected_recommendation == "general_positive":
-            selection_response = """
-**🎉 선택해주셔서 감사합니다!**
-
-추천드린 스타일로 멋진 하루 보내세요! ✨
-
-**🔥 다른 상황을 위한 새로운 추천이 필요하시면 언제든 말씀해주세요!**
-- "회사 미팅용 옷 추천해줘"
-- "주말 친구 만날 때 입을 옷"
-- "결혼식 참석할 때 옷차림"
-
-새로운 TPO 상황을 알려주시면 맞춤 추천을 드리겠습니다! 🎯
-"""
-        elif isinstance(selected_recommendation, int):
-            selection_response = f"""
-**🎉 {selected_recommendation}번 추천을 선택해주셔서 감사합니다!**
-
-훌륭한 선택이네요! 그 스타일로 멋진 하루 보내세요! ✨
-
-**🔥 다른 상황을 위한 새로운 추천이 필요하시면 언제든 말씀해주세요!**
-- "회사 미팅용 옷 추천해줘"  
-- "주말 친구 만날 때 입을 옷"
-- "결혼식 참석할 때 옷차림"
-
-새로운 TPO 상황을 알려주시면 맞춤 추천을 드리겠습니다! 🎯
-"""
-        else:
-            selection_response = """
-**😊 감사합니다!**
-
-새로운 상황을 위한 옷 추천이 필요하시면 언제든 말씀해주세요!
-"""
-        
-        # 이전 추천 상태 클리어 및 대화 히스토리 초기화
-        state["waiting_for_selection"] = False
-        state["last_recommendations"] = []
-        
-        # 대화 히스토리도 클리어해서 다음 질문이 새로운 질문으로 처리되도록
-        self.conversation_history = []  # 클래스 변수도 클리어
-        
-        # 완료 메시지 설정
-        state["messages"].append(AIMessage(content=selection_response))
+        print("피드백을 바탕으로 새로운 추천 생성 중...")
         
         return state
     
@@ -718,12 +719,9 @@ class ClothingRecommendationAgent:
         
         weather_location = destination if destination else user_address
         
-        # 지역 정보가 모호한 경우 체크 (예: "공원")
-        is_vague_location = self._is_vague_location(destination) if destination else False
-        
-        if weather_location and not is_vague_location:
+        if weather_location:
             location_name = destination if destination else user_address
-            print(f"🌤️ {location_name} 지역의 실시간 날씨 조회 중...")
+            print(f"{location_name} 지역의 실시간 날씨 조회 중...")
             weather_data = self.weather_service.get_weather_from_address(weather_location)
             
             if weather_data:
@@ -742,66 +740,16 @@ class ClothingRecommendationAgent:
                 state["weather_data"] = weather_data  # 원본 날씨 데이터도 저장
                 
             else:
-                # 날씨 조회 실패시 사용자 주소로 폴백
-                if destination and user_address:
-                    print(f"📍 {destination} 날씨 조회 실패, 사용자 주소({user_address}) 기반으로 조회 중...")
-                    fallback_weather = self.weather_service.get_weather_from_address(user_address)
-                    if fallback_weather:
-                        base_weather_context = self.weather_service.get_clothing_weather_context(fallback_weather)
-                        print(f"폴백 날씨 정보: {fallback_weather['temperature']}°C, {fallback_weather['weather_description']}")
-                        combined_context = self._create_weather_tpo_context(
-                            base_weather_context, fallback_weather, place, indoor_outdoor, True
-                        )
-                        state["weather_info"] = combined_context
-                        state["weather_data"] = fallback_weather
-                    else:
-                        print("폴백 날씨 조회도 실패, 기본 컨텍스트 사용")
-                        state["weather_info"] = self._get_default_weather_context(
-                            place, indoor_outdoor, weather_requirements.get("season_preference", "현재")
-                        )
-                else:
-                    print("실시간 날씨 조회 실패, TPO 기반 기본 컨텍스트 사용")
-                    state["weather_info"] = self._get_default_weather_context(
-                        place, indoor_outdoor, weather_requirements.get("season_preference", "현재")
-                    )
-        elif is_vague_location:
-            # 모호한 지역 정보인 경우 재질문 플래그 설정
-            state["needs_location_clarification"] = True
-            state["vague_location"] = destination
-            # 일단 사용자 주소나 기본 날씨로 처리
-            if user_address:
-                print(f"📍 '{destination}'은 모호한 지역명입니다. 사용자 주소({user_address}) 기반으로 날씨 조회합니다.")
-                fallback_weather = self.weather_service.get_weather_from_address(user_address)
-                if fallback_weather:
-                    base_weather_context = self.weather_service.get_clothing_weather_context(fallback_weather)
-                    combined_context = self._create_weather_tpo_context(
-                        base_weather_context, fallback_weather, place, indoor_outdoor, True
-                    )
-                    state["weather_info"] = combined_context
-                    state["weather_data"] = fallback_weather
-                else:
-                    state["weather_info"] = self._get_default_weather_context(place, indoor_outdoor, "현재")
-            else:
-                state["weather_info"] = self._get_default_weather_context(place, indoor_outdoor, "현재")
+                print("실시간 날씨 조회 실패, TPO 기반 기본 컨텍스트 사용")
+                state["weather_info"] = self._get_default_weather_context(
+                    place, indoor_outdoor, weather_requirements.get("season_preference", "현재")
+                )
         else:
             # 주소 정보가 없는 경우 TPO와 계절 정보로 기본 컨텍스트 생성
             season = weather_requirements.get("season_preference", "현재")
             state["weather_info"] = self._get_default_weather_context(place, indoor_outdoor, season)
         
         return state
-    
-    def _is_vague_location(self, location):
-        """지역명이 모호한지 판단"""
-        if not location:
-            return False
-            
-        vague_terms = [
-            "공원", "카페", "레스토랑", "쇼핑몰", "마트", "병원", "학교", "회사", 
-            "집", "집근처", "동네", "근처", "주변", "여기", "거기", "저기",
-            "바다", "산", "강", "호수", "계곡", "폭포"
-        ]
-        
-        return any(term in location for term in vague_terms)
     
     def _create_weather_tpo_context(self, base_weather_context, weather_data, place, indoor_outdoor, has_destination):
         """날씨와 TPO를 결합한 상세 컨텍스트 생성"""
@@ -812,21 +760,21 @@ class ClothingRecommendationAgent:
         
         # 이동 고려사항
         if has_destination:
-            context += f"🚶‍♂️ 목적지 이동: {place}로 이동 예정, 이동 시간과 날씨 변화 고려 필요\n"
+            context += f"목적지 이동: {place}로 이동 예정, 이동 시간과 날씨 변화 고려 필요\n"
         
         # 실내/실외 고려사항  
         if indoor_outdoor == "야외":
-            context += f"🏞️ 야외 활동: 직접적인 날씨 노출, 온도 {temp}°C에 맞는 보온/통풍 고려\n"
+            context += f"야외 활동: 직접적인 날씨 노출, 온도 {temp}°C에 맞는 보온/통풍 고려\n"
         elif indoor_outdoor == "실내":
-            context += f"🏢 실내 활동: 에어컨/난방 환경, 실내외 온도 차이 고려한 레이어링\n"
+            context += f"실내 활동: 에어컨/난방 환경, 실내외 온도 차이 고려한 레이어링\n"
         else:  # 둘다
-            context += f"🔄 실내외 이동: 실내외 온도차 ({temp}°C 기준) 고려한 탈착 용이한 옷\n"
+            context += f"실내외 이동: 실내외 온도차 ({temp}°C 기준) 고려한 탈착 용이한 옷\n"
             
         # 날씨별 추가 팁
         if "비" in weather_desc or "rain" in weather_desc.lower():
-            context += "☔ 비 예보: 방수/발수 소재나 우산 사용 고려\n"
+            context += "비 예보: 방수/발수 소재나 우산 사용 고려\n"
         elif "바람" in weather_desc or "wind" in weather_desc.lower():
-            context += "💨 바람: 바람막이 기능이나 밀착된 핏 고려\n"
+            context += "바람: 바람막이 기능이나 밀착된 핏 고려\n"
         
         return context
     
@@ -844,14 +792,14 @@ class ClothingRecommendationAgent:
         
         # 장소와 실내외 정보 추가
         if place and place != "실내":
-            base_context += f"\n📍 장소 고려: {place}에 적합한 복장"
+            base_context += f"\n장소 고려: {place}에 적합한 복장"
             
         if indoor_outdoor == "야외":
-            base_context += "\n🏞️ 야외 환경: 날씨 직접 노출 대비"
+            base_context += "\n야외 환경: 날씨 직접 노출 대비"
         elif indoor_outdoor == "실내":  
-            base_context += "\n🏢 실내 환경: 냉난방 고려한 적정 온도"
+            base_context += "\n실내 환경: 냉난방 고려한 적정 온도"
         else:
-            base_context += "\n🔄 실내외 이동: 온도 변화에 대응 가능한 레이어링"
+            base_context += "\n실내외 이동: 온도 변화에 대응 가능한 레이어링"
             
         return base_context
     
@@ -1248,7 +1196,7 @@ class ClothingRecommendationAgent:
         
         if bmi_category in bmi_tips:
             bmi_tip = bmi_tips[bmi_category]
-            tips.append(f"💡 BMI 기준 팁: {bmi_tip['general']}")
+            tips.append(f"BMI 기준 팁: {bmi_tip['general']}")
             
             # 세부 팁들 추가 
             for key, tip in bmi_tip.items():
@@ -1256,10 +1204,10 @@ class ClothingRecommendationAgent:
                     tips.append(f"- {tip}")
         
         if body_type in body_type_tips:
-            tips.append(f"📐 체형별 팁: {body_type_tips[body_type]}")
+            tips.append(f"체형별 팁: {body_type_tips[body_type]}")
             
         if not tips:
-            tips.append("🌟 모든 체형에 어울리는 핏과 스타일로 자신감 있게 연출하세요!")
+            tips.append("모든 체형에 어울리는 핏과 스타일로 자신감 있게 연출하세요!")
             
         return " ".join(tips)
     
@@ -1268,33 +1216,19 @@ class ClothingRecommendationAgent:
         preferences = state["user_preferences"]
         tpo_analysis = state.get("tpo_analysis", {})
         feedback_constraints = state.get("feedback_constraints", {})
-        needs_location_clarification = state.get("needs_location_clarification", False)
-        vague_location = state.get("vague_location", "")
-        
-        # 지역 정보가 모호한 경우 안내 메시지 추가
-        if needs_location_clarification and vague_location:
-            location_clarification = f"""
-⚠️ **지역 정보 안내**
-'{vague_location}' 지역 정보가 구체적이지 않아 사용자 주소 기반으로 날씨를 조회했습니다.
-더 정확한 날씨 기반 추천을 원하시면 구체적인 지역명을 알려주세요!
-(예: "서울 강남구", "부산 해운대구", "대전 유성구" 등)
-
-"""
-        else:
-            location_clarification = ""
         
         # 피드백 반영 여부에 따라 제목 변경
-        title = "🔄 **피드백 반영 맞춤 추천**" if feedback_constraints else "🎯 **TPO 기반 맞춤 추천**"
+        title = "**피드백 반영 맞춤 추천**" if feedback_constraints else "**TPO 기반 맞춤 추천**"
         
         formatted_response = f"""
-{location_clarification}{title}
+{title}
 
-🎪 **TPO 분석 결과:**
-- ⏰ Time (시간): {tpo_analysis.get('time', 'N/A')}
-- 📍 Place (장소): {tpo_analysis.get('place', 'N/A')}
-- 🎭 Occasion (상황): {tpo_analysis.get('occasion', 'N/A')}
+**TPO 분석 결과:**
+- Time (시간): {tpo_analysis.get('time', 'N/A')}
+- Place (장소): {tpo_analysis.get('place', 'N/A')}
+- Occasion (상황): {tpo_analysis.get('occasion', 'N/A')}
 
-📋 **사용자 선호도:**
+**사용자 선호도:**
 - 스타일: {preferences.get('style_preference', 'N/A')}
 - 예산: {preferences.get('budget', 'N/A')}
 - 선호 색상: {', '.join(preferences.get('colors', []))}
@@ -1303,12 +1237,12 @@ class ClothingRecommendationAgent:
         # 피드백 정보가 있으면 추가
         if feedback_constraints:
             formatted_response += f"""
-✨ **피드백 반영사항:**
+**피드백 반영사항:**
 - 개선 방향: {feedback_constraints.get('style_direction', 'N/A')}
 - 제외 요소: {', '.join(feedback_constraints.get('dislikes', ['없음']))}
 """
 
-        formatted_response += "\n👕 **추천 코디:**\n\n"
+        formatted_response += "\n**추천 코디:**\n\n"
         
         for i, rec in enumerate(recommendations, 1):
             formatted_response += f"""
@@ -1328,23 +1262,15 @@ class ClothingRecommendationAgent:
             
             formatted_response += "\n---\n"
         
-        # 선택 안내 메시지 추가
-        selection_guide = """
-🎯 **선택 안내:**
-마음에 드는 코디가 있으시면 선택해주세요!
-- "1번 선택!", "두번째 좋아요", "첫번째로 정했어요" 등
-- 선택하시면 새로운 상황에 대한 추천을 받을 수 있습니다!
-
-💬 **또는 피드백을 주세요:**
+        # 피드백 안내 메시지 추가
+        feedback_guide = """
+**피드백 안내:**
+마음에 들지 않는 부분이 있다면 언제든 말씀해주세요!
 - "색깔이 너무 어두워", "좀 더 캐주얼하게", "셔츠 말고 다른걸로" 등
-- 피드백을 바탕으로 더 나은 추천을 드리겠습니다 🎯
+- 피드백을 바탕으로 더 나은 추천을 드리겠습니다
 """
         
-        formatted_response += selection_guide
-        
-        # 선택 대기 상태로 설정
-        state["waiting_for_selection"] = True
-        state["last_recommendations"] = recommendations
+        formatted_response += feedback_guide
         
         state["messages"].append(AIMessage(content=formatted_response))
         return state
@@ -1413,34 +1339,34 @@ def main():
         print("\n데이터베이스에 등록된 사용자만 이용 가능합니다.")
         return
     
-    print(f"\n🎉 {user_name}님, 환영합니다!")
-    print("🎯 TPO(Time, Place, Occasion) 기반 맞춤형 패션 추천 AI입니다!")
-    print("👥 패션 감각이 없어서 자신의 패션 취향을 알고자 하는 분들을 위한 서비스")
-    print("💾 데이터베이스의 회원 정보와 실시간 날씨까지 고려한 개인화 추천!")
-    print("\n📋 주요 기능:")
-    print("🔍 TPO 우선순위 분석 (시간→장소→상황)")
-    print("🌤️ 날씨 & 이동 경로 고려")
-    print("👔 각 스타일별 5-8개 대중적 조합 참고")
-    print("⚖️ BMI 기반 체형별 맞춤 스타일 팁")
-    print("🔄 피드백 기반 추천 개선")
+    print(f"\n{user_name}님, 환영합니다!")
+    print("TPO(Time, Place, Occasion) 기반 맞춤형 패션 추천 AI입니다!")
+    print("패션 감각이 없어서 자신의 패션 취향을 알고자 하는 분들을 위한 서비스")
+    print("데이터베이스의 회원 정보와 실시간 날씨까지 고려한 개인화 추천!")
+    print("\n주요 기능:")
+    print("TPO 우선순위 분석 (시간→장소→상황)")
+    print("날씨 & 이동 경로 고려")
+    print("각 스타일별 5-8개 대중적 조합 참고")
+    print("BMI 기반 체형별 맞춤 스타일 팁")
+    print("피드백 기반 추천 개선")
     print("\n사용 예시:")
     print("- TPO 명확: '오늘 저녁 강남역에서 데이트'")
     print("- 피드백: '색깔이 너무 어둡고, 셔츠 말고 다른걸로'")
     print("- 체형 고려: '키 175cm, 마른 체형입니다'")
-    print("\n🚪 종료: 'quit', 'exit', '종료' 입력")
-    print("📊 히스토리 확인: 'history' 입력")
-    print("🔄 히스토리 초기화: 'clear' 입력")
+    print("\n종료: 'quit', 'exit', '종료' 입력")
+    print("히스토리 확인: 'history' 입력")
+    print("히스토리 초기화: 'clear' 입력")
     print("\n" + "="*60 + "\n")
     
     while True:
         user_input = input("사용자: ")
         
         if user_input.lower() in ['quit', 'exit', '종료']:
-            print("👋 이용해주셔서 감사합니다!")
+            print("이용해주셔서 감사합니다!")
             break
         
         if user_input.lower() == 'history':
-            print(f"\n📊 **대화 히스토리** ({len(agent.conversation_history)}개)")
+            print(f"\n**대화 히스토리** ({len(agent.conversation_history)}개)")
             if not agent.conversation_history:
                 print("아직 대화 기록이 없습니다.")
             else:
@@ -1451,21 +1377,21 @@ def main():
         
         if user_input.lower() == 'clear':
             agent.conversation_history = []
-            print("🧹 대화 히스토리가 초기화되었습니다.\n")
+            print("대화 히스토리가 초기화되었습니다.\n")
             continue
         
         if not user_input.strip():
             continue
         
         try:
-            print("\n🤖 AI 에이전트 분석 중...")
+            print("\nAI 에이전트 분석 중...")
             response = agent.run(user_input)
             print("\n" + response)
             
             # 히스토리 상태 표시
             history_count = len(agent.conversation_history)
             if history_count > 0:
-                print(f"\n📚 대화 기록: {history_count}개 저장됨")
+                print(f"\n대화 기록: {history_count}개 저장됨")
             
             print("\n" + "="*60 + "\n")
             
