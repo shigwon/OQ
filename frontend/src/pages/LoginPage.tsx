@@ -4,14 +4,14 @@ import { useNavigate } from 'react-router-dom';
 const LogInPage = () => {
   const [loginId, setloginId] = useState("");
   const [password, setPassword] = useState("");
-  const BASE_URL = 'http://j13c202.p.ssafy.io/'
+  const BASE_URL = import.meta.env.VITE_API_BASE_URL
   const navigate = useNavigate();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
 
     try {
-        const response = await fetch(`${BASE_URL}api/users/login`, {
+        const response = await fetch(`${BASE_URL}/api/users/login`, {
             method : 'POST',
             headers: {'Content-Type':'application/json'},
             body: JSON.stringify({loginId, password})
@@ -22,8 +22,16 @@ const LogInPage = () => {
             throw new Error(errorData.message || '로그인에 실패하였습니다.');
         }
 
-        const data = await response.text();
-        console.log('API 응담(텍스트):', data);
+        const data = await response.json();
+        console.log('로그인 응답:', data);
+
+        // JWT 토큰을 localStorage에 저장
+        if (data.accessToken) {
+            localStorage.setItem('accessToken', data.accessToken);
+        }
+        if (data.refreshToken) {
+            localStorage.setItem('refreshToken', data.refreshToken);
+        }
 
         navigate('/main');
 
@@ -85,6 +93,31 @@ const LogInPage = () => {
             Login In
           </button>
         </form>
+
+        {/* 아이디/비밀번호 찾기 및 회원가입 링크 */}
+        <div className="mt-6 flex justify-between text-sm">
+          <div className="flex gap-4">
+            <button
+              onClick={() => navigate('/find-id')}
+              className="text-gray-600 hover:text-gray-900 hover:underline"
+            >
+              아이디 찾기
+            </button>
+            <span className="text-gray-400">|</span>
+            <button
+              onClick={() => navigate('/reset-password')}
+              className="text-gray-600 hover:text-gray-900 hover:underline"
+            >
+              비밀번호 찾기
+            </button>
+          </div>
+          <button
+            onClick={() => navigate('/signup')}
+            className="text-[#3E302A] hover:underline font-medium"
+          >
+            회원가입
+          </button>
+        </div>
       </div>
     </div>
   );

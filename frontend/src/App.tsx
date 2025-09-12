@@ -10,6 +10,8 @@ import Landing from './pages/LandingPage';
 import LogInPage from './pages/LoginPage';
 import MainPage from './pages/MainPage';
 import UserInfoPage from './pages/UserInfoPage';
+import FindIdPage from './pages/FindIdPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 
 function App() {
   const [count, setCount] = useState(0)
@@ -23,6 +25,8 @@ function App() {
        <Route path="/login" element={<LogInPage />}/>
        <Route path="/main" element={<MainPage />}/>
        <Route path="/me" element={<UserInfoPage />}/>
+       <Route path="/find-id" element={<FindIdPage />}/>
+       <Route path="/reset-password" element={<ResetPasswordPage />}/>
        {/* 다른 라우트들 */}
      </Routes>
    </Router>

@@ -61,14 +61,17 @@ public class UserController {
     }
     
     @PostMapping("/email/send")
-    @Operation(summary = "이메일 인증 코드 발송", description = "회원가입을 위한 이메일 인증 코드를 발송합니다.")
+    @Operation(summary = "이메일 인증 코드 발송", description = "용도에 따른 이메일 인증 코드를 발송합니다.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "이메일 발송 성공"),
-            @ApiResponse(responseCode = "400", description = "잘못된 이메일 형식"),
-            @ApiResponse(responseCode = "409", description = "이미 사용중인 이메일")
+            @ApiResponse(responseCode = "400", description = "잘못된 이메일 형식")
     })
-    public ResponseEntity<String> sendVerificationEmail(@RequestParam String email) {
-        log.info("이메일 인증 코드 발송 요청: {}", email);
+    public ResponseEntity<String> sendVerificationEmail(
+            @RequestParam String email,
+            @RequestParam(defaultValue = "SIGNUP") String purpose) {
+        log.info("이메일 인증 코드 발송 요청: email={}, purpose={}", email, purpose);
+        
+        // 모든 경우에 기존 방식 사용
         emailService.sendVerificationEmailByEmail(email);
         return ResponseEntity.ok("인증 코드가 이메일로 발송되었습니다.");
     }
@@ -158,6 +161,34 @@ public class UserController {
         log.info("회원 탈퇴 요청: {}", user.getLoginId());
         userService.deleteUser(user.getLoginId());
         return ResponseEntity.noContent().build();
+    }
+    
+    @PostMapping("/find-id")
+    @Operation(summary = "아이디 찾기", description = "이름과 이메일 인증을 통해 아이디를 찾습니다.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "아이디 찾기 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 요청 데이터"),
+            @ApiResponse(responseCode = "404", description = "사용자를 찾을 수 없음"),
+            @ApiResponse(responseCode = "410", description = "만료된 인증 코드")
+    })
+    public ResponseEntity<FindIdResponseDto> findUserId(@Valid @RequestBody FindIdRequestDto findIdRequestDto) {
+        log.info("아이디 찾기 요청: name={}, email={}", findIdRequestDto.getName(), findIdRequestDto.getEmail());
+        FindIdResponseDto response = userService.findLoginId(findIdRequestDto);
+        return ResponseEntity.ok(response);
+    }
+    
+    @PostMapping("/reset-password")
+    @Operation(summary = "비밀번호 초기화", description = "아이디, 이름, 이메일 인증을 통해 비밀번호를 재설정합니다.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "비밀번호 초기화 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 요청 데이터"),
+            @ApiResponse(responseCode = "404", description = "사용자를 찾을 수 없음"),
+            @ApiResponse(responseCode = "410", description = "만료된 인증 코드")
+    })
+    public ResponseEntity<String> resetPassword(@Valid @RequestBody PasswordResetRequestDto resetRequestDto) {
+        log.info("비밀번호 초기화 요청: loginId={}, name={}", resetRequestDto.getLoginId(), resetRequestDto.getName());
+        userService.resetPassword(resetRequestDto);
+        return ResponseEntity.ok("비밀번호가 성공적으로 초기화되었습니다.");
     }
     
 }

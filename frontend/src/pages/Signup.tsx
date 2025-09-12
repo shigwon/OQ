@@ -18,7 +18,7 @@ const Signup = () => {
   const [verificationCode, setVerificationCode] = useState('');
   const navigate = useNavigate();
 
-  const BASE_URL = 'http://localhost:8080/';
+  const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
   const { 
     isEmailVerified, isSubmitting, error, 
@@ -52,7 +52,7 @@ const Signup = () => {
     setError(null);
 
     try {
-      const response = await fetch(`${BASE_URL}api/users/email/send?email=${email}`, {
+      const response = await fetch(`${BASE_URL}/api/users/email/send?email=${email}`, {
         method: 'POST',
       });
 
@@ -82,7 +82,7 @@ const Signup = () => {
     setError(null);
 
     try {
-      const response = await fetch(`${BASE_URL}api/users/email/verify`, {
+      const response = await fetch(`${BASE_URL}/api/users/email/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, verificationCode }),
@@ -120,7 +120,7 @@ const Signup = () => {
         birth, email, phone, address, gender, modelImg 
       };
 
-      const signupResponse = await fetch(`${BASE_URL}api/users/signup`, {
+      const signupResponse = await fetch(`${BASE_URL}/api/users/signup`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(userData),
@@ -135,7 +135,7 @@ const Signup = () => {
       }
 
       // 회원가입 성공 후 자동 로그인
-      const loginResponse = await fetch(`${BASE_URL}api/users/login`, {
+      const loginResponse = await fetch(`${BASE_URL}/api/users/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ loginId, password }),
