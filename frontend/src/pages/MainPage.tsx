@@ -1,14 +1,86 @@
 import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import StyleCategorySelector from '../components/StyleCategorySelector';
 
+interface StylePreferenceStatus {
+  hasStylePreferences: boolean;
+}
 
 const MainPage = () => {
     const PageName = '나는야 메인 페이지'
     const navigate = useNavigate();
+    const [hasStylePreferences, setHasStylePreferences] = useState<boolean | null>(null);
+    const [loading, setLoading] = useState(true);
+
+    const BASE_URL = import.meta.env.VITE_API_BASE_URL;
+    const accessToken = localStorage.getItem("accessToken");
+
+    useEffect(() => {
+        checkStylePreferenceStatus();
+    }, []);
+
+    const checkStylePreferenceStatus = async () => {
+        if (!accessToken) {
+            setHasStylePreferences(false);
+            setLoading(false);
+            return;
+        }
+
+        try {
+            const response = await fetch(`${BASE_URL}/api/styles/preferences/me/status`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${accessToken}`,
+                },
+            });
+
+            if (!response.ok) {
+                throw new Error('스타일 선호도 상태 확인 실패');
+            }
+
+            const hasPreferences: boolean = await response.json();
+            setHasStylePreferences(hasPreferences);
+        } catch (error) {
+            console.error('스타일 선호도 상태 확인 중 오류:', error);
+            setHasStylePreferences(false);
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const handleUserInfo = async () => {
         navigate('/me')
     }
-    
+
+    const handleStyleSelectionComplete = (selectedCategories: number[]) => {
+        console.log('스타일 선택 완료:', selectedCategories);
+        setHasStylePreferences(true);
+    };
+
+    const handleSkipStyleSelection = () => {
+        setHasStylePreferences(true);
+    };
+
+    if (loading) {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-gray-50">
+                <div className="text-center">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                    <p className="text-gray-600">로딩 중...</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (accessToken && hasStylePreferences === false) {
+        return (
+            <StyleCategorySelector 
+                onComplete={handleStyleSelectionComplete}
+                onSkip={handleSkipStyleSelection}
+            />
+        );
+    }
 
     return (
         <div>여기가 메인인가요? {PageName}
