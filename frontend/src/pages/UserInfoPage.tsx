@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 interface UserInfo {
   userId: number;
@@ -15,10 +16,17 @@ interface UserInfo {
 
 const UserPage = () => {
   const [user, setUser] = useState<UserInfo | null>(null);
-  const BASE_URL = 'http://j13c202.p.ssafy.io/'
+  const [loading, setLoading] = useState(true);
+  const BASE_URL = import.meta.env.VITE_API_BASE_URL
+  const navigate = useNavigate();
   const accessToken = localStorage.getItem("accessToken");
+  
   useEffect(() => {
-    if (!accessToken) return; // 토큰 없으면 요청하지 않음
+    if (!accessToken) {
+      console.log('토큰이 없습니다. 로그인 페이지로 이동합니다.');
+      navigate('/login');
+      return;
+    }
 
     fetch(`${BASE_URL}/api/users/me`, {
         method: "GET",
@@ -29,16 +37,41 @@ const UserPage = () => {
     })
         .then((res) => {
         if (!res.ok) {
+            if (res.status === 401 || res.status === 403) {
+                console.log('인증 실패. 로그인 페이지로 이동합니다.');
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('refreshToken');
+                navigate('/login');
+                return;
+            }
             throw new Error("API 호출 실패");
         }
         return res.json();
         })
-        .then((data) => setUser(data))
-        .catch((err) => console.error(err));
-  }, [accessToken]);
+        .then((data) => {
+            if (data) {
+                setUser(data);
+            }
+        })
+        .catch((err) => {
+            console.error('사용자 정보 조회 실패:', err);
+            if (err.message.includes('401') || err.message.includes('403')) {
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('refreshToken');
+                navigate('/login');
+            }
+        })
+        .finally(() => {
+            setLoading(false);
+        });
+  }, [accessToken, navigate]);
+
+  if (loading) {
+    return <div className="text-center mt-10">불러오는 중...</div>;
+  }
 
   if (!user) {
-    return <div className="text-center mt-10">불러오는 중...</div>;
+    return <div className="text-center mt-10">사용자 정보를 불러올 수 없습니다.</div>;
   }
 
   return (

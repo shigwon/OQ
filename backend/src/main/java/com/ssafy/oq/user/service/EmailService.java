@@ -177,38 +177,102 @@ public class EmailService {
     }
     
     /**
-     * 이메일 발송
+     * 이메일 발송 (용도별로 다른 내용)
      */
     private void sendVerificationEmail(String toEmail, String verificationCode) {
+        sendVerificationEmail(toEmail, verificationCode, EmailPurpose.SIGNUP);
+    }
+    
+    /**
+     * 이메일 발송 (용도 지정)
+     */
+    public void sendVerificationEmail(String toEmail, String verificationCode, EmailPurpose purpose) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(fromEmail);
         message.setTo(toEmail);
-        message.setSubject(String.format("[%s] 이메일 인증 코드", applicationName));
         
-        String emailContent = String.format(
-                "안녕하세요, %s입니다.\n\n" +
-                "회원가입을 위한 이메일 인증 코드를 알려드립니다.\n\n" +
-                "인증 코드: %s\n\n" +
-                "이 인증 코드는 %d분 후에 만료됩니다.\n" +
-                "만료 전에 인증을 완료해주세요.\n\n" +
-                "본인이 요청하지 않은 경우, 이 메일을 무시하시기 바랍니다.\n\n" +
-                "감사합니다.\n" +
-                "%s 팀 드림",
-                applicationName,
-                verificationCode,
-                VERIFICATION_EXPIRY_MINUTES,
-                applicationName
-        );
+        String subject;
+        String emailContent;
         
+        switch (purpose) {
+            case FIND_ID:
+                subject = String.format("[%s] 아이디 찾기 인증 코드", applicationName);
+                emailContent = String.format(
+                        "안녕하세요, %s입니다.\n\n" +
+                        "아이디 찾기를 위한 이메일 인증 코드를 알려드립니다.\n\n" +
+                        "인증 코드: %s\n\n" +
+                        "이 인증 코드는 %d분 후에 만료됩니다.\n" +
+                        "만료 전에 인증을 완료해주세요.\n\n" +
+                        "본인이 요청하지 않은 경우, 이 메일을 무시하시기 바랍니다.\n\n" +
+                        "감사합니다.\n" +
+                        "%s 팀 드림",
+                        applicationName,
+                        verificationCode,
+                        VERIFICATION_EXPIRY_MINUTES,
+                        applicationName
+                );
+                break;
+                
+            case RESET_PASSWORD:
+                subject = String.format("[%s] 비밀번호 재설정 인증 코드", applicationName);
+                emailContent = String.format(
+                        "안녕하세요, %s입니다.\n\n" +
+                        "비밀번호 재설정을 위한 이메일 인증 코드를 알려드립니다.\n\n" +
+                        "인증 코드: %s\n\n" +
+                        "이 인증 코드는 %d분 후에 만료됩니다.\n" +
+                        "만료 전에 인증을 완료해주세요.\n\n" +
+                        "보안을 위해 비밀번호 재설정 후 즉시 로그인하여\n" +
+                        "비밀번호를 다시 한 번 확인해주시기 바랍니다.\n\n" +
+                        "본인이 요청하지 않은 경우, 계정 보안을 위해\n" +
+                        "즉시 비밀번호를 변경해주시기 바랍니다.\n\n" +
+                        "감사합니다.\n" +
+                        "%s 팀 드림",
+                        applicationName,
+                        verificationCode,
+                        VERIFICATION_EXPIRY_MINUTES,
+                        applicationName
+                );
+                break;
+                
+            case SIGNUP:
+            default:
+                subject = String.format("[%s] 이메일 인증 코드", applicationName);
+                emailContent = String.format(
+                        "안녕하세요, %s입니다.\n\n" +
+                        "회원가입을 위한 이메일 인증 코드를 알려드립니다.\n\n" +
+                        "인증 코드: %s\n\n" +
+                        "이 인증 코드는 %d분 후에 만료됩니다.\n" +
+                        "만료 전에 인증을 완료해주세요.\n\n" +
+                        "본인이 요청하지 않은 경우, 이 메일을 무시하시기 바랍니다.\n\n" +
+                        "감사합니다.\n" +
+                        "%s 팀 드림",
+                        applicationName,
+                        verificationCode,
+                        VERIFICATION_EXPIRY_MINUTES,
+                        applicationName
+                );
+                break;
+        }
+        
+        message.setSubject(subject);
         message.setText(emailContent);
         
         try {
             javaMailSender.send(message);
-            log.info("이메일 발송 성공: to = {}", toEmail);
+            log.info("이메일 발송 성공: to = {}, purpose = {}", toEmail, purpose);
         } catch (Exception e) {
             log.error("이메일 발송 실패: to = {}, error = {}", toEmail, e.getMessage(), e);
             throw new EmailVerificationException("이메일 발송에 실패했습니다.");
         }
+    }
+    
+    /**
+     * 이메일 용도 열거형
+     */
+    public enum EmailPurpose {
+        SIGNUP,
+        FIND_ID,
+        RESET_PASSWORD
     }
     
     /**
