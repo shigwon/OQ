@@ -44,4 +44,5 @@ volumes:
 
 networks:
   oq-network:
+    name: oq-network
     driver: bridge
