@@ -1,3 +1,3 @@
 FROM nginx:alpine
 COPY nginx.conf /etc/nginx/nginx.conf
-COPY conf.d/ /etc/nginx/conf.d/
+# conf.d는 docker-compose에서 마운트하므로 복사하지 않음
