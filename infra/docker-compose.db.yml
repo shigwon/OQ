@@ -44,4 +44,4 @@ volumes:
 
 networks:
   oq-network:
-    external: true
+    driver: bridge
