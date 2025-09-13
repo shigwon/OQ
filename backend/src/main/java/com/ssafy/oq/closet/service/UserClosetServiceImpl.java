@@ -1,10 +1,17 @@
 package com.ssafy.oq.closet.service;
 
+import com.ssafy.oq.category.entity.Category;
+import com.ssafy.oq.closet.dto.UserClosetAddRequestDto;
+import com.ssafy.oq.closet.dto.UserClosetDto;
+import com.ssafy.oq.closet.dto.UserClosetUpdateRequestDto;
+import com.ssafy.oq.closet.dto.UserClosetUpdateResponseDto;
 import com.ssafy.oq.closet.entity.UserCloset;
 import com.ssafy.oq.closet.repository.UserClosetRepository;
 import com.ssafy.oq.user.entity.User;
 import java.util.ArrayList;
 import java.util.List;
+
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -38,10 +45,50 @@ public class UserClosetServiceImpl implements UserClosetService{
         List<UserCloset> resultList = new ArrayList<>();
 
         for(UserCloset userCloset : userClosetList){
-            if(userCloset.getClosetCategory().getCategoryName().equals("category")){
+            // categories list중에서 category가 들어가 있는지 확인하기 위한 로직!
+            List<String> categories = userCloset.getClosetCategory().stream().map(Category::getCategoryName).toList();
+
+            if(categories.contains(category)){
                 resultList.add(userCloset);
             }
         }
         return resultList;
+    }
+
+    @Override
+    public UserClosetDto getUserClosetById(int userClosetId) {
+       return UserClosetDto.toEntity(userClosetRepository.getReferenceById(userClosetId));
+    }
+
+    /**
+     * UserCloset에 옷 추가하는 로직
+     * @param userCloset
+     */
+    @Override
+    public void AddUserCloset(UserClosetAddRequestDto userCloset) {
+        UserCloset closet = userCloset.toEntity();
+        userClosetRepository.save(closet);
+    }
+
+    /**
+     * UserCloset 옷 수정하는 로직
+     * @param userCloset
+     * @return
+     */
+    @Transactional
+    @Override
+    public UserClosetUpdateResponseDto fixUserCloset(int userClosetId , UserClosetUpdateRequestDto userCloset) {
+        UserCloset closet = userClosetRepository.getReferenceById(userClosetId);
+        closet.updateFrom(userCloset);
+        return UserClosetUpdateResponseDto.fromEntity(closet);
+    }
+
+    /**
+     * UserCloset 옷 삭제하는 로직
+     * @param userClosetId
+     */
+    @Override
+    public void deleteUserCloset(int userClosetId) {
+        userClosetRepository.deleteById(userClosetId);
     }
 }
