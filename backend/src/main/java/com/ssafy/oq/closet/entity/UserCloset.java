@@ -1,6 +1,7 @@
 package com.ssafy.oq.closet.entity;
 
 import com.ssafy.oq.category.entity.Category;
+import com.ssafy.oq.closet.dto.UserClosetUpdateRequestDto;
 import com.ssafy.oq.user.entity.User;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -40,9 +41,9 @@ public class UserCloset {
     @JoinColumn(name = "user_id")
     private User user;
 
-    @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id") // 외래키 컬럼 지정
-    private Category closetCategory;
+    private List<Category> closetCategory;
 
     @Column(name = "item_name")
     private String itemName;
@@ -64,7 +65,7 @@ public class UserCloset {
     private String notes;
 
     @Column(name = "is_favorite")
-    private boolean isFavorite;
+    private Boolean isFavorite;
 
     @Column(name = "created_at", updatable = false)
     @Builder.Default
@@ -73,5 +74,36 @@ public class UserCloset {
     @Column(name = "updated_at")
     @Builder.Default
     private LocalDateTime updatedAt = LocalDateTime.now();
+
+    public void updateFrom(UserClosetUpdateRequestDto source) {
+        if (source.getClosetCategory() != null) {
+            this.closetCategory = source.getClosetCategory();
+        }
+        if (source.getItemName() != null) {
+            this.itemName = source.getItemName();
+        }
+        if (source.getBrand() != null) {
+            this.brand = source.getBrand();
+        }
+        if (source.getColor() != null) {
+            this.color = source.getColor();
+        }
+        if (source.getSize() != null) {
+            this.size = source.getSize();
+        }
+        if (source.getMaterial() != null) {
+            this.material = source.getMaterial();
+        }
+        if (source.getItemImageUrl() != null) {
+            this.itemImageUrl = source.getItemImageUrl();
+        }
+        if (source.getNotes() != null) {
+            this.notes = source.getNotes();
+        }
+        if (source.getIsFavorite() != null) {
+            this.isFavorite = source.getIsFavorite();
+        }
+        this.updatedAt = LocalDateTime.now();
+    }
 
 }

@@ -2,35 +2,50 @@ package com.ssafy.oq.closet.controller;
 
 import com.ssafy.oq.category.entity.Category;
 import com.ssafy.oq.category.repository.CategoryRepository;
+import com.ssafy.oq.closet.dto.*;
 import com.ssafy.oq.closet.entity.UserCloset;
+import com.ssafy.oq.closet.repository.UserClosetRepository;
 import com.ssafy.oq.closet.service.UserClosetService;
 import com.ssafy.oq.user.entity.User;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import java.util.Objects;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.*;
 
 @Controller
 @RequestMapping("/api/closets")
 @RequiredArgsConstructor
+@Tag(name = "UserCloset", description = "사용자 옷장 관리 API")
 public class UserClosetController {
 
     private final UserClosetService userClosetService;
     private final CategoryRepository categoryRepository;
 
-    /**
-     * 내 옷장 목록 -> 자신의 옷장에 있는 items들
-     * @param user
-     * @return
-     */
+
+    @Operation(
+        summary = "내 옷장 아이템 조회", 
+        description = "현재 로그인한 사용자의 옷장에 있는 아이템들을 조회합니다. 카테고리 ID를 전달하면 해당 카테고리의 아이템만 조회됩니다.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "옷장 아이템 조회 성공"),
+        @ApiResponse(responseCode = "401", description = "인증 실패"),
+        @ApiResponse(responseCode = "404", description = "카테고리를 찾을 수 없음")
+    })
     @GetMapping("/items")
     public ResponseEntity<List<UserCloset>> getUserClosetByUser(
-            @AuthenticationPrincipal User user,
-            @RequestParam(value = "categoryId", required = false) Integer categoryId){
+            @Parameter(description = "현재 로그인한 사용자", hidden = true) @AuthenticationPrincipal User user,
+            @Parameter(description = "카테고리 ID (선택사항)", example = "1") @RequestParam(value = "categoryId", required = false) Integer categoryId){
         List<UserCloset> userClosetList;
         // categoryId 가 존재할때 -> category별로 조회하고자 할때
         if(categoryId != null){
@@ -44,5 +59,79 @@ public class UserClosetController {
         return ResponseEntity.ok(userClosetList);
     }
 
+    @Operation(
+        summary = "옷장 아이템 상세 조회",
+        description = "특정 옷장 아이템의 상세 정보를 조회합니다.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "옷장 아이템 상세 조회 성공"),
+        @ApiResponse(responseCode = "404", description = "옷장 아이템을 찾을 수 없음")
+    })
+    @GetMapping("/items/${userClosetId}")
+    public ResponseEntity<UserClosetDto> getUserClosetByUserClosetId(
+            @Parameter(description = "옷장 아이템 ID", example = "1") @PathVariable int userClosetId){
+        return ResponseEntity.ok(userClosetService.getUserClosetById(userClosetId));
+    }
 
+    @Operation(
+        summary = "옷장 아이템 추가",
+        description = "사용자의 옷장에 새로운 아이템을 추가합니다.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "옷장 아이템 추가 성공"),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청 데이터"),
+        @ApiResponse(responseCode = "401", description = "인증 실패")
+    })
+    @PostMapping("/items")
+    public ResponseEntity<UserClosetAddRequestDto> AddResponseDtoResponseEntity(
+            @Parameter(description = "추가할 옷장 아이템 정보") @RequestBody UserClosetAddRequestDto AddCloset){
+        userClosetService.AddUserCloset(AddCloset);
+        return ResponseEntity.ok(AddCloset);
+    }
+
+    @Operation(
+        summary = "옷장 아이템 수정",
+        description = "특정 옷장 아이템의 정보를 수정합니다.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "옷장 아이템 수정 성공"),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청 데이터"),
+        @ApiResponse(responseCode = "401", description = "인증 실패"),
+        @ApiResponse(responseCode = "404", description = "옷장 아이템을 찾을 수 없음")
+    })
+    @PutMapping("/items/${userClosetId}")
+    public ResponseEntity<UserClosetUpdateResponseDto> updateResponseDtoResponseEntity(
+            @Parameter(description = "수정할 옷장 아이템 정보") @RequestBody UserClosetUpdateRequestDto updateRequestDto,
+            @Parameter(description = "옷장 아이템 ID", example = "1") @PathVariable int userClosetId){
+      return ResponseEntity.ok(userClosetService.fixUserCloset(userClosetId, updateRequestDto));
+    }
+
+    @Operation(
+        summary = "옷장 아이템 삭제",
+        description = "특정 옷장 아이템을 삭제합니다. 본인의 아이템만 삭제할 수 있습니다.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "옷장 아이템 삭제 성공 또는 권한 없음"),
+        @ApiResponse(responseCode = "401", description = "인증 실패"),
+        @ApiResponse(responseCode = "404", description = "옷장 아이템을 찾을 수 없음")
+    })
+    @DeleteMapping("/items/${userClosetId}")
+    public ResponseEntity<String> deleteUserClosetEntity(
+            @Parameter(description = "옷장 아이템 ID", example = "1") @PathVariable int userClosetId,
+            @Parameter(description = "현재 로그인한 사용자", hidden = true) @AuthenticationPrincipal User user){
+        UserClosetDto userCloset = userClosetService.getUserClosetById(userClosetId);
+        // 신원 확인 -> 자기 것 아니면 못지우게 하기 위한 코드 부분
+        if(Objects.equals(user.getUserId(), userCloset.getUser().getUserId())){
+            userClosetService.deleteUserCloset(userClosetId);
+            return ResponseEntity.ok("삭제에 성공하였습니다");
+        }
+        else{
+            return ResponseEntity.ok("해당 사용자는 삭제 권한이 없습니다. ");
+        }
+
+    }
 }
