@@ -106,4 +106,11 @@ public class UserCloset {
         this.updatedAt = LocalDateTime.now();
     }
 
+    public void toggleFavorite(){
+        if(this.isFavorite==null){
+            this.isFavorite = true;
+        }else{
+            this.isFavorite = !this.isFavorite;
+        }
+    }
 }

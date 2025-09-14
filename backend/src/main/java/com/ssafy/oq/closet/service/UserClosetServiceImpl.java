@@ -91,4 +91,13 @@ public class UserClosetServiceImpl implements UserClosetService{
     public void deleteUserCloset(int userClosetId) {
         userClosetRepository.deleteById(userClosetId);
     }
+
+    @Override
+    public Boolean toggleFavorite(int userClosetId) {
+       UserCloset userCloset =  userClosetRepository.getReferenceById(userClosetId);
+       userCloset.toggleFavorite();
+       return userCloset.getIsFavorite();
+    }
+
+
 }

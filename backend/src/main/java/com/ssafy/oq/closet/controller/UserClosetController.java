@@ -6,6 +6,7 @@ import com.ssafy.oq.closet.dto.*;
 import com.ssafy.oq.closet.entity.UserCloset;
 import com.ssafy.oq.closet.repository.UserClosetRepository;
 import com.ssafy.oq.closet.service.UserClosetService;
+import com.ssafy.oq.image.service.ImageUploadService;
 import com.ssafy.oq.user.entity.User;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -21,6 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @Controller
 @RequestMapping("/api/closets")
@@ -30,6 +32,7 @@ public class UserClosetController {
 
     private final UserClosetService userClosetService;
     private final CategoryRepository categoryRepository;
+    private final ImageUploadService imageUploadService;
 
 
     @Operation(
@@ -133,5 +136,58 @@ public class UserClosetController {
             return ResponseEntity.ok("해당 사용자는 삭제 권한이 없습니다. ");
         }
 
+    }
+
+    @Operation(
+        summary = "옷장 아이템 즐겨찾기 토글",
+        description = "특정 옷장 아이템의 즐겨찾기 상태를 토글합니다.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "즐겨찾기 토글 성공"),
+        @ApiResponse(responseCode = "401", description = "인증 실패"),
+        @ApiResponse(responseCode = "404", description = "옷장 아이템을 찾을 수 없음")
+    })
+    @PatchMapping("/items/{userClosetId}/favorite")
+    public ResponseEntity<Boolean> toggleFavorite(
+            @Parameter(description = "옷장 아이템 ID", example = "1") @PathVariable int userClosetId){
+       Boolean toggleResult =  userClosetService.toggleFavorite(userClosetId);
+       return ResponseEntity.ok(toggleResult);
+    }
+
+    @Operation(
+        summary = "옷장 아이템 이미지 업로드",
+        description = "특정 옷장 아이템에 이미지를 업로드하고 이미지 URL을 반환합니다.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "이미지 업로드 성공"),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청 또는 파일 형식"),
+        @ApiResponse(responseCode = "401", description = "인증 실패"),
+        @ApiResponse(responseCode = "404", description = "옷장 아이템을 찾을 수 없음")
+    })
+    @PostMapping("/items/{userClosetId}/image")
+    public ResponseEntity<String> uploadUserClosetImage(
+            @Parameter(description = "옷장 아이템 ID", example = "1") @PathVariable int userClosetId,
+            @Parameter(description = "업로드할 이미지 파일") @RequestParam("image") MultipartFile image,
+            @Parameter(description = "현재 로그인한 사용자", hidden = true) @AuthenticationPrincipal User user) {
+
+        // 파일 유효성 검사
+        if (image.isEmpty()) {
+            return ResponseEntity.badRequest().body("이미지 파일이 비어있습니다.");
+        }
+
+        try {
+            // S3에 이미지 업로드
+            String imageUrl = imageUploadService.uploadClosetImage(image, user.getUserId());
+
+            // 옷장 아이템의 이미지 URL 업데이트 로직이 필요하다면 여기에 추가
+            // userClosetService.updateImageUrl(userClosetId, imageUrl);
+
+            return ResponseEntity.ok(imageUrl);
+
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body("이미지 업로드에 실패했습니다: " + e.getMessage());
+        }
     }
 }
