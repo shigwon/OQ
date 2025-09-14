@@ -10,8 +10,9 @@ load_dotenv()
 class DatabaseManager:
     def __init__(self):
         self.host = 'localhost'
+        self.port = 3307
         self.database = 'oq_db'
-        self.user = 'root'
+        self.user = 'ssafy'
         self.password = 'ssafy'
         self.connection = None
 
@@ -19,14 +20,16 @@ class DatabaseManager:
         try:
             self.connection = mysql.connector.connect(
                 host=self.host,
+                port=self.port,
                 database=self.database,
                 user=self.user,
                 password=self.password,
                 charset='utf8mb4',
                 use_unicode=True,
-                ssl_disabled=True,
+                ssl_disabled=False,  # SSL 활성화
                 autocommit=True,
                 sql_mode='',
+                auth_plugin='mysql_native_password',  # 인증 플러그인 지정
                 init_command="SET SESSION character_set_results=utf8mb4;"
             )
             print("MySQL 데이터베이스 연결 성공")

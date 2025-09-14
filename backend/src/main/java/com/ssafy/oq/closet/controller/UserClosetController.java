@@ -68,7 +68,7 @@ public class UserClosetController {
         @ApiResponse(responseCode = "200", description = "옷장 아이템 상세 조회 성공"),
         @ApiResponse(responseCode = "404", description = "옷장 아이템을 찾을 수 없음")
     })
-    @GetMapping("/items/${userClosetId}")
+    @GetMapping("/items/{userClosetId}")
     public ResponseEntity<UserClosetDto> getUserClosetByUserClosetId(
             @Parameter(description = "옷장 아이템 ID", example = "1") @PathVariable int userClosetId){
         return ResponseEntity.ok(userClosetService.getUserClosetById(userClosetId));
@@ -102,7 +102,7 @@ public class UserClosetController {
         @ApiResponse(responseCode = "401", description = "인증 실패"),
         @ApiResponse(responseCode = "404", description = "옷장 아이템을 찾을 수 없음")
     })
-    @PutMapping("/items/${userClosetId}")
+    @PutMapping("/items/{userClosetId}")
     public ResponseEntity<UserClosetUpdateResponseDto> updateResponseDtoResponseEntity(
             @Parameter(description = "수정할 옷장 아이템 정보") @RequestBody UserClosetUpdateRequestDto updateRequestDto,
             @Parameter(description = "옷장 아이템 ID", example = "1") @PathVariable int userClosetId){
@@ -119,7 +119,7 @@ public class UserClosetController {
         @ApiResponse(responseCode = "401", description = "인증 실패"),
         @ApiResponse(responseCode = "404", description = "옷장 아이템을 찾을 수 없음")
     })
-    @DeleteMapping("/items/${userClosetId}")
+    @DeleteMapping("/items/{userClosetId}")
     public ResponseEntity<String> deleteUserClosetEntity(
             @Parameter(description = "옷장 아이템 ID", example = "1") @PathVariable int userClosetId,
             @Parameter(description = "현재 로그인한 사용자", hidden = true) @AuthenticationPrincipal User user){
