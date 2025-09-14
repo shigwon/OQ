@@ -34,11 +34,19 @@ public interface UserClosetService {
     public void AddUserCloset(UserClosetAddRequestDto userCloset);
 
     /**
-     *UserClos
+     *UserCloset 수정하는 부분
      * @param userCloset
      * @return
      */
     public UserClosetUpdateResponseDto fixUserCloset(int userClosetId, UserClosetUpdateRequestDto userCloset);
 
+    /**
+     * UserCloset 삭제 로직
+     * @param userClosetId
+     */
     public void deleteUserCloset(int userClosetId);
+
+    public Boolean toggleFavorite(int userClosetId);
+
+
 }

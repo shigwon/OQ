@@ -33,14 +33,15 @@ public class ImageUploadService {
         MODEL("model-images/"),
         PROFILE("profile-images/"),
         CHAT("chat-images/"),
-        COMMUNITY("community-images/");
-        
+        COMMUNITY("community-images/"),
+        CLOSET("closet-images/");
+
         private final String folder;
-        
+
         ImageType(String folder) {
             this.folder = folder;
         }
-        
+
         public String getFolder() {
             return folder;
         }
@@ -93,6 +94,10 @@ public class ImageUploadService {
     
     public String uploadCommunityImage(MultipartFile file, Integer userId) {
         return uploadImage(file, userId, ImageType.COMMUNITY);
+    }
+
+    public String uploadClosetImage(MultipartFile file, Integer userId) {
+        return uploadImage(file, userId, ImageType.CLOSET);
     }
 
     public void deleteModelImage(String imageUrl) {
