@@ -46,6 +46,8 @@ const UserStylePreferences = ({ userId }: UserStylePreferencesProps) => {
               displayName: '포멀/비즈니스',
               description: '격식 있고 전문적인 스타일',
               isActive: true,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
               styleImages: []
             },
             {
@@ -54,6 +56,8 @@ const UserStylePreferences = ({ userId }: UserStylePreferencesProps) => {
               displayName: '아웃도어/액티브',
               description: '활동적이고 실용적인 스타일',
               isActive: true,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
               styleImages: []
             }
           ];
