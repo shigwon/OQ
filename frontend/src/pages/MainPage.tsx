@@ -296,6 +296,31 @@ const MainPage = () => {
         setHasStylePreferences(true);
     };
 
+    const handleLogOut = async () => {
+    try {
+        // 1. 토큰 삭제
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("refreshToken");
+
+        // // 2. (선택) 서버 로그아웃 API 호출
+        // await fetch(`${BASE_URL}/api/users/logout`, {
+        // method: "POST",
+        // headers: {
+        //     "Content-Type": "application/json",
+        //     Authorization: `Bearer ${accessToken}`, // 있으면 전달
+        // },
+        // }).catch(() => {
+        // // 서버 로그아웃이 없어도 무시
+        // console.log("서버 로그아웃 요청 실패 (무시)");
+        // });
+
+        // 3. 페이지 이동
+        navigate("/login");
+    } catch (err) {
+        console.error("로그아웃 실패:", err);
+    }
+    };
+
     if (loading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -341,86 +366,13 @@ const MainPage = () => {
                     </div>
                 </div>
 
-
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                    <div className="lg:col-span-3">
-                        <div className="bg-white rounded-xl shadow-lg p-6">
-                            <div className="text-center">
-                                <img
-                                    alt="프로필 이미지"
-                                    className="w-48 h-48 rounded-full object-cover border-4 border-gray-200 mx-auto mb-4 shadow-md"
-                                    src={profileImage}
-                                />
-                                <h2 className="text-xl font-semibold text-gray-800 mb-2">
-                                    {user?.name || '사용자'}
-                                </h2>
-                                <p className="text-gray-600 text-sm">
-                                    {user?.email || 'user@example.com'}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="lg:col-span-9">
-                        <div className="bg-white rounded-xl shadow-lg p-8">
-                            <h2 className="text-2xl font-bold text-gray-800 mb-6">내 스타일 선호도</h2>
-
-                            {userStyles.length > 0 ? (
-                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                                    {userStyles.map((style) => {
-                                        const category = styleCategories.find(cat => cat.styleCategoryId === style.styleCategoryId);
-                                        const image = category?.styleImages?.[0];
-
-                                        return (
-                                            <div key={style.styleCategoryId} className="group">
-                                                <div className="relative overflow-hidden rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300">
-                                                    {image ? (
-                                                        <img
-                                                            src={image.imageUrl}
-                                                            alt={style.displayName}
-                                                            className="w-full h-48 object-cover group-hover:scale-110 transition-transform duration-300"
-                                                        />
-                                                    ) : (
-                                                        <div className="w-full h-48 bg-gradient-to-br from-gray-200 to-gray-300 flex items-center justify-center">
-                                                            <span className="text-gray-500 text-lg font-medium">{style.displayName}</span>
-                                                        </div>
-                                                    )}
-                                                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                                                        <div className="absolute bottom-0 left-0 right-0 p-4 text-white">
-                                                            <h3 className="font-bold text-lg">{style.displayName}</h3>
-                                                            <p className="text-sm opacity-90">{style.description}</p>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            ) : (
-                                <div className="text-center py-8">
-                                    <p className="text-gray-500">선호하는 스타일을 설정해주세요.</p>
-                                    <button
-                                        onClick={() => navigate('/me')}
-                                        className="mt-4 px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
-                                    >
-                                        스타일 설정하기
-                                    </button>
-                                </div>
-                            )}
-
-                            <div className="text-center mt-8 pt-8 border-t border-gray-200">
-                                <button
-                                    onClick={() => navigate('/chat')}
-                                    className="px-8 py-3 bg-gradient-to-r from-purple-500 to-blue-500 text-white font-semibold rounded-lg hover:from-purple-600 hover:to-blue-600 transition-all duration-300 transform hover:scale-105 shadow-lg"
-                                >
-                                    🤖 스타일 추천받기
-                                </button>
-                                <p className="text-sm text-gray-400 mt-2">AI 에이전트와 대화하며 개인 맞춤 스타일을 추천받아보세요</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            {user && user.role === 'admin' && (
+              <button type="button" onClick={handleAdminPage} className="px-4 py-2 text-sm font-medium text-white bg-red-500 rounded-md hover:bg-red-600">관리자 페이지</button>
+            )}
+          </div>
+          <div className="flex items-center space-x-2">
+            <button type="button" onClick={handleLogOut} className="px-4 py-2 text-sm font-medium text-white bg-red-700 rounded-md hover:bg-red-700">로그아웃</button>
+          </div>
         </div>
     )
 }
