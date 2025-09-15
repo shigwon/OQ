@@ -1,12 +1,12 @@
 # Build stage - 빌드 단계 (node:20-alpine)
 FROM node:20-alpine AS build
 WORKDIR /app
-COPY package*.json ./
+COPY frontend/package*.json ./
 # node_modules 설치
 RUN npm ci
-COPY . .
+COPY frontend/ .
 # infra의 .env 파일을 복사
-COPY ../infra/.env ./.env
+COPY infra/.env ./.env
 # dist/ 폴더에 빌드 결과물 생성
 RUN npm run build
 
