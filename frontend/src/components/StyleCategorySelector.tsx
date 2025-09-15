@@ -169,7 +169,7 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
                       alt={category.displayName}
                       className="w-full h-48 object-cover rounded-md"
                       onError={(e) => {
-                        console.log('이미지 로드 실패:', category.styleImages[0].imageUrl);
+                        console.log('이미지 로드 실패:', category.styleImages?.[0]?.imageUrl);
                         e.currentTarget.style.display = 'none';
                         e.currentTarget.parentElement!.style.display = 'none';
                       }}

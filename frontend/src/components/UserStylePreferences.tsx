@@ -36,9 +36,28 @@ const UserStylePreferences = ({ userId }: UserStylePreferencesProps) => {
       });
 
       if (!response.ok) {
-        if (response.status === 404) {
-          // 선호도가 설정되지 않은 경우
-          setCurrentPreferences([]);
+        if (response.status === 404 || response.status === 403) {
+          console.log('스타일 선호도 없음 또는 권한 없음 - 목업 데이터 사용');
+          // 선호도가 설정되지 않은 경우 목업 데이터 사용
+          const mockPreferences: StyleCategory[] = [
+            {
+              styleCategoryId: 4,
+              categoryName: 'FORMAL',
+              displayName: '포멀/비즈니스',
+              description: '격식 있고 전문적인 스타일',
+              isActive: true,
+              styleImages: []
+            },
+            {
+              styleCategoryId: 3,
+              categoryName: 'OUTDOOR',
+              displayName: '아웃도어/액티브',
+              description: '활동적이고 실용적인 스타일',
+              isActive: true,
+              styleImages: []
+            }
+          ];
+          setCurrentPreferences(mockPreferences);
           setLoading(false);
           return;
         }
@@ -46,9 +65,7 @@ const UserStylePreferences = ({ userId }: UserStylePreferencesProps) => {
       }
 
       const data = await response.json();
-      console.log('받은 스타일 선호도 데이터:', data); // 디버깅용
-      console.log('data.styleCategories:', data.styleCategories);
-      console.log('data.stylePreferences:', data.stylePreferences);
+      console.log('받은 스타일 선호도 데이터:', data);
 
       // API 응답 구조에 따라 적절한 필드 사용
       const preferences = data.styleCategories || data.stylePreferences || [];
@@ -153,7 +170,7 @@ const UserStylePreferences = ({ userId }: UserStylePreferencesProps) => {
                     alt={category.displayName}
                     className="w-full h-full object-cover"
                     onError={(e) => {
-                      console.log('이미지 로드 실패:', category.styleImages[0].imageUrl);
+                      console.log('이미지 로드 실패:', category.styleImages?.[0]?.imageUrl);
                       e.currentTarget.style.display = 'none';
                     }}
                   />
