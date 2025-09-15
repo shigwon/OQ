@@ -35,8 +35,8 @@ services:
 
   frontend:
     build:
-      context: ../
-      dockerfile: frontend/Dockerfile
+      context: ../frontend
+      dockerfile: Dockerfile
     container_name: oq-frontend
     volumes:
       - frontend_dist:/usr/share/nginx/html
