@@ -4,11 +4,13 @@ import type { StyleCategory, StylePreferenceRequest, StylePreferenceResponse } f
 interface StyleCategorySelectorProps {
   onComplete: (selectedCategories: number[]) => void;
   onSkip?: () => void;
+  initialSelectedCategories?: number[];
+  isEditMode?: boolean; // 편집 모드인지 구분
 }
 
-const StyleCategorySelector = ({ onComplete, onSkip }: StyleCategorySelectorProps) => {
+const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories = [], isEditMode = false }: StyleCategorySelectorProps) => {
   const [styleCategories, setStyleCategories] = useState<StyleCategory[]>([]);
-  const [selectedCategories, setSelectedCategories] = useState<number[]>([]);
+  const [selectedCategories, setSelectedCategories] = useState<number[]>(initialSelectedCategories);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,8 +73,14 @@ const StyleCategorySelector = ({ onComplete, onSkip }: StyleCategorySelectorProp
         stylePreferences: selectedCategories.map(id => ({ styleCategoryId: id }))
       };
 
-      const response = await fetch(`${BASE_URL}/api/styles/preferences/survey`, {
-        method: 'POST',
+      // 편집 모드에서는 PUT, 새로 설정할 때는 POST 사용
+      const endpoint = isEditMode
+        ? `${BASE_URL}/api/styles/preferences`
+        : `${BASE_URL}/api/styles/preferences/survey`;
+      const method = isEditMode ? 'PUT' : 'POST';
+
+      const response = await fetch(endpoint, {
+        method: method,
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${accessToken}`,
@@ -85,10 +93,11 @@ const StyleCategorySelector = ({ onComplete, onSkip }: StyleCategorySelectorProp
       }
 
       const result = await response.json();
+      console.log('스타일 선호도 저장 결과:', result); // 디버깅용
       if (result.isCompleted) {
         onComplete(selectedCategories);
       } else {
-        setError('스타일 선호도 저장에 실패했습니다');
+        setError(result.message || '스타일 선호도 저장에 실패했습니다');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다');
@@ -112,8 +121,15 @@ const StyleCategorySelector = ({ onComplete, onSkip }: StyleCategorySelectorProp
     <div className="min-h-screen bg-gray-50 py-8 px-4">
       <div className="max-w-4xl mx-auto">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">선호하는 스타일을 선택해주세요</h1>
-          <p className="text-gray-600">여러 개의 스타일을 선택할 수 있습니다. 선택한 스타일을 바탕으로 맞춤형 추천을 받으실 수 있습니다.</p>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            {isEditMode ? '스타일 선호도 변경' : '선호하는 스타일을 선택해주세요'}
+          </h1>
+          <p className="text-gray-600">
+            {isEditMode
+              ? '변경하고 싶은 스타일을 선택하고 저장해주세요.'
+              : '여러 개의 스타일을 선택할 수 있습니다. 선택한 스타일을 바탕으로 맞춤형 추천을 받으실 수 있습니다.'
+            }
+          </p>
         </div>
 
         {error && (
@@ -146,13 +162,24 @@ const StyleCategorySelector = ({ onComplete, onSkip }: StyleCategorySelectorProp
                   </div>
                 )}
                 
-                {category.styleImages && category.styleImages.length > 0 && (
+                {category.styleImages && category.styleImages.length > 0 ? (
                   <div className="mb-4">
                     <img
                       src={category.styleImages[0].imageUrl}
                       alt={category.displayName}
                       className="w-full h-48 object-cover rounded-md"
+                      onError={(e) => {
+                        console.log('이미지 로드 실패:', category.styleImages[0].imageUrl);
+                        e.currentTarget.style.display = 'none';
+                        e.currentTarget.parentElement!.style.display = 'none';
+                      }}
                     />
+                  </div>
+                ) : (
+                  <div className="mb-4">
+                    <div className="w-full h-48 bg-gray-200 rounded-md flex items-center justify-center">
+                      <span className="text-gray-400">이미지 없음</span>
+                    </div>
                   </div>
                 )}
 
@@ -206,7 +233,7 @@ const StyleCategorySelector = ({ onComplete, onSkip }: StyleCategorySelectorProp
                   저장 중...
                 </div>
               ) : (
-                '선택 완료'
+                isEditMode ? '변경사항 저장' : '선택 완료'
               )}
             </button>
           </div>

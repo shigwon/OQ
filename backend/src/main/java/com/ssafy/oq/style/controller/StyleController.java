@@ -178,6 +178,30 @@ public class StyleController {
     }
     
     
+    @PutMapping("/preferences")
+    @SecurityRequirement(name = "JWT")
+    @Operation(summary = "스타일 선호도 업데이트", description = "사용자의 스타일 선호도를 업데이트합니다.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "업데이트 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 요청 데이터"),
+            @ApiResponse(responseCode = "401", description = "인증되지 않은 사용자")
+    })
+    public ResponseEntity<StylePreferenceResponseDto.StyleSurveyResponseDto> putStylePreferences(
+            @AuthenticationPrincipal User user,
+            @Valid @RequestBody StylePreferenceRequestDto request) {
+
+        log.info("스타일 선호도 업데이트: userId = {}, preferences = {}", user.getUserId(), request.getStylePreferences().size());
+
+        StylePreferenceResponseDto.StyleSurveyResponseDto response =
+                userStylePreferenceService.updateUserStylePreferences(user.getUserId(), request);
+
+        if (response.getIsCompleted()) {
+            return ResponseEntity.ok(response);
+        } else {
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
     @GetMapping("/preferences/me/status")
     @SecurityRequirement(name = "JWT")
     @Operation(summary = "스타일 선호도 설정 상태 확인", description = "현재 사용자가 스타일 선호도를 설정했는지 확인합니다.")

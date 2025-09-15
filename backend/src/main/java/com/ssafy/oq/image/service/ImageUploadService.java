@@ -163,7 +163,20 @@ public class ImageUploadService {
     }
 
     public String createPublicAccessibleUrl(String imageUrl) {
-        // S3 이미지에 대한 presigned URL 생성 (24시간 유효)
+        if (imageUrl == null || imageUrl.isEmpty()) {
+            return imageUrl;
+        }
+
+        // S3 URL인 경우 presigned URL 생성
+        if (imageUrl.contains("amazonaws.com/")) {
+            return generatePresignedUrl(imageUrl);
+        }
+
+        // 로컬 파일 경로인 경우 그대로 반환
+        return imageUrl;
+    }
+
+    public String generatePresignedUrl(String imageUrl) {
         try {
             String key = extractKeyFromUrl(imageUrl);
             if (key == null || key.isEmpty()) {
@@ -177,7 +190,7 @@ public class ImageUploadService {
                     .build();
 
             GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
-                    .signatureDuration(Duration.ofHours(24))
+                    .signatureDuration(Duration.ofHours(1)) // 1시간 유효
                     .getObjectRequest(getObjectRequest)
                     .build();
 
@@ -185,8 +198,8 @@ public class ImageUploadService {
             return presignedUrl.toString();
 
         } catch (Exception e) {
-            log.error("Failed to create presigned URL for: {}", imageUrl, e);
-            return imageUrl;
+            log.error("Failed to generate presigned URL for: {}", imageUrl, e);
+            return imageUrl; // 실패시 원본 URL 반환
         }
     }
 

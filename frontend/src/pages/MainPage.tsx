@@ -69,6 +69,8 @@ const MainPage = () => {
     const handleStyleSelectionComplete = (selectedCategories: number[]) => {
         console.log('스타일 선택 완료:', selectedCategories);
         setHasStylePreferences(true);
+        // 스타일 선택 완료 후 안내 메시지
+        alert('스타일 선호도가 저장되었습니다! 언제든지 내 정보 페이지에서 변경할 수 있습니다.');
     };
 
     const handleSkipStyleSelection = () => {
