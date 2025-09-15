@@ -50,7 +50,9 @@ const Signup = () => {
       return;
     }
     setError(null);
-
+    console.log(`${BASE_URL}/api/users/email/send?email=${email}&type=SIGNUP`)
+    console.log(BASE_URL)
+        
     try {
       const response = await fetch(`${BASE_URL}/api/users/email/send?email=${email}&type=SIGNUP`, {
         method: 'POST',
