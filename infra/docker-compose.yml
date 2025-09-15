@@ -47,6 +47,8 @@ services:
     build:
       context: ./nginx
       dockerfile: Dockerfile
+      args:
+        ENV: ${ENVIRONMENT:-prod}
     container_name: oq-nginx
     restart: unless-stopped
     ports:
