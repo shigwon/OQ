@@ -37,7 +37,8 @@ public class ImageUploadService {
         PROFILE("profile-images/"),
         CHAT("chat-images/"),
         COMMUNITY("community-images/"),
-        CLOSET("closet-images/");
+        CLOSET("closet-images/"),
+        STYLE("style-images/");
 
         private final String folder;
 
@@ -59,8 +60,9 @@ public class ImageUploadService {
         
         String fileName = generateUniqueFileName(file.getOriginalFilename(), userId, imageType);
         String key = imageType.getFolder() + fileName;
-        
+
         try {
+            // ACL 없이 업로드 (버킷이 ACL을 허용하지 않음)
             PutObjectRequest putObjectRequest = PutObjectRequest.builder()
                     .bucket(bucketName)
                     .key(key)
@@ -68,7 +70,7 @@ public class ImageUploadService {
                     .contentLength(file.getSize())
                     .build();
 
-            s3Client.putObject(putObjectRequest, 
+            s3Client.putObject(putObjectRequest,
                 RequestBody.fromInputStream(file.getInputStream(), file.getSize()));
             
             log.info("Successfully uploaded {} image for userId: {}, key: {}", imageType, userId, key);
@@ -101,6 +103,37 @@ public class ImageUploadService {
 
     public String uploadClosetImage(MultipartFile file, Integer userId) {
         return uploadImage(file, userId, ImageType.CLOSET);
+    }
+
+    public String uploadStyleImage(MultipartFile file, Integer categoryId) {
+        // 강화된 보안 검증
+        imageSecurityValidator.validateImage(file);
+
+        String fileName = generateStyleImageFileName(file.getOriginalFilename(), categoryId);
+        String key = ImageType.STYLE.getFolder() + fileName;
+
+        try {
+            // ACL 없이 업로드 (버킷이 ACL을 허용하지 않음)
+            PutObjectRequest putObjectRequest = PutObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(key)
+                    .contentType(file.getContentType())
+                    .contentLength(file.getSize())
+                    .build();
+
+            s3Client.putObject(putObjectRequest,
+                RequestBody.fromInputStream(file.getInputStream(), file.getSize()));
+
+            log.info("Successfully uploaded style image for categoryId: {}, key: {}", categoryId, key);
+            return getFileUrl(key);
+
+        } catch (S3Exception e) {
+            log.error("Failed to upload style image to S3", e);
+            throw new RuntimeException("Failed to upload style image to S3", e);
+        } catch (IOException e) {
+            log.error("Failed to read style image file", e);
+            throw new RuntimeException("Failed to read style image file", e);
+        }
     }
 
     public void deleteModelImage(String imageUrl) {
@@ -186,10 +219,24 @@ public class ImageUploadService {
                 extension);
     }
 
+    private String generateStyleImageFileName(String originalFileName, Integer categoryId) {
+        String extension = "";
+        if (originalFileName != null && originalFileName.contains(".")) {
+            extension = originalFileName.substring(originalFileName.lastIndexOf("."));
+        }
+
+        String timestamp = String.valueOf(System.currentTimeMillis());
+        return String.format("style_category-%d_%s_%s%s",
+                categoryId,
+                timestamp,
+                UUID.randomUUID().toString().substring(0, 8),
+                extension);
+    }
+
     private String getFileUrl(String key) {
-        return String.format("https://%s.s3.%s.amazonaws.com/%s", 
-                bucketName, 
-                s3Client.serviceClientConfiguration().region().id(), 
+        return String.format("https://%s.s3.%s.amazonaws.com/%s",
+                bucketName,
+                s3Client.serviceClientConfiguration().region().id(),
                 key);
     }
 

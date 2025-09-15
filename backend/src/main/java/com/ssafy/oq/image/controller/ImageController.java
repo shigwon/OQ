@@ -165,17 +165,16 @@ public class ImageController {
     }
 
     private String generateDefaultMannequinUrl(String mannequinType) {
-        // 기본 마네킹 이미지 URL을 생성
-        // 실제 구현에서는 S3에 업로드된 기본 마네킹 이미지들의 URL을 반환
-        String baseUrl = "https://your-bucket-name.s3.ap-northeast-2.amazonaws.com/default-mannequins/";
-        
+        // 플레이스홀더 이미지 서비스 사용
+        String placeholderBase = "https://via.placeholder.com/400x600/";
+
         switch (mannequinType.toLowerCase()) {
             case "male":
-                return baseUrl + "male-mannequin.jpg";
+                return placeholderBase + "4A90E2/FFFFFF?text=Male+Mannequin";
             case "female":
-                return baseUrl + "female-mannequin.jpg";
+                return placeholderBase + "FF69B4/FFFFFF?text=Female+Mannequin";
             default:
-                return baseUrl + "default-mannequin.jpg";
+                return placeholderBase + "A9A9A9/FFFFFF?text=Default+Mannequin";
         }
     }
 }

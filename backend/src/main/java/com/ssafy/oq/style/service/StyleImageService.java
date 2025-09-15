@@ -27,10 +27,10 @@ public class StyleImageService {
     
     public List<StyleImageDto> getStyleImagesByCategoryId(Integer styleCategoryId) {
         log.info("스타일 카테고리 이미지 조회: styleCategoryId = {}", styleCategoryId);
-        
+
         List<StyleImage> styleImages = styleImageRepository
                 .findByStyleCategoryStyleCategoryIdAndIsActiveTrueOrderByDisplayOrder(styleCategoryId);
-        
+
         return styleImages.stream()
                 .map(styleImage -> {
                     StyleImageDto dto = StyleImageDto.fromEntity(styleImage);
@@ -44,9 +44,9 @@ public class StyleImageService {
     
     public List<StyleImageDto> getStyleImagesByCategoryName(String categoryName) {
         log.info("스타일 카테고리 이름으로 이미지 조회: categoryName = {}", categoryName);
-        
+
         List<StyleImage> styleImages = styleImageRepository.findByCategoryNameAndActive(categoryName);
-        
+
         return styleImages.stream()
                 .map(styleImage -> {
                     StyleImageDto dto = StyleImageDto.fromEntity(styleImage);
@@ -60,9 +60,9 @@ public class StyleImageService {
     
     public List<StyleImageDto> getAllActiveStyleImages() {
         log.info("모든 활성 스타일 이미지 조회");
-        
+
         List<StyleImage> styleImages = styleImageRepository.findAllActiveWithCategory();
-        
+
         return styleImages.stream()
                 .map(styleImage -> {
                     StyleImageDto dto = StyleImageDto.fromEntity(styleImage);
@@ -177,21 +177,24 @@ public class StyleImageService {
     }
     
     private String getDefaultImageUrlForStyle(StyleCategory.StyleType styleType) {
+        // 플레이스홀더 이미지 서비스 사용 (실제 이미지 대신 임시로 사용)
+        String placeholderBase = "https://via.placeholder.com/400x400/";
+
         switch (styleType) {
             case CASUAL:
-                return "/assets/styles/casual-default.jpg";
+                return placeholderBase + "87CEEB/FFFFFF?text=Casual+Style";
             case STREET:
-                return "/assets/styles/street-default.jpg";
+                return placeholderBase + "FF6347/FFFFFF?text=Street+Style";
             case OUTDOOR:
-                return "/assets/styles/outdoor-default.jpg";
+                return placeholderBase + "32CD32/FFFFFF?text=Outdoor+Style";
             case FORMAL:
-                return "/assets/styles/formal-default.jpg";
+                return placeholderBase + "2F4F4F/FFFFFF?text=Formal+Style";
             case SPORTY:
-                return "/assets/styles/sporty-default.jpg";
+                return placeholderBase + "FF4500/FFFFFF?text=Sporty+Style";
             case MODERN:
-                return "/assets/styles/modern-default.jpg";
+                return placeholderBase + "708090/FFFFFF?text=Modern+Style";
             default:
-                return "/assets/styles/default.jpg";
+                return placeholderBase + "A9A9A9/FFFFFF?text=Default+Style";
         }
     }
 }
