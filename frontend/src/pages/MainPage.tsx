@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import StyleCategorySelector from '../components/StyleCategorySelector';
+import useAuthStore from '../stores/authStore';
 
 interface StylePreferenceStatus {
   hasStylePreferences: boolean;
@@ -9,6 +10,7 @@ interface StylePreferenceStatus {
 const MainPage = () => {
     const PageName = '나는야 메인 페이지'
     const navigate = useNavigate();
+    const { user, isLoggedIn, initializeFromToken } = useAuthStore();
     const [hasStylePreferences, setHasStylePreferences] = useState<boolean | null>(null);
     const [loading, setLoading] = useState(true);
 
@@ -16,8 +18,15 @@ const MainPage = () => {
     const accessToken = localStorage.getItem("accessToken");
 
     useEffect(() => {
-        checkStylePreferenceStatus();
-    }, []);
+        const initializeAuth = async () => {
+            if (accessToken && !user) {
+                await initializeFromToken();
+            }
+            checkStylePreferenceStatus();
+        };
+
+        initializeAuth();
+    }, [accessToken, user, initializeFromToken]);
 
     const checkStylePreferenceStatus = async () => {
         if (!accessToken) {
@@ -53,6 +62,10 @@ const MainPage = () => {
         navigate('/me')
     }
 
+    const handleAdminPage = () => {
+        navigate('/admin')
+    }
+
     const handleStyleSelectionComplete = (selectedCategories: number[]) => {
         console.log('스타일 선택 완료:', selectedCategories);
         setHasStylePreferences(true);
@@ -86,6 +99,10 @@ const MainPage = () => {
         <div>여기가 메인인가요? {PageName}
           <div className="flex items-center space-x-2">
             <button type="button" onClick={handleUserInfo} className="px-4 py-2 text-sm font-medium text-white bg-green-500 rounded-md hover:bg-green-600">내 회원 정보</button>
+
+            {user && user.role === 'admin' && (
+              <button type="button" onClick={handleAdminPage} className="px-4 py-2 text-sm font-medium text-white bg-red-500 rounded-md hover:bg-red-600">관리자 페이지</button>
+            )}
           </div>
         </div>
     )

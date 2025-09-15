@@ -5,6 +5,8 @@ import com.ssafy.oq.style.service.StyleCategoryService;
 import com.ssafy.oq.style.service.StyleImageService;
 import com.ssafy.oq.style.service.UserStylePreferenceService;
 import com.ssafy.oq.user.entity.User;
+import com.ssafy.oq.image.service.ImageUploadService;
+import org.springframework.web.multipart.MultipartFile;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -15,6 +17,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -31,6 +34,7 @@ public class StyleController {
     private final StyleCategoryService styleCategoryService;
     private final StyleImageService styleImageService;
     private final UserStylePreferenceService userStylePreferenceService;
+    private final ImageUploadService imageUploadService;
     
     @GetMapping("/categories")
     @Operation(summary = "스타일 카테고리 목록 조회", description = "모든 활성 스타일 카테고리를 조회합니다.")
@@ -218,20 +222,28 @@ public class StyleController {
             @ApiResponse(responseCode = "200", description = "추가 성공"),
             @ApiResponse(responseCode = "400", description = "중복된 이미지 URL"),
             @ApiResponse(responseCode = "401", description = "인증되지 않은 사용자"),
+            @ApiResponse(responseCode = "403", description = "관리자 권한 필요"),
             @ApiResponse(responseCode = "404", description = "스타일 카테고리를 찾을 수 없음")
     })
     public ResponseEntity<StyleImageDto> addStyleImageByUrl(
+            @AuthenticationPrincipal User user,
             @Parameter(description = "스타일 카테고리 ID") @PathVariable Integer categoryId,
             @Parameter(description = "이미지 URL", required = true) @RequestParam String imageUrl,
             @Parameter(description = "이미지 이름") @RequestParam(required = false) String imageName,
             @Parameter(description = "이미지 설명") @RequestParam(required = false) String description,
             @Parameter(description = "표시 순서") @RequestParam(required = false) Integer displayOrder) {
-        
-        log.info("스타일 이미지 URL 추가: categoryId = {}, imageUrl = {}", categoryId, imageUrl);
-        
+
+        // 관리자 권한 체크
+        if (user.getRole() != User.UserRole.admin) {
+            log.warn("비관리자가 스타일 이미지 추가 시도: userId = {}, role = {}", user.getUserId(), user.getRole());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        log.info("스타일 이미지 URL 추가: userId = {}, categoryId = {}, imageUrl = {}", user.getUserId(), categoryId, imageUrl);
+
         StyleImageDto styleImage = styleImageService.addStyleImageByUrl(
                 categoryId, imageUrl, imageName, description, displayOrder);
-        
+
         return ResponseEntity.ok(styleImage);
     }
     
@@ -241,13 +253,129 @@ public class StyleController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "삭제 성공"),
             @ApiResponse(responseCode = "401", description = "인증되지 않은 사용자"),
+            @ApiResponse(responseCode = "403", description = "관리자 권한 필요"),
             @ApiResponse(responseCode = "404", description = "스타일 이미지를 찾을 수 없음")
     })
     public ResponseEntity<Void> deleteStyleImage(
+            @AuthenticationPrincipal User user,
             @Parameter(description = "스타일 이미지 ID") @PathVariable Integer imageId) {
-        
-        log.info("스타일 이미지 삭제: imageId = {}", imageId);
+
+        // 관리자 권한 체크
+        if (user.getRole() != User.UserRole.admin) {
+            log.warn("비관리자가 스타일 이미지 삭제 시도: userId = {}, role = {}", user.getUserId(), user.getRole());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        log.info("스타일 이미지 삭제: userId = {}, imageId = {}", user.getUserId(), imageId);
         styleImageService.deleteStyleImage(imageId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/categories")
+    @SecurityRequirement(name = "JWT")
+    @Operation(summary = "스타일 카테고리 추가", description = "새로운 스타일 카테고리를 추가합니다. (관리자 기능)")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "201", description = "추가 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 요청 데이터"),
+            @ApiResponse(responseCode = "401", description = "인증되지 않은 사용자"),
+            @ApiResponse(responseCode = "403", description = "관리자 권한 필요")
+    })
+    public ResponseEntity<StyleCategoryDto> createStyleCategory(
+            @AuthenticationPrincipal User user,
+            @Parameter(description = "카테고리명 (영문)", required = true) @RequestParam String categoryName,
+            @Parameter(description = "표시명 (한글)", required = true) @RequestParam String displayName,
+            @Parameter(description = "설명") @RequestParam(required = false) String description) {
+
+        // 관리자 권한 체크
+        if (user.getRole() != User.UserRole.admin) {
+            log.warn("비관리자가 스타일 카테고리 추가 시도: userId = {}, role = {}", user.getUserId(), user.getRole());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        log.info("스타일 카테고리 추가: userId = {}, categoryName = {}, displayName = {}",
+                user.getUserId(), categoryName, displayName);
+
+        StyleCategoryDto category = styleCategoryService.createStyleCategory(
+                categoryName, displayName, description);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(category);
+    }
+
+    @PutMapping("/categories/{categoryId}")
+    @SecurityRequirement(name = "JWT")
+    @Operation(summary = "스타일 카테고리 수정", description = "스타일 카테고리 정보를 수정합니다. (관리자 기능)")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "수정 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 요청 데이터"),
+            @ApiResponse(responseCode = "401", description = "인증되지 않은 사용자"),
+            @ApiResponse(responseCode = "403", description = "관리자 권한 필요"),
+            @ApiResponse(responseCode = "404", description = "카테고리를 찾을 수 없음")
+    })
+    public ResponseEntity<StyleCategoryDto> updateStyleCategory(
+            @AuthenticationPrincipal User user,
+            @Parameter(description = "스타일 카테고리 ID") @PathVariable Integer categoryId,
+            @Parameter(description = "카테고리명 (영문)") @RequestParam(required = false) String categoryName,
+            @Parameter(description = "표시명 (한글)") @RequestParam(required = false) String displayName,
+            @Parameter(description = "설명") @RequestParam(required = false) String description,
+            @Parameter(description = "활성 상태") @RequestParam(required = false) Boolean isActive) {
+
+        // 관리자 권한 체크
+        if (user.getRole() != User.UserRole.admin) {
+            log.warn("비관리자가 스타일 카테고리 수정 시도: userId = {}, role = {}", user.getUserId(), user.getRole());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        log.info("스타일 카테고리 수정: userId = {}, categoryId = {}", user.getUserId(), categoryId);
+
+        StyleCategoryDto category = styleCategoryService.updateStyleCategory(
+                categoryId, categoryName, displayName, description, isActive);
+
+        return ResponseEntity.ok(category);
+    }
+
+    @PostMapping(value = "/categories/{categoryId}/images/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @SecurityRequirement(name = "JWT")
+    @Operation(summary = "스타일 이미지 파일 업로드", description = "스타일 카테고리에 이미지 파일을 업로드합니다. (관리자 기능)")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "업로드 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 파일 형식 또는 크기"),
+            @ApiResponse(responseCode = "401", description = "인증되지 않은 사용자"),
+            @ApiResponse(responseCode = "403", description = "관리자 권한 필요"),
+            @ApiResponse(responseCode = "404", description = "스타일 카테고리를 찾을 수 없음")
+    })
+    public ResponseEntity<StyleImageDto> uploadStyleImage(
+            @AuthenticationPrincipal User user,
+            @Parameter(description = "스타일 카테고리 ID") @PathVariable Integer categoryId,
+            @Parameter(description = "업로드할 이미지 파일", required = true) @RequestParam("file") MultipartFile file,
+            @Parameter(description = "이미지 이름") @RequestParam(required = false) String imageName,
+            @Parameter(description = "이미지 설명") @RequestParam(required = false) String description,
+            @Parameter(description = "표시 순서") @RequestParam(required = false) Integer displayOrder) {
+
+        // 관리자 권한 체크
+        if (user.getRole() != User.UserRole.admin) {
+            log.warn("비관리자가 스타일 이미지 업로드 시도: userId = {}, role = {}", user.getUserId(), user.getRole());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        log.info("스타일 이미지 파일 업로드: userId = {}, categoryId = {}, fileName = {}",
+                user.getUserId(), categoryId, file.getOriginalFilename());
+
+        try {
+            // 파일을 S3에 업로드하고 URL 획득
+            String imageUrl = imageUploadService.uploadStyleImage(file, categoryId);
+
+            // StyleImage 생성
+            StyleImageDto styleImage = styleImageService.addStyleImageByUrl(
+                    categoryId, imageUrl, imageName, description, displayOrder);
+
+            return ResponseEntity.ok(styleImage);
+
+        } catch (IllegalArgumentException e) {
+            log.error("잘못된 파일 업로드 요청: {}", e.getMessage());
+            return ResponseEntity.badRequest().build();
+        } catch (Exception e) {
+            log.error("스타일 이미지 업로드 실패: userId = {}, categoryId = {}", user.getUserId(), categoryId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 }
