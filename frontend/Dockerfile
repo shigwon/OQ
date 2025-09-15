@@ -5,6 +5,8 @@ COPY package*.json ./
 # node_modules 설치
 RUN npm ci
 COPY . .
+# infra의 .env 파일을 복사
+COPY ../infra/.env ./.env
 # dist/ 폴더에 빌드 결과물 생성
 RUN npm run build
 
