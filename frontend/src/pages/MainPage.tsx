@@ -77,6 +77,31 @@ const MainPage = () => {
         setHasStylePreferences(true);
     };
 
+    const handleLogOut = async () => {
+    try {
+        // 1. 토큰 삭제
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("refreshToken");
+
+        // // 2. (선택) 서버 로그아웃 API 호출
+        // await fetch(`${BASE_URL}/api/users/logout`, {
+        // method: "POST",
+        // headers: {
+        //     "Content-Type": "application/json",
+        //     Authorization: `Bearer ${accessToken}`, // 있으면 전달
+        // },
+        // }).catch(() => {
+        // // 서버 로그아웃이 없어도 무시
+        // console.log("서버 로그아웃 요청 실패 (무시)");
+        // });
+
+        // 3. 페이지 이동
+        navigate("/login");
+    } catch (err) {
+        console.error("로그아웃 실패:", err);
+    }
+    };
+
     if (loading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -105,6 +130,9 @@ const MainPage = () => {
             {user && user.role === 'admin' && (
               <button type="button" onClick={handleAdminPage} className="px-4 py-2 text-sm font-medium text-white bg-red-500 rounded-md hover:bg-red-600">관리자 페이지</button>
             )}
+          </div>
+          <div className="flex items-center space-x-2">
+            <button type="button" onClick={handleLogOut} className="px-4 py-2 text-sm font-medium text-white bg-red-700 rounded-md hover:bg-red-700">로그아웃</button>
           </div>
         </div>
     )
