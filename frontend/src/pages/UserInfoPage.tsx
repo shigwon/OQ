@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import UserStylePreferences from '../components/UserStylePreferences';
 
 interface UserInfo {
   userId: number;
@@ -75,28 +76,38 @@ const UserPage = () => {
   }
 
   return (
-    <div className="min-h-screen flex justify-center bg-gray-100 py-10">
-      <div className="bg-white rounded-xl shadow-lg w-[500px] p-8">
-        {/* 프로필 이미지 */}
-        <div className="flex justify-center mb-6">
-          <img
-            src={user.modelImg}
-            alt="프로필 이미지"
-            className="w-32 h-32 rounded-full object-cover border"
-          />
-        </div>
+    <div className="min-h-screen bg-gray-100 py-10">
+      <div className="max-w-4xl mx-auto px-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {/* 사용자 기본 정보 */}
+          <div className="bg-white rounded-xl shadow-lg p-8">
+            {/* 프로필 이미지 */}
+            <div className="flex justify-center mb-6">
+              <img
+                src={user.modelImg}
+                alt="프로필 이미지"
+                className="w-32 h-32 rounded-full object-cover border"
+              />
+            </div>
 
-        {/* 사용자 정보 */}
-        <h2 className="text-2xl font-bold text-center mb-6">내 정보</h2>
-        <div className="space-y-4">
-          <InfoRow label="아이디" value={user.loginId} />
-          <InfoRow label="닉네임" value={user.nickName} />
-          <InfoRow label="이름" value={user.name} />
-          <InfoRow label="생년월일" value={user.birth} />
-          <InfoRow label="이메일" value={user.email} />
-          <InfoRow label="전화번호" value={user.phone} />
-          <InfoRow label="주소" value={user.address} />
-          <InfoRow label="성별" value={user.gender === 'MALE' ? '남성' : '여성'} />
+            {/* 사용자 정보 */}
+            <h2 className="text-2xl font-bold text-center mb-6">내 정보</h2>
+            <div className="space-y-4">
+              <InfoRow label="아이디" value={user.loginId} />
+              <InfoRow label="닉네임" value={user.nickName} />
+              <InfoRow label="이름" value={user.name} />
+              <InfoRow label="생년월일" value={user.birth} />
+              <InfoRow label="이메일" value={user.email} />
+              <InfoRow label="전화번호" value={user.phone} />
+              <InfoRow label="주소" value={user.address} />
+              <InfoRow label="성별" value={user.gender === 'MALE' ? '남성' : '여성'} />
+            </div>
+          </div>
+
+          {/* 스타일 선호도 */}
+          <div className="lg:col-span-1">
+            <UserStylePreferences userId={user.userId} />
+          </div>
         </div>
       </div>
     </div>

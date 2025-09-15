@@ -32,7 +32,13 @@ public class StyleImageService {
                 .findByStyleCategoryStyleCategoryIdAndIsActiveTrueOrderByDisplayOrder(styleCategoryId);
         
         return styleImages.stream()
-                .map(StyleImageDto::fromEntity)
+                .map(styleImage -> {
+                    StyleImageDto dto = StyleImageDto.fromEntity(styleImage);
+                    // S3 이미지인 경우 presigned URL 생성
+                    String accessibleUrl = imageUploadService.createPublicAccessibleUrl(dto.getImageUrl());
+                    dto.setImageUrl(accessibleUrl);
+                    return dto;
+                })
                 .collect(Collectors.toList());
     }
     
@@ -42,7 +48,13 @@ public class StyleImageService {
         List<StyleImage> styleImages = styleImageRepository.findByCategoryNameAndActive(categoryName);
         
         return styleImages.stream()
-                .map(StyleImageDto::fromEntity)
+                .map(styleImage -> {
+                    StyleImageDto dto = StyleImageDto.fromEntity(styleImage);
+                    // S3 이미지인 경우 presigned URL 생성
+                    String accessibleUrl = imageUploadService.createPublicAccessibleUrl(dto.getImageUrl());
+                    dto.setImageUrl(accessibleUrl);
+                    return dto;
+                })
                 .collect(Collectors.toList());
     }
     
@@ -52,7 +64,13 @@ public class StyleImageService {
         List<StyleImage> styleImages = styleImageRepository.findAllActiveWithCategory();
         
         return styleImages.stream()
-                .map(StyleImageDto::fromEntity)
+                .map(styleImage -> {
+                    StyleImageDto dto = StyleImageDto.fromEntity(styleImage);
+                    // S3 이미지인 경우 presigned URL 생성
+                    String accessibleUrl = imageUploadService.createPublicAccessibleUrl(dto.getImageUrl());
+                    dto.setImageUrl(accessibleUrl);
+                    return dto;
+                })
                 .collect(Collectors.toList());
     }
     

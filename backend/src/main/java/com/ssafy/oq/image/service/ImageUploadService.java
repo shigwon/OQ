@@ -9,6 +9,8 @@ import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.*;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
 import java.io.IOException;
 import java.net.URL;
@@ -21,6 +23,7 @@ import java.util.UUID;
 public class ImageUploadService {
 
     private final S3Client s3Client;
+    private final S3Presigner s3Presigner;
     private final ImageSecurityValidator imageSecurityValidator;
 
     @Value("${aws.s3.bucket-name}")
@@ -127,9 +130,44 @@ public class ImageUploadService {
     }
 
     public String createPublicAccessibleUrl(String imageUrl) {
-        // 임시로 원본 URL을 그대로 반환
-        // 나중에 CloudFront나 다른 방법으로 개선 가능
+        if (imageUrl == null || imageUrl.isEmpty()) {
+            return imageUrl;
+        }
+
+        // S3 URL인 경우 presigned URL 생성
+        if (imageUrl.contains("amazonaws.com/")) {
+            return generatePresignedUrl(imageUrl);
+        }
+
+        // 로컬 파일 경로인 경우 그대로 반환
         return imageUrl;
+    }
+
+    public String generatePresignedUrl(String imageUrl) {
+        try {
+            String key = extractKeyFromUrl(imageUrl);
+            if (key == null || key.isEmpty()) {
+                log.warn("Cannot extract key from URL for presigned URL: {}", imageUrl);
+                return imageUrl;
+            }
+
+            GetObjectRequest getObjectRequest = GetObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(key)
+                    .build();
+
+            GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
+                    .signatureDuration(Duration.ofHours(1)) // 1시간 유효
+                    .getObjectRequest(getObjectRequest)
+                    .build();
+
+            URL presignedUrl = s3Presigner.presignGetObject(presignRequest).url();
+            return presignedUrl.toString();
+
+        } catch (Exception e) {
+            log.error("Failed to generate presigned URL for: {}", imageUrl, e);
+            return imageUrl; // 실패시 원본 URL 반환
+        }
     }
 
 
