@@ -68,11 +68,18 @@ public class UserController {
     })
     public ResponseEntity<String> sendVerificationEmail(
             @RequestParam String email,
-            @RequestParam(defaultValue = "SIGNUP") String purpose) {
-        log.info("이메일 인증 코드 발송 요청: email={}, purpose={}", email, purpose);
-        
-        // 모든 경우에 기존 방식 사용
-        emailService.sendVerificationEmailByEmail(email);
+            @RequestParam(defaultValue = "SIGNUP") String type) {
+        log.info("이메일 인증 코드 발송 요청: email={}, type={}", email, type);
+
+        EmailService.EmailPurpose purpose;
+        try {
+            purpose = EmailService.EmailPurpose.valueOf(type.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            purpose = EmailService.EmailPurpose.SIGNUP;
+        }
+
+        emailService.sendVerificationEmailWithPurpose(email, purpose);
+
         return ResponseEntity.ok("인증 코드가 이메일로 발송되었습니다.");
     }
     

@@ -4,8 +4,52 @@ import { useNavigate } from 'react-router-dom';
 const LogInPage = () => {
   const [loginId, setloginId] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberLoginId, setRememberLoginId] = useState(false);
+  const [autoLogin, setAutoLogin] = useState(false);
   const BASE_URL = import.meta.env.VITE_API_BASE_URL
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const savedLoginId = localStorage.getItem('rememberedLoginId');
+    const isAutoLoginEnabled = localStorage.getItem('autoLogin') === 'true';
+
+    if (savedLoginId) {
+      setloginId(savedLoginId);
+      setRememberLoginId(true);
+    }
+
+    if (isAutoLoginEnabled) {
+      setAutoLogin(true);
+      const savedPassword = localStorage.getItem('rememberedPassword');
+      if (savedPassword && savedLoginId) {
+        setPassword(savedPassword);
+        handleAutoLogin(savedLoginId, savedPassword);
+      }
+    }
+  }, []);
+
+  const handleAutoLogin = async (savedLoginId: string, savedPassword: string) => {
+    try {
+      const response = await fetch(`${BASE_URL}/api/users/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ loginId: savedLoginId, password: savedPassword })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.accessToken) {
+          localStorage.setItem('accessToken', data.accessToken);
+        }
+        if (data.refreshToken) {
+          localStorage.setItem('refreshToken', data.refreshToken);
+        }
+        navigate('/main');
+      }
+    } catch (err) {
+      console.error('자동 로그인 실패', err);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,6 +75,22 @@ const LogInPage = () => {
         }
         if (data.refreshToken) {
             localStorage.setItem('refreshToken', data.refreshToken);
+        }
+
+        // 아이디 기억하기 기능
+        if (rememberLoginId) {
+            localStorage.setItem('rememberedLoginId', loginId);
+        } else {
+            localStorage.removeItem('rememberedLoginId');
+        }
+
+        // 자동 로그인 기능
+        if (autoLogin) {
+            localStorage.setItem('autoLogin', 'true');
+            localStorage.setItem('rememberedPassword', password);
+        } else {
+            localStorage.setItem('autoLogin', 'false');
+            localStorage.removeItem('rememberedPassword');
         }
 
         navigate('/main');
@@ -84,6 +144,27 @@ const LogInPage = () => {
               onChange={(e) => setPassword(e.target.value)}
               className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400"
             />
+          </div>
+
+          <div className="flex justify-between items-center text-sm">
+            <label className="flex items-center text-gray-600">
+              <input
+                type="checkbox"
+                checked={rememberLoginId}
+                onChange={(e) => setRememberLoginId(e.target.checked)}
+                className="mr-2"
+              />
+              아이디 기억하기
+            </label>
+            <label className="flex items-center text-gray-600">
+              <input
+                type="checkbox"
+                checked={autoLogin}
+                onChange={(e) => setAutoLogin(e.target.checked)}
+                className="mr-2"
+              />
+              자동 로그인
+            </label>
           </div>
 
           <button
