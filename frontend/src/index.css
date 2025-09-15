@@ -70,3 +70,37 @@ button:focus-visible {
     background-color: #f9f9f9;
   }
 }
+
+@keyframes swing {
+  0%, 100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+.swing-animation-1 {
+  animation: swing 2s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.swing-animation-2 {
+  animation: swing 2.2s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.swing-animation-3 {
+  animation: swing 2.4s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.swing-animation-4 {
+  animation: swing 2.6s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.swing-animation-5 {
+  animation: swing 2.8s ease-in-out infinite;
+  transform-origin: top center;
+}
