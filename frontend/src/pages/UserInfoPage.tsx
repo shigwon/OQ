@@ -20,6 +20,17 @@ const UserPage = () => {
   const BASE_URL = import.meta.env.VITE_API_BASE_URL;
   const navigate = useNavigate();
   const accessToken = localStorage.getItem("accessToken");
+  const defaultImg = (gender: string) => {
+  if (gender === "FEMALE") {
+      return "/assets/mannequins/female/woman_mannequin.png";
+    } else if (gender === "MALE") {
+      return "/assets/mannequins/male/man_mannequin.png";
+    } else {
+      return "/assets/default_user.png"; // fallback 이미지
+    }
+  };
+  console.log(defaultImg);
+  console.log(user);
   
   useEffect(() => {
     if (!accessToken) {
@@ -78,7 +89,7 @@ const UserPage = () => {
         {/* 프로필 이미지 */}
         <div className="flex justify-center mb-6">
           <img
-            src={user.modelImg}
+            src={user.modelImg ? user.modelImg : defaultImg(user.gender)}
             alt="프로필 이미지"
             className="w-32 h-32 rounded-full object-cover border"
           />
