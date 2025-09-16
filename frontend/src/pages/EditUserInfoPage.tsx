@@ -179,32 +179,127 @@ const EditUserInfoPage = () => {
   if (!user) return <div className="text-center mt-10">사용자 정보를 불러올 수 없습니다.</div>;
 
   return (
-    <div className="min-h-screen flex justify-center bg-gray-100 py-10 relative">
-      {/* 🔐 회원탈퇴 모달 - 최상단에 분리 */}
+    <div style={{
+      minHeight: '100vh',
+      backgroundColor: '#ffffff',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    }}>
+      {/* 헤더 */}
+      <header style={{
+        backgroundColor: '#ffffff',
+        borderBottom: '1px solid #e5e7eb',
+        padding: '16px 24px',
+        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
+      }}>
+        <div style={{
+          maxWidth: '1200px',
+          margin: '0 auto',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <h1 style={{
+              fontSize: '20px',
+              fontWeight: 'bold',
+              color: '#111827',
+              margin: 0
+            }}>회원정보 수정</h1>
+          </div>
+          <button
+            onClick={() => navigate(-1)}
+            style={{
+              padding: '10px 20px',
+              backgroundColor: '#1f2937',
+              color: 'white',
+              border: 'none',
+              borderRadius: '8px',
+              fontSize: '14px',
+              fontWeight: '500',
+              cursor: 'pointer'
+            }}
+          >
+            뒤로가기
+          </button>
+        </div>
+      </header>
+
+      {/* 회원탈퇴 모달 */}
       {showDeleteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-          <div className="bg-black rounded-lg p-6 w-96 shadow-lg">
-            <h3 className="text-lg font-semibold mb-4">회원 탈퇴 확인</h3>
-            <form onSubmit={deleteUserInfo} className="space-y-4">
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          zIndex: 50,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}>
+          <div style={{
+            backgroundColor: 'white',
+            borderRadius: '12px',
+            padding: '24px',
+            width: '400px',
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
+          }}>
+            <h3 style={{
+              fontSize: '18px',
+              fontWeight: '600',
+              marginBottom: '16px',
+              color: '#1f2937'
+            }}>회원 탈퇴 확인</h3>
+            <form onSubmit={deleteUserInfo}>
               <input
                 type="password"
                 value={deletePassword}
                 onChange={(e) => setDeletePassword(e.target.value)}
                 placeholder="현재 비밀번호 입력"
-                className="w-full border px-3 py-2 rounded"
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  border: '1px solid #d1d5db',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  marginBottom: '20px',
+                  outline: 'none'
+                }}
                 required
               />
-              <div className="flex justify-end space-x-2">
+              <div style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: '12px'
+              }}>
                 <button
                   type="button"
                   onClick={() => setShowDeleteModal(false)}
-                  className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400"
+                  style={{
+                    padding: '10px 20px',
+                    backgroundColor: '#f3f4f6',
+                    color: '#374151',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    cursor: 'pointer'
+                  }}
                 >
                   취소
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600"
+                  style={{
+                    padding: '10px 20px',
+                    backgroundColor: '#ef4444',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    fontWeight: '500',
+                    cursor: 'pointer'
+                  }}
                 >
                   탈퇴하기
                 </button>
@@ -213,50 +308,319 @@ const EditUserInfoPage = () => {
           </div>
         </div>
       )}
-      <div className="bg-white rounded-xl shadow-lg w-[500px] p-8">
 
-        {/* 회원탈퇴 버튼 */}
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={() => setShowDeleteModal(true)}
-            className="px-4 py-2 text-sm font-medium text-white bg-red-500 rounded-md hover:bg-red-600"
-          >
-            회원 탈퇴
-          </button>
-        </div>
-
-
-
-        {/* 사용자 정보 수정 폼 */}        
-          <form className="space-y-4" onSubmit={updateUserInfo}>
-            <input type="text" value={nickName} onChange={(e) => setNickname(e.target.value)} className="w-full border-b px-2 py-1" placeholder="닉네임" />
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full border-b px-2 py-1" placeholder="이름" />
-            <input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} className="w-full border-b px-2 py-1" />
-            <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full border-b px-2 py-1" placeholder="전화번호" />
-            <input type="text" value={address} onChange={(e) => setAddress(e.target.value)} className="w-full border-b px-2 py-1" placeholder="주소" />
-
-            <select value={gender} onChange={(e) => setGender(e.target.value as 'MALE' | 'FEMALE' | 'OTHER' | '')} className="w-full border-b px-2 py-1">
-              <option value="">성별 선택</option>
-              <option value="MALE">남성</option>
-              <option value="FEMALE">여성</option>
-              <option value="OTHER">기타</option>
-            </select>
-
-            {/* 🔐 비밀번호 변경 영역 */}
-            <hr className="my-4" />
-            <h3 className="text-lg font-semibold">비밀번호 변경</h3>
-            <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="w-full border-b px-2 py-1" placeholder="현재 비밀번호" />
-            <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full border-b px-2 py-1" placeholder="새 비밀번호" />
-            <input type="password" value={confirmNewPassword} onChange={(e) => setConfirmNewPassword(e.target.value)} className="w-full border-b px-2 py-1" placeholder="새 비밀번호 확인" />
-
-            <button type="submit" className="w-full py-2 text-white bg-indigo-600 rounded hover:bg-indigo-700">
-              회원정보 수정
+      {/* 메인 콘텐츠 */}
+      <main style={{
+        maxWidth: '600px',
+        margin: '0 auto',
+        padding: '32px 24px'
+      }}>
+        <div style={{
+          backgroundColor: 'white',
+          border: '1px solid #e5e7eb',
+          borderRadius: '16px',
+          padding: '32px'
+        }}>
+          {/* 회원탈퇴 버튼 */}
+          <div style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            marginBottom: '24px'
+          }}>
+            <button
+              type="button"
+              onClick={() => setShowDeleteModal(true)}
+              style={{
+                padding: '8px 16px',
+                backgroundColor: '#ef4444',
+                color: 'white',
+                border: 'none',
+                borderRadius: '6px',
+                fontSize: '12px',
+                fontWeight: '500',
+                cursor: 'pointer'
+              }}
+            >
+              회원 탈퇴
             </button>
+          </div>
+
+          {/* 사용자 정보 수정 폼 */}
+          <form onSubmit={updateUserInfo}>
+            <div style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '24px'
+            }}>
+              <div>
+                <label style={{
+                  display: 'block',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  color: '#374151',
+                  marginBottom: '6px'
+                }}>닉네임</label>
+                <input
+                  type="text"
+                  value={nickName}
+                  onChange={(e) => setNickname(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                  placeholder="닉네임을 입력하세요"
+                />
+              </div>
+
+              <div>
+                <label style={{
+                  display: 'block',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  color: '#374151',
+                  marginBottom: '6px'
+                }}>이름</label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                  placeholder="이름을 입력하세요"
+                />
+              </div>
+
+              <div>
+                <label style={{
+                  display: 'block',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  color: '#374151',
+                  marginBottom: '6px'
+                }}>생년월일</label>
+                <input
+                  type="date"
+                  value={birth}
+                  onChange={(e) => setBirth(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{
+                  display: 'block',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  color: '#374151',
+                  marginBottom: '6px'
+                }}>전화번호</label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                  placeholder="전화번호를 입력하세요"
+                />
+              </div>
+
+              <div>
+                <label style={{
+                  display: 'block',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  color: '#374151',
+                  marginBottom: '6px'
+                }}>주소</label>
+                <input
+                  type="text"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                  placeholder="주소를 입력하세요"
+                />
+              </div>
+
+              <div>
+                <label style={{
+                  display: 'block',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  color: '#374151',
+                  marginBottom: '6px'
+                }}>성별</label>
+                <select
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value as 'MALE' | 'FEMALE' | 'OTHER' | '')}
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none',
+                    backgroundColor: 'white'
+                  }}
+                >
+                  <option value="">성별 선택</option>
+                  <option value="MALE">남성</option>
+                  <option value="FEMALE">여성</option>
+                  <option value="OTHER">기타</option>
+                </select>
+              </div>
+
+              {/* 비밀번호 변경 영역 */}
+              <div style={{
+                borderTop: '1px solid #e5e7eb',
+                paddingTop: '24px',
+                marginTop: '24px'
+              }}>
+                <h3 style={{
+                  fontSize: '16px',
+                  fontWeight: '600',
+                  color: '#1f2937',
+                  marginBottom: '16px'
+                }}>비밀번호 변경</h3>
+
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '16px'
+                }}>
+                  <div>
+                    <label style={{
+                      display: 'block',
+                      fontSize: '14px',
+                      fontWeight: '500',
+                      color: '#374151',
+                      marginBottom: '6px'
+                    }}>현재 비밀번호</label>
+                    <input
+                      type="password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        outline: 'none'
+                      }}
+                      placeholder="현재 비밀번호를 입력하세요"
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{
+                      display: 'block',
+                      fontSize: '14px',
+                      fontWeight: '500',
+                      color: '#374151',
+                      marginBottom: '6px'
+                    }}>새 비밀번호</label>
+                    <input
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        outline: 'none'
+                      }}
+                      placeholder="새 비밀번호를 입력하세요"
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{
+                      display: 'block',
+                      fontSize: '14px',
+                      fontWeight: '500',
+                      color: '#374151',
+                      marginBottom: '6px'
+                    }}>새 비밀번호 확인</label>
+                    <input
+                      type="password"
+                      value={confirmNewPassword}
+                      onChange={(e) => setConfirmNewPassword(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        outline: 'none'
+                      }}
+                      placeholder="새 비밀번호를 다시 입력하세요"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                style={{
+                  width: '100%',
+                  padding: '16px',
+                  backgroundColor: '#2563eb',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '8px',
+                  fontSize: '16px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  marginTop: '24px'
+                }}
+              >
+                회원정보 수정
+              </button>
+            </div>
           </form>
 
-        {error && <p className="text-red-500 mt-4 text-center">{error}</p>}
-      </div>
+          {error && (
+            <p style={{
+              color: '#ef4444',
+              marginTop: '16px',
+              textAlign: 'center',
+              fontSize: '14px'
+            }}>{error}</p>
+          )}
+        </div>
+      </main>
     </div>
   );
 };

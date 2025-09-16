@@ -105,99 +105,131 @@ const LogInPage = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-200">
-      <div className="bg-white w-[400px] rounded-xl shadow-lg p-8 relative">
-        {/* 뒤로가기 아이콘 */}
-        <button className="absolute top-6 right-6 text-gray-600 hover:text-black">
-          ←
+    <div className="min-h-screen bg-white dark:bg-dark-bg flex flex-col">
+      {/* 모바일 헤더 */}
+      <div className="header flex items-center justify-between">
+        <button onClick={() => navigate(-1)} className="touch-target flex items-center justify-center">
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+          </svg>
         </button>
+        <h1 className="text-lg font-semibold">로그인</h1>
+        <div className="w-10"></div>
+      </div>
 
-        {/* 제목 */}
-        <h1 className="text-xl font-bold mb-2">로그인</h1>
-        <p className="text-sm text-gray-500 mb-6">
-          에이전트의 사용을 위해 로그인해주세요.
-        </p>
+      {/* 메인 콘텐츠 */}
+      <div className="flex-1 px-6 py-8 max-w-md mx-auto w-full">
+        {/* 로고 또는 브랜드 이미지 영역 */}
+        <div className="text-center mb-12 mt-8">
+          <div className="w-24 h-24 bg-gradient-to-br from-gray-900 to-gray-700 dark:from-white dark:to-gray-300 rounded-3xl mx-auto mb-6 flex items-center justify-center">
+            <span className="text-white dark:text-black text-3xl font-bold">F</span>
+          </div>
+          <h2 className="text-2xl font-bold mb-2">Fashion Forward</h2>
+          <p className="text-gray-500 dark:text-gray-400">
+            당신만의 스타일을 찾아보세요
+          </p>
+        </div>
 
         {/* 로그인 폼 */}
         <form onSubmit={handleLogin} className="space-y-5">
-          <div>
-            <label htmlFor="id" className="block text-sm text-gray-600 mb-1">
-              ID
-            </label>
+          <div className="space-y-2">
             <input
               id="id"
               type="text"
               value={loginId}
               onChange={(e) => setloginId(e.target.value)}
-              className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400"
+              placeholder="아이디를 입력하세요"
+              className="input-field"
             />
           </div>
 
-          <div>
-            <label htmlFor="pw" className="block text-sm text-gray-600 mb-1">
-              PW
-            </label>
+          <div className="space-y-2">
             <input
               id="pw"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400"
+              placeholder="비밀번호를 입력하세요"
+              className="input-field"
             />
           </div>
 
-          <div className="flex justify-between items-center text-sm">
-            <label className="flex items-center text-gray-600">
+          <div className="flex justify-between items-center">
+            <label className="flex items-center space-x-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={rememberLoginId}
                 onChange={(e) => setRememberLoginId(e.target.checked)}
-                className="mr-2"
+                className="w-5 h-5 rounded border-gray-300 text-black focus:ring-black dark:bg-gray-800 dark:border-gray-600"
               />
-              아이디 기억하기
+              <span className="text-sm text-gray-600 dark:text-gray-400">아이디 저장</span>
             </label>
-            <label className="flex items-center text-gray-600">
+            <label className="flex items-center space-x-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={autoLogin}
                 onChange={(e) => setAutoLogin(e.target.checked)}
-                className="mr-2"
+                className="w-5 h-5 rounded border-gray-300 text-black focus:ring-black dark:bg-gray-800 dark:border-gray-600"
               />
-              자동 로그인
+              <span className="text-sm text-gray-600 dark:text-gray-400">자동 로그인</span>
             </label>
           </div>
 
           <button
             type="submit"
-            className="w-full bg-[#3E302A] text-white py-3 rounded-md font-semibold hover:bg-[#2d221e] transition"
+            className="btn-primary w-full"
           >
-            Login In
+            로그인
           </button>
         </form>
 
-        {/* 아이디/비밀번호 찾기 및 회원가입 링크 */}
-        <div className="mt-6 flex justify-between text-sm">
-          <div className="flex gap-4">
+        {/* 구분선 */}
+        <div className="relative my-8">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-gray-200 dark:border-gray-700"></div>
+          </div>
+          <div className="relative flex justify-center text-sm">
+            <span className="px-4 bg-white dark:bg-dark-bg text-gray-500">또는</span>
+          </div>
+        </div>
+
+        {/* 소셜 로그인 버튼들 */}
+        <div className="space-y-3">
+          <button className="w-full py-4 px-8 rounded-2xl border-2 border-gray-200 dark:border-gray-700 font-medium transition-all duration-200 hover:bg-gray-50 dark:hover:bg-gray-900 flex items-center justify-center space-x-3">
+            <span className="text-2xl">🍎</span>
+            <span>Apple로 계속하기</span>
+          </button>
+          <button className="w-full py-4 px-8 rounded-2xl border-2 border-gray-200 dark:border-gray-700 font-medium transition-all duration-200 hover:bg-gray-50 dark:hover:bg-gray-900 flex items-center justify-center space-x-3">
+            <span className="text-2xl">📱</span>
+            <span>카카오로 계속하기</span>
+          </button>
+        </div>
+
+        {/* 하단 링크들 */}
+        <div className="mt-12 text-center space-y-3">
+          <div className="flex justify-center items-center space-x-6 text-sm">
             <button
               onClick={() => navigate('/find-id')}
-              className="text-gray-600 hover:text-gray-900 hover:underline"
+              className="text-gray-500 dark:text-gray-400 hover:text-black dark:hover:text-white transition-colors"
             >
               아이디 찾기
             </button>
-            <span className="text-gray-400">|</span>
+            <span className="text-gray-300 dark:text-gray-600">|</span>
             <button
               onClick={() => navigate('/reset-password')}
-              className="text-gray-600 hover:text-gray-900 hover:underline"
+              className="text-gray-500 dark:text-gray-400 hover:text-black dark:hover:text-white transition-colors"
             >
-              비밀번호 찾기
+              비밀번호 재설정
             </button>
           </div>
-          <button
-            onClick={() => navigate('/signup')}
-            className="text-[#3E302A] hover:underline font-medium"
-          >
-            회원가입
-          </button>
+          <div>
+            <button
+              onClick={() => navigate('/signup')}
+              className="text-black dark:text-white font-semibold hover:underline"
+            >
+              회원가입
+            </button>
+          </div>
         </div>
       </div>
     </div>

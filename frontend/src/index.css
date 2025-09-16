@@ -1,76 +1,143 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
-:root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
+@layer base {
+  :root {
+    --background: 255 255 255;
+    --foreground: 10 10 10;
+    --card: 255 255 255;
+    --card-foreground: 10 10 10;
+    --primary: 239 68 68;
+    --primary-foreground: 255 255 255;
+    --secondary: 245 245 245;
+    --secondary-foreground: 10 10 10;
+    --muted: 245 245 245;
+    --muted-foreground: 115 115 115;
+    --accent: 245 245 245;
+    --accent-foreground: 10 10 10;
+    --destructive: 239 68 68;
+    --destructive-foreground: 255 255 255;
+    --border: 229 229 229;
+    --input: 229 229 229;
+    --ring: 239 68 68;
+  }
 
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
+  .dark {
+    --background: 10 10 10;
+    --foreground: 255 255 255;
+    --card: 26 26 26;
+    --card-foreground: 255 255 255;
+    --primary: 239 68 68;
+    --primary-foreground: 255 255 255;
+    --secondary: 38 38 38;
+    --secondary-foreground: 255 255 255;
+    --muted: 38 38 38;
+    --muted-foreground: 163 163 163;
+    --accent: 38 38 38;
+    --accent-foreground: 255 255 255;
+    --destructive: 220 38 38;
+    --destructive-foreground: 255 255 255;
+    --border: 42 42 42;
+    --input: 42 42 42;
+    --ring: 239 68 68;
+  }
 
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+html {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-a:hover {
-  color: #535bf2;
+  text-rendering: optimizeLegibility;
+  font-synthesis: none;
 }
 
 body {
   margin: 0;
-  display: flex;
-  place-items: center;
   min-width: 320px;
   min-height: 100vh;
+  @apply bg-white dark:bg-dark-bg;
 }
 
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
+#root {
+  @apply min-h-screen w-full;
 }
 
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
-  cursor: pointer;
-  transition: border-color 0.25s;
-}
-button:hover {
-  border-color: #646cff;
-}
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
+/* 커스텀 유틸리티 클래스들 */
+@layer components {
+  /* 모바일 패션앱 스타일 버튼 */
+  .btn-primary {
+    @apply bg-black dark:bg-white text-white dark:text-black font-medium py-4 px-8 rounded-2xl transition-all duration-200 active:scale-95 hover:shadow-lg;
   }
-  a:hover {
-    color: #747bff;
+
+  .btn-secondary {
+    @apply bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 font-medium py-4 px-8 rounded-2xl transition-all duration-200 active:scale-95 hover:bg-gray-200 dark:hover:bg-gray-700;
   }
-  button {
-    background-color: #f9f9f9;
+
+  .btn-outline {
+    @apply border-2 border-gray-900 dark:border-gray-100 text-gray-900 dark:text-gray-100 font-medium py-4 px-8 rounded-2xl transition-all duration-200 active:scale-95 hover:bg-gray-900 hover:text-white dark:hover:bg-gray-100 dark:hover:text-black;
+  }
+
+  /* 카드 스타일 */
+  .card {
+    @apply bg-white dark:bg-dark-card rounded-3xl p-4 shadow-sm border border-gray-100 dark:border-dark-border;
+  }
+
+  .card-hover {
+    @apply card hover:shadow-lg transition-shadow duration-300 cursor-pointer;
+  }
+
+  /* 입력 필드 스타일 */
+  .input-field {
+    @apply w-full px-4 py-3 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-black dark:focus:ring-white focus:border-transparent transition-all duration-200;
+  }
+
+  /* 네비게이션 바 */
+  .navbar {
+    @apply fixed bottom-0 left-0 right-0 bg-white/80 dark:bg-dark-surface/80 backdrop-blur-lg border-t border-gray-100 dark:border-dark-border px-4 py-2 z-50;
+  }
+
+  /* 헤더 */
+  .header {
+    @apply sticky top-0 bg-white/80 dark:bg-dark-bg/80 backdrop-blur-lg border-b border-gray-100 dark:border-dark-border px-4 py-3 z-40;
+  }
+
+  /* 이미지 컨테이너 */
+  .image-container {
+    @apply relative overflow-hidden rounded-2xl bg-gray-100 dark:bg-gray-800;
+  }
+
+  /* 그리드 레이아웃 */
+  .product-grid {
+    @apply grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5;
+  }
+
+  /* 텍스트 스타일 */
+  .text-headline {
+    @apply text-2xl sm:text-3xl font-bold tracking-tight;
+  }
+
+  .text-subtitle {
+    @apply text-lg sm:text-xl font-semibold;
+  }
+
+  .text-body {
+    @apply text-sm sm:text-base text-gray-600 dark:text-gray-400;
+  }
+
+  .text-caption {
+    @apply text-xs sm:text-sm text-gray-500 dark:text-gray-500;
   }
 }
 
+/* 애니메이션 */
 @keyframes swing {
   0%, 100% {
     transform: rotate(-2deg);
@@ -105,12 +172,44 @@ button:focus-visible {
   transform-origin: top center;
 }
 
-/* 스크롤바 숨기기 */
+/* 스크롤바 스타일링 */
 .scrollbar-hide {
-  -ms-overflow-style: none;  /* IE and Edge */
-  scrollbar-width: none;  /* Firefox */
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 .scrollbar-hide::-webkit-scrollbar {
-  display: none;  /* Chrome, Safari and Opera */
+  display: none;
+}
+
+/* 커스텀 스크롤바 */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  @apply bg-transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  @apply bg-gray-300 dark:bg-gray-600 rounded-full;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  @apply bg-gray-400 dark:bg-gray-500;
+}
+
+/* 안전 영역 패딩 (모바일 노치 대응) */
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 모바일 최적화 탭 영역 */
+.touch-target {
+  @apply min-h-[44px] min-w-[44px];
 }
