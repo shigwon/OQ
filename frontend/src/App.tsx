@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react'
 import './App.css'
 
@@ -10,9 +11,11 @@ import MainPage from './pages/MainPage';
 import UserInfoPage from './pages/UserInfoPage';
 import FindIdPage from './pages/FindIdPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
+
 import EditUserInfoPage from './pages/EditUserInfoPage';
 import AdminPage from './pages/AdminPage';
 import ChatPage from './pages/ChatPage';
+import SelectModel from './pages/SelecteModel';
 
 function AppContent() {
   const location = useLocation();
@@ -52,6 +55,7 @@ function AppContent() {
         <Route path="/edituserinfo" element={<EditUserInfoPage />}/>
         <Route path="/admin" element={<AdminPage />}/>
         <Route path="/chat" element={<ChatPage />}/>
+        <Route path="/select-model" element={<SelectModel />}/>
       </Routes>
 
     </div>
@@ -61,8 +65,11 @@ function AppContent() {
 function App() {
   return (
     <Router>
+
+
       <AppContent />
     </Router>
+
   )
 }
 
