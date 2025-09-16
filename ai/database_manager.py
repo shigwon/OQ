@@ -9,8 +9,8 @@ load_dotenv()
 
 class DatabaseManager:
     def __init__(self):
-        self.host = 'localhost'
-        self.port = 3307
+        self.host = os.getenv('DB_HOST', 'localhost')
+        self.port = 3306
         self.database = 'oq_db'
         self.user = 'ssafy'
         self.password = 'ssafy'
