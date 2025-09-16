@@ -190,191 +190,373 @@ const AdminStyleImageManager = () => {
 
   if (loading) {
     return (
-      <div className="p-6">
-        <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-        </div>
+      <div style={{ padding: '32px', textAlign: 'center' }}>
+        <div style={{ color: '#6b7280' }}>이미지를 불러오는 중...</div>
       </div>
     );
   }
 
   return (
-    <div className="p-6">
-      <div className="mb-6">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">스타일 이미지 관리</h2>
-
-        {error && (
-          <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
-            <p className="text-red-600">{error}</p>
-          </div>
-        )}
-
-        {/* 카테고리 선택 */}
-        <div className="mb-6">
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            카테고리 선택
-          </label>
-          <select
-            value={selectedCategory || ''}
-            onChange={(e) => setSelectedCategory(Number(e.target.value))}
-            className="w-full md:w-64 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="">카테고리를 선택하세요</option>
-            {categories.map((category) => (
-              <option key={category.styleCategoryId} value={category.styleCategoryId}>
-                {category.displayName}
-              </option>
-            ))}
-          </select>
+    <div style={{ padding: '32px' }}>
+      {error && (
+        <div style={{
+          marginBottom: '24px',
+          padding: '16px',
+          backgroundColor: '#fef2f2',
+          border: '1px solid #fecaca',
+          borderRadius: '8px',
+          color: '#dc2626'
+        }}>
+          {error}
         </div>
+      )}
 
-        {/* 이미지 추가 폼 */}
-        {selectedCategory && (
-          <div className="mb-8 p-4 bg-gray-50 rounded-lg">
-            <h3 className="text-lg font-medium text-gray-900 mb-4">새 이미지 업로드</h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  이미지 파일 *
-                </label>
-                <input
-                  id="file-upload"
-                  type="file"
-                  accept="image/jpeg,image/jpg,image/png,image/webp"
-                  onChange={handleFileChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 file:mr-4 file:py-1 file:px-2 file:rounded file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                />
-                <p className="mt-1 text-xs text-gray-500">
-                  JPEG, PNG, WebP 형식, 최대 10MB
-                </p>
-                {selectedFile && (
-                  <p className="mt-1 text-sm text-green-600">
-                    선택된 파일: {selectedFile.name} ({Math.round(selectedFile.size / 1024)}KB)
-                  </p>
-                )}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  이미지 이름
-                </label>
-                <input
-                  type="text"
-                  value={newImageName || ''}
-                  onChange={(e) => setNewImageName(e.target.value)}
-                  placeholder="이미지 이름"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  설명
-                </label>
-                <textarea
-                  value={newImageDescription || ''}
-                  onChange={(e) => setNewImageDescription(e.target.value)}
-                  placeholder="이미지 설명"
-                  rows={2}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  표시 순서
-                </label>
-                <input
-                  type="number"
-                  value={newImageDisplayOrder}
-                  onChange={(e) => setNewImageDisplayOrder(Number(e.target.value))}
-                  min="1"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-            </div>
-            <div className="mt-4">
-              <button
-                onClick={handleAddImage}
-                disabled={isAddingImage || !selectedFile}
-                className={`px-4 py-2 rounded-md font-medium ${
-                  isAddingImage || !selectedFile
-                    ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                    : 'bg-blue-600 text-white hover:bg-blue-700'
-                }`}
-              >
-                {isAddingImage ? '업로드 중...' : '파일 업로드'}
-              </button>
-            </div>
-          </div>
-        )}
+      {/* 카테고리 선택 */}
+      <div style={{ marginBottom: '32px' }}>
+        <label style={{
+          display: 'block',
+          fontSize: '14px',
+          fontWeight: '500',
+          color: '#374151',
+          marginBottom: '8px'
+        }}>
+          카테고리 선택
+        </label>
+        <select
+          value={selectedCategory || ''}
+          onChange={(e) => setSelectedCategory(Number(e.target.value))}
+          style={{
+            width: '100%',
+            maxWidth: '300px',
+            padding: '12px',
+            border: '1px solid #d1d5db',
+            borderRadius: '8px',
+            fontSize: '14px',
+            outline: 'none',
+            backgroundColor: 'white'
+          }}
+        >
+          <option value="">카테고리를 선택하세요</option>
+          {categories.map((category) => (
+            <option key={category.styleCategoryId} value={category.styleCategoryId}>
+              {category.displayName}
+            </option>
+          ))}
+        </select>
       </div>
+
+      {/* 이미지 추가 폼 */}
+      {selectedCategory && (
+        <div style={{
+          marginBottom: '32px',
+          backgroundColor: '#f9fafb',
+          border: '1px solid #e5e7eb',
+          borderRadius: '12px',
+          padding: '24px'
+        }}>
+          <h3 style={{
+            fontSize: '16px',
+            fontWeight: '600',
+            color: '#1f2937',
+            marginBottom: '20px',
+            margin: '0 0 20px 0'
+          }}>
+            새 이미지 업로드
+          </h3>
+
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '20px'
+          }}>
+            <div>
+              <label style={{
+                display: 'block',
+                fontSize: '14px',
+                fontWeight: '500',
+                color: '#374151',
+                marginBottom: '6px'
+              }}>
+                이미지 파일 *
+              </label>
+              <input
+                id="file-upload"
+                type="file"
+                accept="image/jpeg,image/jpg,image/png,image/webp"
+                onChange={handleFileChange}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  border: '1px solid #d1d5db',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  outline: 'none',
+                  backgroundColor: 'white'
+                }}
+              />
+              <p style={{
+                marginTop: '6px',
+                fontSize: '12px',
+                color: '#6b7280',
+                margin: '6px 0 0 0'
+              }}>
+                JPEG, PNG, WebP 형식, 최대 10MB
+              </p>
+              {selectedFile && (
+                <p style={{
+                  marginTop: '6px',
+                  fontSize: '14px',
+                  color: '#059669',
+                  margin: '6px 0 0 0'
+                }}>
+                  선택된 파일: {selectedFile.name} ({Math.round(selectedFile.size / 1024)}KB)
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label style={{
+                display: 'block',
+                fontSize: '14px',
+                fontWeight: '500',
+                color: '#374151',
+                marginBottom: '6px'
+              }}>
+                이미지 이름
+              </label>
+              <input
+                type="text"
+                value={newImageName || ''}
+                onChange={(e) => setNewImageName(e.target.value)}
+                placeholder="이미지 이름을 입력하세요"
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  border: '1px solid #d1d5db',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  outline: 'none'
+                }}
+              />
+            </div>
+
+            <div>
+              <label style={{
+                display: 'block',
+                fontSize: '14px',
+                fontWeight: '500',
+                color: '#374151',
+                marginBottom: '6px'
+              }}>
+                설명
+              </label>
+              <textarea
+                value={newImageDescription || ''}
+                onChange={(e) => setNewImageDescription(e.target.value)}
+                placeholder="이미지에 대한 자세한 설명을 입력하세요"
+                rows={3}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  border: '1px solid #d1d5db',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  outline: 'none',
+                  resize: 'none'
+                }}
+              />
+            </div>
+
+            <div>
+              <label style={{
+                display: 'block',
+                fontSize: '14px',
+                fontWeight: '500',
+                color: '#374151',
+                marginBottom: '6px'
+              }}>
+                표시 순서
+              </label>
+              <input
+                type="number"
+                value={newImageDisplayOrder}
+                onChange={(e) => setNewImageDisplayOrder(Number(e.target.value))}
+                min="1"
+                style={{
+                  width: '100%',
+                  maxWidth: '150px',
+                  padding: '12px',
+                  border: '1px solid #d1d5db',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  outline: 'none'
+                }}
+              />
+            </div>
+
+            <button
+              onClick={handleAddImage}
+              disabled={isAddingImage || !selectedFile}
+              style={{
+                padding: '16px 32px',
+                backgroundColor: isAddingImage || !selectedFile ? '#d1d5db' : '#2563eb',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                fontSize: '16px',
+                fontWeight: '600',
+                cursor: isAddingImage || !selectedFile ? 'not-allowed' : 'pointer',
+                width: 'fit-content'
+              }}
+            >
+              {isAddingImage ? '업로드 중...' : '파일 업로드'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 이미지 목록 */}
       {selectedCategory && (
         <div>
-          <h3 className="text-lg font-medium text-gray-900 mb-4">
+          <h3 style={{
+            fontSize: '16px',
+            fontWeight: '600',
+            color: '#1f2937',
+            marginBottom: '20px',
+            margin: '0 0 20px 0'
+          }}>
             현재 이미지 목록 ({images.length}개)
           </h3>
 
           {images.length === 0 ? (
-            <div className="text-center py-8 text-gray-500">
-              등록된 이미지가 없습니다.
+            <div style={{
+              textAlign: 'center',
+              padding: '48px',
+              backgroundColor: '#f9fafb',
+              borderRadius: '12px',
+              border: '2px dashed #d1d5db'
+            }}>
+              <p style={{
+                color: '#6b7280',
+                fontSize: '16px',
+                margin: 0
+              }}>
+                등록된 이미지가 없습니다
+              </p>
+              <p style={{
+                color: '#9ca3af',
+                fontSize: '14px',
+                marginTop: '4px',
+                margin: '4px 0 0 0'
+              }}>
+                새 이미지를 업로드해보세요
+              </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+              gap: '20px'
+            }}>
               {images.map((image) => (
-                <div key={image.styleImageId} className="border border-gray-200 rounded-lg overflow-hidden">
-                  <div className="aspect-square bg-gray-100 flex items-center justify-center relative">
+                <div key={image.styleImageId} style={{
+                  backgroundColor: 'white',
+                  border: '1px solid #e5e7eb',
+                  borderRadius: '12px',
+                  overflow: 'hidden',
+                  boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
+                }}>
+                  <div style={{
+                    aspectRatio: '1',
+                    backgroundColor: '#f3f4f6',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    position: 'relative',
+                    overflow: 'hidden'
+                  }}>
                     <img
                       src={image.imageUrl}
                       alt={image.imageName || `이미지 ${image.styleImageId}`}
-                      className="w-full h-full object-cover"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover'
+                      }}
                       onError={(e) => {
                         const target = e.target as HTMLImageElement;
                         target.style.display = 'none';
                         const parent = target.parentElement;
                         if (parent && !parent.querySelector('.error-placeholder')) {
                           const errorDiv = document.createElement('div');
-                          errorDiv.className = 'error-placeholder absolute inset-0 flex flex-col items-center justify-center text-center p-4 bg-gray-50';
+                          errorDiv.className = 'error-placeholder';
+                          errorDiv.style.cssText = 'position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px; background-color: #f9fafb; color: #6b7280; font-size: 12px;';
                           errorDiv.innerHTML = `
-                            <div class="text-gray-400 mb-2">
-                              <svg class="w-12 h-12 mx-auto" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clip-rule="evenodd" />
-                              </svg>
-                            </div>
-                            <p class="text-xs text-gray-500 mb-1">이미지 로딩 실패</p>
-                            <p class="text-xs text-gray-400 break-all max-w-full">${image.imageUrl}</p>
-                            <div class="mt-2 text-xs text-red-500">
-                              ${image.imageUrl.startsWith('/assets/') ? '이미지 파일이 존재하지 않습니다' : 'S3 이미지에 접근할 수 없습니다'}
-                            </div>
+                            <div style="margin-bottom: 8px;">이미지 로딩 실패</div>
+                            <div style="font-size: 10px; word-break: break-all;">${image.imageUrl}</div>
                           `;
                           parent.appendChild(errorDiv);
                         }
                       }}
-                      onLoad={() => {
-                        console.log('이미지 로딩 성공:', image.imageUrl);
-                      }}
                     />
                   </div>
-                  <div className="p-3">
-                    <div className="mb-2">
-                      <h4 className="font-medium text-gray-900 text-sm">
+                  <div style={{ padding: '16px' }}>
+                    <div style={{ marginBottom: '12px' }}>
+                      <h4 style={{
+                        fontSize: '14px',
+                        fontWeight: '600',
+                        color: '#1f2937',
+                        marginBottom: '4px',
+                        margin: '0 0 4px 0'
+                      }}>
                         {image.imageName || `이미지 ${image.styleImageId}`}
                       </h4>
                       {image.description && (
-                        <p className="text-xs text-gray-600 mt-1">{image.description}</p>
+                        <p style={{
+                          fontSize: '12px',
+                          color: '#6b7280',
+                          lineHeight: '1.4',
+                          margin: 0
+                        }}>
+                          {image.description}
+                        </p>
                       )}
                     </div>
-                    <div className="flex items-center justify-between text-xs text-gray-500 mb-3">
-                      <span>순서: {image.displayOrder}</span>
-                      <span className={`px-2 py-1 rounded-full ${
-                        image.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                      }`}>
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      fontSize: '12px',
+                      marginBottom: '12px'
+                    }}>
+                      <span style={{ color: '#6b7280' }}>
+                        순서: {image.displayOrder}
+                      </span>
+                      <span style={{
+                        padding: '2px 8px',
+                        borderRadius: '12px',
+                        fontSize: '11px',
+                        fontWeight: '500',
+                        backgroundColor: image.isActive ? '#dcfce7' : '#fef2f2',
+                        color: image.isActive ? '#166534' : '#dc2626',
+                        border: `1px solid ${image.isActive ? '#bbf7d0' : '#fecaca'}`
+                      }}>
                         {image.isActive ? '활성' : '비활성'}
                       </span>
                     </div>
                     <button
                       onClick={() => handleDeleteImage(image.styleImageId)}
-                      className="w-full px-3 py-1 text-xs text-red-600 border border-red-200 rounded hover:bg-red-50"
+                      style={{
+                        width: '100%',
+                        padding: '8px 12px',
+                        fontSize: '12px',
+                        fontWeight: '500',
+                        color: '#dc2626',
+                        backgroundColor: 'transparent',
+                        border: '1px solid #fecaca',
+                        borderRadius: '6px',
+                        cursor: 'pointer'
+                      }}
                     >
                       삭제
                     </button>

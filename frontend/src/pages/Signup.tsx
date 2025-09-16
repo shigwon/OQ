@@ -238,31 +238,347 @@ const Signup = () => {
 
   /** ✅ 렌더링 */
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-100 p-4">
-      <div className="w-full max-w-md p-8 space-y-6 bg-white rounded-lg shadow-lg">
-        <h2 className="text-3xl font-bold text-center text-gray-900">회원가입</h2>
-        <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
-          {error && <div className="text-sm text-red-500 text-center">{error}</div>}
+    <div style={{
+      minHeight: '100vh',
+      backgroundColor: '#f3f4f6',
+      padding: '16px',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    }}>
+      {/* 헤더 */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '16px 0',
+        marginBottom: '24px'
+      }}>
+        <button
+          onClick={() => navigate(-1)}
+          style={{
+            width: '40px',
+            height: '40px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: 'white',
+            border: 'none',
+            cursor: 'pointer',
+            borderRadius: '12px',
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)'
+          }}
+          onMouseOver={(e) => e.target.style.backgroundColor = '#f9fafb'}
+          onMouseOut={(e) => e.target.style.backgroundColor = 'white'}
+        >
+          <svg style={{ width: '24px', height: '24px' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <h1 style={{ fontSize: '20px', fontWeight: '600', margin: 0, color: '#111827' }}>회원가입</h1>
+        <div style={{ width: '40px' }}></div>
+      </div>
 
-          <input type="text" placeholder="아이디" value={loginId} onChange={(e) => setLoginId(e.target.value)} required className="block w-full px-3 py-2 border-b border-gray-300" />
-          <input type="password" placeholder="비밀번호" value={password} onChange={(e) => setPassword(e.target.value)} required className="block w-full px-3 py-2 border-b border-gray-300" />
-          <input type="password" placeholder="비밀번호 확인" value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} required className="block w-full px-3 py-2 border-b border-gray-300" />
-          <input type="text" placeholder="닉네임" value={nickName} onChange={(e) => setNickname(e.target.value)} required className="block w-full px-3 py-2 border-b border-gray-300" />
-          <input type="text" placeholder="이름" value={name} onChange={(e) => setName(e.target.value)} required className="block w-full px-3 py-2 border-b border-gray-300" />
-          <input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} required className="block w-full px-3 py-2 border-b border-gray-300" />
+      <div style={{
+        maxWidth: '400px',
+        margin: '0 auto',
+        backgroundColor: 'white',
+        borderRadius: '16px',
+        padding: '32px',
+        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.1)'
+      }}>
+        {/* 로고 영역 */}
+        <div style={{ textAlign: 'center', marginBottom: '32px' }}>
+          <div style={{
+            width: '80px',
+            height: '80px',
+            background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+            borderRadius: '20px',
+            margin: '0 auto 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center'
+          }}>
+            <span style={{ color: 'white', fontSize: '28px', fontWeight: 'bold' }}>F</span>
+          </div>
+          <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: '#111827', margin: 0 }}>Fashion Forward</h2>
+        </div>
+
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {error && (
+            <div style={{
+              padding: '12px',
+              backgroundColor: '#fef2f2',
+              border: '1px solid #fecaca',
+              borderRadius: '8px',
+              color: '#dc2626',
+              fontSize: '14px',
+              textAlign: 'center'
+            }}>
+              {error}
+            </div>
+          )}
+
+          <input
+            type="text"
+            placeholder="아이디"
+            value={loginId}
+            onChange={(e) => setLoginId(e.target.value)}
+            required
+            style={{
+              width: '100%',
+              padding: '16px',
+              border: '1px solid #d1d5db',
+              borderRadius: '12px',
+              fontSize: '16px',
+              backgroundColor: '#ffffff',
+              outline: 'none',
+              transition: 'border-color 0.2s, box-shadow 0.2s'
+            }}
+            onFocus={(e) => {
+              e.target.style.borderColor = '#2563eb';
+              e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+            }}
+            onBlur={(e) => {
+              e.target.style.borderColor = '#d1d5db';
+              e.target.style.boxShadow = 'none';
+            }}
+          />
+
+          <input
+            type="password"
+            placeholder="비밀번호"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            style={{
+              width: '100%',
+              padding: '16px',
+              border: '1px solid #d1d5db',
+              borderRadius: '12px',
+              fontSize: '16px',
+              backgroundColor: '#ffffff',
+              outline: 'none',
+              transition: 'border-color 0.2s, box-shadow 0.2s'
+            }}
+            onFocus={(e) => {
+              e.target.style.borderColor = '#2563eb';
+              e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+            }}
+            onBlur={(e) => {
+              e.target.style.borderColor = '#d1d5db';
+              e.target.style.boxShadow = 'none';
+            }}
+          />
+
+          <input
+            type="password"
+            placeholder="비밀번호 확인"
+            value={passwordConfirm}
+            onChange={(e) => setPasswordConfirm(e.target.value)}
+            required
+            style={{
+              width: '100%',
+              padding: '16px',
+              border: '1px solid #d1d5db',
+              borderRadius: '12px',
+              fontSize: '16px',
+              backgroundColor: '#ffffff',
+              outline: 'none',
+              transition: 'border-color 0.2s, box-shadow 0.2s'
+            }}
+            onFocus={(e) => {
+              e.target.style.borderColor = '#2563eb';
+              e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+            }}
+            onBlur={(e) => {
+              e.target.style.borderColor = '#d1d5db';
+              e.target.style.boxShadow = 'none';
+            }}
+          />
+
+          <input
+            type="text"
+            placeholder="닉네임"
+            value={nickName}
+            onChange={(e) => setNickname(e.target.value)}
+            required
+            style={{
+              width: '100%',
+              padding: '16px',
+              border: '1px solid #d1d5db',
+              borderRadius: '12px',
+              fontSize: '16px',
+              backgroundColor: '#ffffff',
+              outline: 'none',
+              transition: 'border-color 0.2s, box-shadow 0.2s'
+            }}
+            onFocus={(e) => {
+              e.target.style.borderColor = '#2563eb';
+              e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+            }}
+            onBlur={(e) => {
+              e.target.style.borderColor = '#d1d5db';
+              e.target.style.boxShadow = 'none';
+            }}
+          />
+
+          <input
+            type="text"
+            placeholder="이름"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            style={{
+              width: '100%',
+              padding: '16px',
+              border: '1px solid #d1d5db',
+              borderRadius: '12px',
+              fontSize: '16px',
+              backgroundColor: '#ffffff',
+              outline: 'none',
+              transition: 'border-color 0.2s, box-shadow 0.2s'
+            }}
+            onFocus={(e) => {
+              e.target.style.borderColor = '#2563eb';
+              e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+            }}
+            onBlur={(e) => {
+              e.target.style.borderColor = '#d1d5db';
+              e.target.style.boxShadow = 'none';
+            }}
+          />
+
+          <input
+            type="date"
+            value={birth}
+            onChange={(e) => setBirth(e.target.value)}
+            required
+            style={{
+              width: '100%',
+              padding: '16px',
+              border: '1px solid #d1d5db',
+              borderRadius: '12px',
+              fontSize: '16px',
+              backgroundColor: '#ffffff',
+              outline: 'none',
+              transition: 'border-color 0.2s, box-shadow 0.2s'
+            }}
+            onFocus={(e) => {
+              e.target.style.borderColor = '#2563eb';
+              e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+            }}
+            onBlur={(e) => {
+              e.target.style.borderColor = '#d1d5db';
+              e.target.style.boxShadow = 'none';
+            }}
+          />
 
           {/* 이메일 + 인증 버튼 */}
-          <div className="flex items-center space-x-2">
-            <input type="email" placeholder="이메일" value={email} onChange={(e) => setEmail(e.target.value)} disabled={isEmailVerified} required className="flex-grow block px-3 py-2 border-b border-gray-300" />
-            <button type="button" onClick={handleEmailVerification} disabled={isEmailVerified || !email} className="px-4 py-2 text-sm font-medium text-white bg-indigo-500 rounded-md hover:bg-indigo-600 disabled:opacity-50">
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <input
+              type="email"
+              placeholder="이메일"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={isEmailVerified}
+              required
+              style={{
+                flex: 1,
+                padding: '16px',
+                border: '1px solid #d1d5db',
+                borderRadius: '12px',
+                fontSize: '16px',
+                backgroundColor: isEmailVerified ? '#f9fafb' : '#ffffff',
+                outline: 'none',
+                transition: 'border-color 0.2s, box-shadow 0.2s'
+              }}
+              onFocus={(e) => {
+                if (!isEmailVerified) {
+                  e.target.style.borderColor = '#2563eb';
+                  e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                }
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = '#d1d5db';
+                e.target.style.boxShadow = 'none';
+              }}
+            />
+            <button
+              type="button"
+              onClick={handleEmailVerification}
+              disabled={isEmailVerified || !email}
+              style={{
+                padding: '16px 20px',
+                fontSize: '14px',
+                fontWeight: '600',
+                color: 'white',
+                backgroundColor: isEmailVerified ? '#10b981' : '#6366f1',
+                border: 'none',
+                borderRadius: '12px',
+                cursor: isEmailVerified || !email ? 'not-allowed' : 'pointer',
+                opacity: isEmailVerified || !email ? 0.6 : 1,
+                transition: 'background-color 0.2s'
+              }}
+              onMouseOver={(e) => {
+                if (!isEmailVerified && email) {
+                  e.target.style.backgroundColor = '#5855eb';
+                }
+              }}
+              onMouseOut={(e) => {
+                if (!isEmailVerified && email) {
+                  e.target.style.backgroundColor = '#6366f1';
+                }
+              }}
+            >
               {isEmailVerified ? '인증 완료' : '이메일 인증'}
             </button>
           </div>
 
           {showVerificationInput && !isEmailVerified && (
-            <div className="flex items-center space-x-2">
-              <input type="text" placeholder="인증 코드 입력" value={verificationCode} onChange={(e) => setVerificationCode(e.target.value)} required className="flex-grow block px-3 py-2 border-b border-gray-300" />
-              <button type="button" onClick={handleCodeVerification} className="px-4 py-2 text-sm font-medium text-white bg-green-500 rounded-md hover:bg-green-600">인증</button>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <input
+                type="text"
+                placeholder="인증 코드 입력"
+                value={verificationCode}
+                onChange={(e) => setVerificationCode(e.target.value)}
+                required
+                style={{
+                  flex: 1,
+                  padding: '16px',
+                  border: '1px solid #d1d5db',
+                  borderRadius: '12px',
+                  fontSize: '16px',
+                  backgroundColor: '#ffffff',
+                  outline: 'none',
+                  transition: 'border-color 0.2s, box-shadow 0.2s'
+                }}
+                onFocus={(e) => {
+                  e.target.style.borderColor = '#2563eb';
+                  e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                }}
+                onBlur={(e) => {
+                  e.target.style.borderColor = '#d1d5db';
+                  e.target.style.boxShadow = 'none';
+                }}
+              />
+              <button
+                type="button"
+                onClick={handleCodeVerification}
+                style={{
+                  padding: '16px 20px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  color: 'white',
+                  backgroundColor: '#10b981',
+                  border: 'none',
+                  borderRadius: '12px',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.2s'
+                }}
+                onMouseOver={(e) => e.target.style.backgroundColor = '#059669'}
+                onMouseOut={(e) => e.target.style.backgroundColor = '#10b981'}
+              >
+                인증
+              </button>
             </div>
           )}
 
@@ -273,17 +589,53 @@ const Signup = () => {
             onChange={handlePhoneChange}
             maxLength={13}
             required
-            className="block w-full px-3 py-2 border-b border-gray-300"
+            style={{
+              width: '100%',
+              padding: '16px',
+              border: '1px solid #d1d5db',
+              borderRadius: '12px',
+              fontSize: '16px',
+              backgroundColor: '#ffffff',
+              outline: 'none',
+              transition: 'border-color 0.2s, box-shadow 0.2s'
+            }}
+            onFocus={(e) => {
+              e.target.style.borderColor = '#2563eb';
+              e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+            }}
+            onBlur={(e) => {
+              e.target.style.borderColor = '#d1d5db';
+              e.target.style.boxShadow = 'none';
+            }}
           />
+
           {/* 주소 선택 - 시/도 */}
           <select
             value={selectedCity}
             onChange={(e) => {
               setSelectedCity(e.target.value);
-              setSelectedDistrict(''); // 시/도 변경 시 구/군 초기화
+              setSelectedDistrict('');
             }}
             required
-            className="block w-full px-3 py-2 border-b border-gray-300 text-gray-500"
+            style={{
+              width: '100%',
+              padding: '16px',
+              border: '1px solid #d1d5db',
+              borderRadius: '12px',
+              fontSize: '16px',
+              backgroundColor: '#ffffff',
+              outline: 'none',
+              color: selectedCity ? '#111827' : '#6b7280',
+              transition: 'border-color 0.2s, box-shadow 0.2s'
+            }}
+            onFocus={(e) => {
+              e.target.style.borderColor = '#2563eb';
+              e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+            }}
+            onBlur={(e) => {
+              e.target.style.borderColor = '#d1d5db';
+              e.target.style.boxShadow = 'none';
+            }}
           >
             <option value="" disabled>시/도 선택</option>
             {Object.keys(KOREA_ADDRESSES).map(city => (
@@ -297,7 +649,25 @@ const Signup = () => {
               value={selectedDistrict}
               onChange={(e) => setSelectedDistrict(e.target.value)}
               required
-              className="block w-full px-3 py-2 border-b border-gray-300 text-gray-500"
+              style={{
+                width: '100%',
+                padding: '16px',
+                border: '1px solid #d1d5db',
+                borderRadius: '12px',
+                fontSize: '16px',
+                backgroundColor: '#ffffff',
+                outline: 'none',
+                color: selectedDistrict ? '#111827' : '#6b7280',
+                transition: 'border-color 0.2s, box-shadow 0.2s'
+              }}
+              onFocus={(e) => {
+                e.target.style.borderColor = '#2563eb';
+                e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = '#d1d5db';
+                e.target.style.boxShadow = 'none';
+              }}
             >
               <option value="" disabled>구/군 선택</option>
               {KOREA_ADDRESSES[selectedCity as keyof typeof KOREA_ADDRESSES].map(district => (
@@ -313,23 +683,114 @@ const Signup = () => {
               placeholder="상세 주소 (선택사항)"
               value={detailAddress}
               onChange={(e) => setDetailAddress(e.target.value)}
-              className="block w-full px-3 py-2 border-b border-gray-300"
+              style={{
+                width: '100%',
+                padding: '16px',
+                border: '1px solid #d1d5db',
+                borderRadius: '12px',
+                fontSize: '16px',
+                backgroundColor: '#ffffff',
+                outline: 'none',
+                transition: 'border-color 0.2s, box-shadow 0.2s'
+              }}
+              onFocus={(e) => {
+                e.target.style.borderColor = '#2563eb';
+                e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = '#d1d5db';
+                e.target.style.boxShadow = 'none';
+              }}
             />
           )}
 
-          {/* gender enum */}
-          <select value={gender} onChange={(e) => setGender(e.target.value as 'MALE' | 'FEMALE' | 'OTHER' | '')} required className="block w-full px-3 py-2 border-b border-gray-300 text-gray-500">
+          {/* 성별 선택 */}
+          <select
+            value={gender}
+            onChange={(e) => setGender(e.target.value as 'MALE' | 'FEMALE' | 'OTHER' | '')}
+            required
+            style={{
+              width: '100%',
+              padding: '16px',
+              border: '1px solid #d1d5db',
+              borderRadius: '12px',
+              fontSize: '16px',
+              backgroundColor: '#ffffff',
+              outline: 'none',
+              color: gender ? '#111827' : '#6b7280',
+              transition: 'border-color 0.2s, box-shadow 0.2s'
+            }}
+            onFocus={(e) => {
+              e.target.style.borderColor = '#2563eb';
+              e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+            }}
+            onBlur={(e) => {
+              e.target.style.borderColor = '#d1d5db';
+              e.target.style.boxShadow = 'none';
+            }}
+          >
             <option value="" disabled>성별 선택</option>
             <option value="MALE">남성</option>
             <option value="FEMALE">여성</option>
             <option value="OTHER">기타</option>
           </select>
 
-
-          <button type="submit" disabled={isSubmitting} className="w-full py-2 px-4 text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50">
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            style={{
+              width: '100%',
+              padding: '16px',
+              fontSize: '16px',
+              fontWeight: '600',
+              borderRadius: '12px',
+              border: 'none',
+              color: 'white',
+              backgroundColor: isSubmitting ? '#9ca3af' : '#2563eb',
+              cursor: isSubmitting ? 'not-allowed' : 'pointer',
+              transition: 'background-color 0.2s, transform 0.2s',
+              marginTop: '8px'
+            }}
+            onMouseOver={(e) => {
+              if (!isSubmitting) {
+                e.target.style.backgroundColor = '#1d4ed8';
+                e.target.style.transform = 'translateY(-1px)';
+              }
+            }}
+            onMouseOut={(e) => {
+              if (!isSubmitting) {
+                e.target.style.backgroundColor = '#2563eb';
+                e.target.style.transform = 'translateY(0)';
+              }
+            }}
+          >
             {isSubmitting ? '회원가입 중...' : '회원가입'}
           </button>
         </form>
+
+        {/* 로그인 링크 */}
+        <div style={{ textAlign: 'center', marginTop: '24px' }}>
+          <p style={{ color: '#6b7280', fontSize: '14px', margin: '0 0 8px 0' }}>
+            이미 계정이 있으신가요?
+          </p>
+          <button
+            onClick={() => navigate('/login')}
+            style={{
+              color: '#2563eb',
+              backgroundColor: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+              fontWeight: '600',
+              fontSize: '14px',
+              textDecoration: 'none',
+              transition: 'text-decoration 0.2s'
+            }}
+            onMouseOver={(e) => e.target.style.textDecoration = 'underline'}
+            onMouseOut={(e) => e.target.style.textDecoration = 'none'}
+          >
+            로그인하기
+          </button>
+        </div>
       </div>
     </div>
   );

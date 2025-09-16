@@ -48,7 +48,7 @@ interface UserStylePreference {
 
 const MainPage = () => {
     const navigate = useNavigate();
-    const { user, isLoggedIn, initializeFromToken } = useAuthStore();
+    const { user, isLoggedIn, initializeFromToken, logout } = useAuthStore();
     const [hasStylePreferences, setHasStylePreferences] = useState<boolean | null>(null);
     const [loading, setLoading] = useState(true);
     const [recommendedSets, setRecommendedSets] = useState<RecommendedSet[]>([]);
@@ -89,7 +89,7 @@ const MainPage = () => {
         if (!accessToken) return;
 
         try {
-            const response = await fetch('/api/styles/preferences/me', {
+            const response = await fetch(`${BASE_URL}/api/styles/preferences/me`, {
                 method: 'GET',
                 headers: {
                     'Content-Type': 'application/json',
@@ -112,7 +112,7 @@ const MainPage = () => {
 
     const fetchStyleCategories = async () => {
         try {
-            const response = await fetch('/api/styles/categories', {
+            const response = await fetch(`${BASE_URL}/api/styles/categories`, {
                 method: 'GET',
                 headers: {
                     'Content-Type': 'application/json',
@@ -210,7 +210,7 @@ const MainPage = () => {
         }
 
         try {
-            const response = await fetch('/api/styles/preferences/me/status', {
+            const response = await fetch(`${BASE_URL}/api/styles/preferences/me/status`, {
                 method: 'GET',
                 headers: {
                     'Content-Type': 'application/json',
@@ -259,11 +259,10 @@ const MainPage = () => {
 
     const handleLogOut = async () => {
     try {
-        // 1. 토큰 삭제
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("refreshToken");
+        // 1. zustand 스토어에서 로그아웃 처리 (localStorage 삭제 + 상태 초기화)
+        logout();
 
-        // // 2. (선택) 서버 로그아웃 API 호출
+        // 2. (선택) 서버 로그아웃 API 호출
         // await fetch(`${BASE_URL}/api/users/logout`, {
         // method: "POST",
         // headers: {
@@ -1484,7 +1483,7 @@ const MainPage = () => {
             </nav>
 
             {/* 스크롤바 숨기기 스타일 */}
-            <style jsx>{`
+            <style>{`
                 .horizontal-scroll::-webkit-scrollbar {
                     display: none;
                 }

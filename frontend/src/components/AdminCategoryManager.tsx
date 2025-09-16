@@ -171,33 +171,63 @@ const AdminCategoryManager = () => {
 
   if (loading) {
     return (
-      <div className="p-6">
-        <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-        </div>
+      <div style={{ padding: '32px', textAlign: 'center' }}>
+        <div style={{ color: '#6b7280' }}>카테고리를 불러오는 중...</div>
       </div>
     );
   }
 
   return (
-    <div className="p-6">
-      <div className="mb-6">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">스타일 카테고리 관리</h2>
+    <div style={{ padding: '32px' }}>
+      {error && (
+        <div style={{
+          marginBottom: '24px',
+          padding: '16px',
+          backgroundColor: '#fef2f2',
+          border: '1px solid #fecaca',
+          borderRadius: '8px',
+          color: '#dc2626'
+        }}>
+          {error}
+        </div>
+      )}
 
-        {error && (
-          <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
-            <p className="text-red-600">{error}</p>
-          </div>
-        )}
+      {/* 카테고리 추가/수정 폼 */}
+      <div style={{
+        marginBottom: '32px',
+        backgroundColor: '#f9fafb',
+        border: '1px solid #e5e7eb',
+        borderRadius: '12px',
+        padding: '24px'
+      }}>
+        <h3 style={{
+          fontSize: '16px',
+          fontWeight: '600',
+          color: '#1f2937',
+          marginBottom: '20px',
+          margin: '0 0 20px 0'
+        }}>
+          {editingCategory ? '카테고리 수정' : '새 카테고리 추가'}
+        </h3>
 
-        {/* 카테고리 추가/수정 폼 */}
-        <div className="mb-8 p-4 bg-gray-50 rounded-lg">
-          <h3 className="text-lg font-medium text-gray-900 mb-4">
-            {editingCategory ? '카테고리 수정' : '새 카테고리 추가'}
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '20px'
+        }}>
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
+            gap: '20px'
+          }}>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label style={{
+                display: 'block',
+                fontSize: '14px',
+                fontWeight: '500',
+                color: '#374151',
+                marginBottom: '6px'
+              }}>
                 카테고리명 (영문) *
               </label>
               <input
@@ -205,11 +235,25 @@ const AdminCategoryManager = () => {
                 value={formData.categoryName}
                 onChange={(e) => setFormData({ ...formData, categoryName: e.target.value })}
                 placeholder="casual, formal, sport 등"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  border: '1px solid #d1d5db',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  outline: 'none'
+                }}
               />
             </div>
+
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label style={{
+                display: 'block',
+                fontSize: '14px',
+                fontWeight: '500',
+                color: '#374151',
+                marginBottom: '6px'
+              }}>
                 표시명 (한글) *
               </label>
               <input
@@ -217,43 +261,86 @@ const AdminCategoryManager = () => {
                 value={formData.displayName}
                 onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
                 placeholder="캐주얼, 포멀, 스포츠 등"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  border: '1px solid #d1d5db',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  outline: 'none'
+                }}
               />
-            </div>
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                설명
-              </label>
-              <textarea
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder="카테고리에 대한 설명을 입력하세요"
-                rows={3}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div className="flex items-center">
-              <input
-                type="checkbox"
-                id="isActive"
-                checked={formData.isActive}
-                onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-              />
-              <label htmlFor="isActive" className="ml-2 block text-sm text-gray-700">
-                활성 상태
-              </label>
             </div>
           </div>
-          <div className="mt-4 flex gap-2">
+
+          <div>
+            <label style={{
+              display: 'block',
+              fontSize: '14px',
+              fontWeight: '500',
+              color: '#374151',
+              marginBottom: '6px'
+            }}>
+              설명
+            </label>
+            <textarea
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              placeholder="카테고리에 대한 설명을 입력하세요"
+              rows={3}
+              style={{
+                width: '100%',
+                padding: '12px',
+                border: '1px solid #d1d5db',
+                borderRadius: '8px',
+                fontSize: '14px',
+                outline: 'none',
+                resize: 'none'
+              }}
+            />
+          </div>
+
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}>
+            <input
+              type="checkbox"
+              id="isActive"
+              checked={formData.isActive}
+              onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+              style={{
+                width: '16px',
+                height: '16px'
+              }}
+            />
+            <label htmlFor="isActive" style={{
+              fontSize: '14px',
+              color: '#374151',
+              cursor: 'pointer'
+            }}>
+              활성 상태
+            </label>
+          </div>
+
+          <div style={{
+            display: 'flex',
+            gap: '12px'
+          }}>
             <button
               onClick={handleSubmit}
               disabled={isAddingCategory || !formData.categoryName.trim() || !formData.displayName.trim()}
-              className={`px-4 py-2 rounded-md font-medium ${
-                isAddingCategory || !formData.categoryName.trim() || !formData.displayName.trim()
-                  ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                  : 'bg-blue-600 text-white hover:bg-blue-700'
-              }`}
+              style={{
+                padding: '16px 32px',
+                backgroundColor: isAddingCategory || !formData.categoryName.trim() || !formData.displayName.trim() ? '#d1d5db' : '#2563eb',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                fontSize: '16px',
+                fontWeight: '600',
+                cursor: isAddingCategory || !formData.categoryName.trim() || !formData.displayName.trim() ? 'not-allowed' : 'pointer'
+              }}
             >
               {isAddingCategory ?
                 (editingCategory ? '수정 중...' : '추가 중...') :
@@ -263,7 +350,16 @@ const AdminCategoryManager = () => {
             {editingCategory && (
               <button
                 onClick={resetForm}
-                className="px-4 py-2 rounded-md font-medium bg-gray-300 text-gray-700 hover:bg-gray-400"
+                style={{
+                  padding: '16px 32px',
+                  backgroundColor: '#f3f4f6',
+                  color: '#374151',
+                  border: 'none',
+                  borderRadius: '8px',
+                  fontSize: '16px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
               >
                 취소
               </button>
@@ -274,111 +370,155 @@ const AdminCategoryManager = () => {
 
       {/* 카테고리 목록 */}
       <div>
-        <h3 className="text-lg font-medium text-gray-900 mb-4">
+        <h3 style={{
+          fontSize: '16px',
+          fontWeight: '600',
+          color: '#1f2937',
+          marginBottom: '20px',
+          margin: '0 0 20px 0'
+        }}>
           현재 카테고리 목록 ({categories.length}개)
         </h3>
 
         {categories.length === 0 ? (
-          <div className="text-center py-8 text-gray-500">
-            등록된 카테고리가 없습니다.
+          <div style={{
+            textAlign: 'center',
+            padding: '48px',
+            backgroundColor: '#f9fafb',
+            borderRadius: '12px',
+            border: '2px dashed #d1d5db'
+          }}>
+            <p style={{
+              color: '#6b7280',
+              fontSize: '16px',
+              margin: 0
+            }}>
+              등록된 카테고리가 없습니다
+            </p>
+            <p style={{
+              color: '#9ca3af',
+              fontSize: '14px',
+              marginTop: '4px',
+              margin: '4px 0 0 0'
+            }}>
+              새 카테고리를 추가해보세요
+            </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    카테고리명
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    표시명
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    설명
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    이미지 수
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    상태
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    작업
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {categories.map((category) => (
-                  <tr key={category.styleCategoryId} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {category.categoryName}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {category.displayName}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-gray-900 max-w-xs truncate">
-                      {category.description}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {category.styleImages?.length || 0}개
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                        category.isActive
-                          ? 'bg-green-100 text-green-800'
-                          : 'bg-red-100 text-red-800'
-                      }`}>
-                        {category.isActive ? '활성' : '비활성'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => handleEdit(category)}
-                          className="text-blue-600 hover:text-blue-900"
-                        >
-                          수정
-                        </button>
-                        <button
-                          onClick={() => handleToggleActive(category.styleCategoryId, category.isActive)}
-                          className={`${
-                            category.isActive
-                              ? 'text-red-600 hover:text-red-900'
-                              : 'text-green-600 hover:text-green-900'
-                          }`}
-                        >
-                          {category.isActive ? '비활성화' : '활성화'}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div style={{
+            backgroundColor: 'white',
+            border: '1px solid #e5e7eb',
+            borderRadius: '12px',
+            overflow: 'hidden',
+            boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
+          }}>
+            {/* 테이블 헤더 */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr 2fr 80px 80px 120px',
+              gap: '16px',
+              padding: '16px 20px',
+              backgroundColor: '#f9fafb',
+              borderBottom: '1px solid #e5e7eb',
+              fontSize: '12px',
+              fontWeight: '600',
+              color: '#6b7280',
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em'
+            }}>
+              <div>카테고리명</div>
+              <div>표시명</div>
+              <div>설명</div>
+              <div>이미지 수</div>
+              <div>상태</div>
+              <div>작업</div>
+            </div>
+
+            {/* 테이블 바디 */}
+            {categories.map((category, index) => (
+              <div
+                key={category.styleCategoryId}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr 2fr 80px 80px 120px',
+                  gap: '16px',
+                  padding: '16px 20px',
+                  borderBottom: index < categories.length - 1 ? '1px solid #e5e7eb' : 'none',
+                  fontSize: '14px',
+                  alignItems: 'center'
+                }}
+              >
+                <div style={{
+                  fontWeight: '500',
+                  color: '#1f2937'
+                }}>
+                  {category.categoryName}
+                </div>
+                <div style={{ color: '#1f2937' }}>
+                  {category.displayName}
+                </div>
+                <div style={{
+                  color: '#1f2937',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap'
+                }}>
+                  {category.description || '-'}
+                </div>
+                <div style={{ color: '#1f2937' }}>
+                  {category.styleImages?.length || 0}개
+                </div>
+                <div>
+                  <span style={{
+                    padding: '4px 8px',
+                    borderRadius: '12px',
+                    fontSize: '11px',
+                    fontWeight: '600',
+                    backgroundColor: category.isActive ? '#dcfce7' : '#fef2f2',
+                    color: category.isActive ? '#166534' : '#dc2626'
+                  }}>
+                    {category.isActive ? '활성' : '비활성'}
+                  </span>
+                </div>
+                <div style={{
+                  display: 'flex',
+                  gap: '8px'
+                }}>
+                  <button
+                    onClick={() => handleEdit(category)}
+                    style={{
+                      padding: '4px 8px',
+                      fontSize: '12px',
+                      fontWeight: '500',
+                      color: '#2563eb',
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      cursor: 'pointer',
+                      textDecoration: 'underline'
+                    }}
+                  >
+                    수정
+                  </button>
+                  <button
+                    onClick={() => handleToggleActive(category.styleCategoryId, category.isActive)}
+                    style={{
+                      padding: '4px 8px',
+                      fontSize: '12px',
+                      fontWeight: '500',
+                      color: category.isActive ? '#dc2626' : '#059669',
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      cursor: 'pointer',
+                      textDecoration: 'underline'
+                    }}
+                  >
+                    {category.isActive ? '비활성화' : '활성화'}
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
-      </div>
-
-      {/* 알림 메시지 */}
-      <div className="mt-8 p-4 bg-green-50 border border-green-200 rounded-lg">
-        <div className="flex">
-          <div className="flex-shrink-0">
-            <svg className="h-5 w-5 text-green-400" viewBox="0 0 20 20" fill="currentColor">
-              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-            </svg>
-          </div>
-          <div className="ml-3">
-            <h3 className="text-sm font-medium text-green-800">
-              기능 안내
-            </h3>
-            <div className="mt-2 text-sm text-green-700">
-              <p>
-                카테고리 추가, 수정, 활성화/비활성화 기능이 모두 구현되어 사용 가능합니다.
-                관리자 권한이 있는 사용자만 이 기능들을 사용할 수 있습니다.
-              </p>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );

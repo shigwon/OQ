@@ -45,58 +45,125 @@ const AdminPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-7xl mx-auto py-8 px-4">
-        {/* 헤더 */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">관리자 페이지</h1>
-          <p className="text-gray-600">스타일 이미지와 카테고리를 관리할 수 있습니다.</p>
-          <div className="mt-4 flex items-center gap-4">
-            <span className="text-sm text-gray-500">관리자:</span>
-            <span className="text-sm font-medium text-blue-600">{user.nickName}</span>
-            <button
-              onClick={() => navigate('/')}
-              className="text-sm text-gray-500 hover:text-gray-700"
-            >
-              메인으로 돌아가기
-            </button>
+    <div style={{
+      minHeight: '100vh',
+      backgroundColor: '#ffffff',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    }}>
+      {/* 헤더 */}
+      <header style={{
+        backgroundColor: '#ffffff',
+        borderBottom: '1px solid #e5e7eb',
+        padding: '16px 24px',
+        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
+      }}>
+        <div style={{
+          maxWidth: '1200px',
+          margin: '0 auto',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <h1 style={{
+              fontSize: '20px',
+              fontWeight: 'bold',
+              color: '#111827',
+              margin: 0
+            }}>관리자 페이지</h1>
+            <span style={{
+              fontSize: '12px',
+              color: '#6b7280',
+              backgroundColor: '#f3f4f6',
+              padding: '4px 8px',
+              borderRadius: '4px',
+              fontWeight: '500'
+            }}>
+              {user.nickName}
+            </span>
           </div>
+          <button
+            onClick={() => navigate('/')}
+            style={{
+              padding: '10px 20px',
+              backgroundColor: '#1f2937',
+              color: 'white',
+              border: 'none',
+              borderRadius: '8px',
+              fontSize: '14px',
+              fontWeight: '500',
+              cursor: 'pointer'
+            }}
+          >
+            뒤로가기
+          </button>
         </div>
+      </header>
 
-        {/* 탭 메뉴 */}
-        <div className="mb-8">
-          <div className="border-b border-gray-200">
-            <nav className="-mb-px flex space-x-8">
+      {/* 메인 콘텐츠 */}
+      <main style={{
+        maxWidth: '1000px',
+        margin: '0 auto',
+        padding: '32px 24px'
+      }}>
+        <div style={{
+          backgroundColor: 'white',
+          border: '1px solid #e5e7eb',
+          borderRadius: '16px',
+          overflow: 'hidden'
+        }}>
+          {/* 탭 메뉴 */}
+          <div style={{
+            borderBottom: '1px solid #e5e7eb',
+            backgroundColor: '#f9fafb',
+            padding: '0 32px'
+          }}>
+            <div style={{
+              display: 'flex',
+              gap: '32px'
+            }}>
               <button
                 onClick={() => setActiveTab('images')}
-                className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === 'images'
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
+                style={{
+                  padding: '16px 0',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  color: activeTab === 'images' ? '#2563eb' : '#6b7280',
+                  borderBottom: activeTab === 'images' ? '2px solid #2563eb' : '2px solid transparent',
+                  backgroundColor: 'transparent',
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s'
+                }}
               >
                 스타일 이미지 관리
               </button>
               <button
                 onClick={() => setActiveTab('categories')}
-                className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === 'categories'
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
+                style={{
+                  padding: '16px 0',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  color: activeTab === 'categories' ? '#2563eb' : '#6b7280',
+                  borderBottom: activeTab === 'categories' ? '2px solid #2563eb' : '2px solid transparent',
+                  backgroundColor: 'transparent',
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s'
+                }}
               >
                 카테고리 관리
               </button>
-            </nav>
+            </div>
+          </div>
+
+          {/* 탭 콘텐츠 */}
+          <div>
+            {activeTab === 'images' && <AdminStyleImageManager />}
+            {activeTab === 'categories' && <AdminCategoryManager />}
           </div>
         </div>
-
-        {/* 탭 콘텐츠 */}
-        <div className="bg-white rounded-lg shadow">
-          {activeTab === 'images' && <AdminStyleImageManager />}
-          {activeTab === 'categories' && <AdminCategoryManager />}
-        </div>
-      </div>
+      </main>
     </div>
   );
 };

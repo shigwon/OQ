@@ -25,7 +25,7 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
   // S3 이미지의 presigned URL을 가져오는 함수
   const getPresignedUrl = async (imageKey: string): Promise<string | null> => {
     try {
-      const response = await fetch('/api/styles/images/presigned-url', {
+      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/styles/images/presigned-url`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -48,7 +48,7 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
     try {
       setLoading(true);
       // 프록시를 통해 API 호출
-      const response = await fetch('/api/styles/categories', {
+      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/styles/categories`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',

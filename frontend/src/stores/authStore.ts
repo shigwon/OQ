@@ -70,6 +70,9 @@ const useAuthStore = create<AuthState>((set, get) => ({
   logout: () => {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
+    localStorage.removeItem('user');
+    localStorage.removeItem('rememberedPassword');
+    localStorage.setItem('autoLogin', 'false');
     set({ isLoggedIn: false, accessToken: null, refreshToken: null, user: null });
   },
 

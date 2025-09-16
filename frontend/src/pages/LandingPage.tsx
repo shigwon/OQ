@@ -4,33 +4,42 @@ import { useNavigate } from 'react-router-dom';
 const LandingPage = () => {
     const navigate = useNavigate();
     const [currentSlide, setCurrentSlide] = useState(0);
+    const [isLoaded, setIsLoaded] = useState(false);
 
     const slides = [
       {
         title: "당신만의 스타일을",
         subtitle: "발견하세요",
+        description: "AI가 분석하는 개인 맞춤형 패션 추천",
         image: "https://images.unsplash.com/photo-1558769132-cb1aea458c5e?w=800&h=1200&fit=crop",
-        gradient: "from-pink-500 to-purple-600"
+        colors: { primary: "#ec4899", secondary: "#a855f7" }
       },
       {
         title: "AI가 추천하는",
         subtitle: "퍼스널 스타일링",
+        description: "TPO 기반 스마트한 코디 제안",
         image: "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800&h=1200&fit=crop",
-        gradient: "from-blue-500 to-teal-600"
+        colors: { primary: "#3b82f6", secondary: "#0d9488" }
       },
       {
         title: "트렌드를 리드하는",
         subtitle: "패션 큐레이션",
+        description: "최신 트렌드와 개인 취향의 완벽한 조화",
         image: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&h=1200&fit=crop",
-        gradient: "from-orange-500 to-red-600"
+        colors: { primary: "#f97316", secondary: "#dc2626" }
       }
     ];
 
     useEffect(() => {
       const timer = setInterval(() => {
         setCurrentSlide((prev) => (prev + 1) % slides.length);
-      }, 3000);
+      }, 4000);
       return () => clearInterval(timer);
+    }, []);
+
+    useEffect(() => {
+      const timer = setTimeout(() => setIsLoaded(true), 100);
+      return () => clearTimeout(timer);
     }, []);
 
     const handleSignUpPage = () => {
@@ -41,87 +50,219 @@ const LandingPage = () => {
     }
 
     return (
-      <div className="min-h-screen bg-black relative overflow-hidden">
+      <div style={{
+        minHeight: '100vh',
+        backgroundColor: '#000000',
+        position: 'relative',
+        overflow: 'hidden',
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+      }}>
         {/* 배경 이미지 슬라이드 */}
-        <div className="absolute inset-0">
+        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
           {slides.map((slide, index) => (
             <div
               key={index}
-              className={`absolute inset-0 transition-opacity duration-1000 ${
-                index === currentSlide ? 'opacity-100' : 'opacity-0'
-              }`}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                opacity: index === currentSlide ? 1 : 0,
+                transition: 'opacity 1s ease-in-out'
+              }}
             >
               <img
                 src={slide.image}
                 alt=""
-                className="w-full h-full object-cover"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover'
+                }}
               />
-              <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/50 to-black/90"></div>
+              <div style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                background: 'linear-gradient(to bottom, rgba(0,0,0,0.3), rgba(0,0,0,0.5), rgba(0,0,0,0.9))'
+              }}></div>
             </div>
           ))}
         </div>
 
         {/* 콘텐츠 */}
-        <div className="relative z-10 min-h-screen flex flex-col justify-between px-6 py-12 safe-top safe-bottom">
+        <div style={{
+          position: 'relative',
+          zIndex: 10,
+          minHeight: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          padding: '48px 24px'
+        }}>
           {/* 상단 로고 */}
-          <div className="text-center pt-12">
-            <div className="w-20 h-20 bg-white/10 backdrop-blur-sm rounded-3xl mx-auto mb-6 flex items-center justify-center">
-              <span className="text-white text-2xl font-bold">F</span>
+          <div style={{ textAlign: 'center', paddingTop: '48px' }}>
+            <div style={{
+              width: '80px',
+              height: '80px',
+              backgroundColor: 'rgba(255, 255, 255, 0.1)',
+              backdropFilter: 'blur(10px)',
+              borderRadius: '24px',
+              margin: '0 auto 24px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transform: isLoaded ? 'scale(1)' : 'scale(0.8)',
+              transition: 'transform 0.6s ease-out'
+            }}>
+              <span style={{ color: 'white', fontSize: '28px', fontWeight: 'bold' }}>F</span>
+            </div>
+            <div style={{
+              color: 'rgba(255, 255, 255, 0.8)',
+              fontSize: '14px',
+              fontWeight: '500',
+              opacity: isLoaded ? 1 : 0,
+              transition: 'opacity 0.8s ease-out 0.2s'
+            }}>
+              Fashion AI
             </div>
           </div>
 
           {/* 중앙 타이틀 */}
-          <div className="text-center text-white">
-            <div className="space-y-2 mb-8">
+          <div style={{ textAlign: 'center', color: 'white' }}>
+            <div style={{ position: 'relative', height: '200px', marginBottom: '32px' }}>
               {slides.map((slide, index) => (
                 <div
                   key={index}
-                  className={`transition-all duration-500 ${
-                    index === currentSlide
-                      ? 'opacity-100 transform translate-y-0'
-                      : 'opacity-0 transform -translate-y-4 absolute'
-                  }`}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    opacity: index === currentSlide ? 1 : 0,
+                    transform: index === currentSlide ? 'translateY(0)' : 'translateY(-20px)',
+                    transition: 'all 0.6s ease-out'
+                  }}
                 >
-                  <h1 className="text-5xl font-bold mb-2">{slide.title}</h1>
-                  <h2 className={`text-4xl font-bold bg-gradient-to-r ${slide.gradient} bg-clip-text text-transparent`}>
+                  <h1 style={{
+                    fontSize: '48px',
+                    fontWeight: 'bold',
+                    marginBottom: '8px',
+                    lineHeight: '1.1'
+                  }}>{slide.title}</h1>
+                  <h2 style={{
+                    fontSize: '36px',
+                    fontWeight: 'bold',
+                    background: `linear-gradient(135deg, ${slide.colors.primary}, ${slide.colors.secondary})`,
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                    backgroundClip: 'text',
+                    marginBottom: '12px'
+                  }}>
                     {slide.subtitle}
                   </h2>
+                  <p style={{
+                    fontSize: '16px',
+                    color: 'rgba(255, 255, 255, 0.8)',
+                    margin: 0,
+                    fontWeight: '400'
+                  }}>
+                    {slide.description}
+                  </p>
                 </div>
               ))}
             </div>
 
             {/* 슬라이드 인디케이터 */}
-            <div className="flex justify-center space-x-2 mb-12">
+            <div style={{
+              display: 'flex',
+              justifyContent: 'center',
+              gap: '8px',
+              marginBottom: '48px'
+            }}>
               {slides.map((_, index) => (
                 <button
                   key={index}
                   onClick={() => setCurrentSlide(index)}
-                  className={`h-2 rounded-full transition-all duration-300 ${
-                    index === currentSlide
-                      ? 'w-8 bg-white'
-                      : 'w-2 bg-white/40'
-                  }`}
+                  style={{
+                    height: '8px',
+                    width: index === currentSlide ? '32px' : '8px',
+                    backgroundColor: index === currentSlide ? 'white' : 'rgba(255, 255, 255, 0.4)',
+                    border: 'none',
+                    borderRadius: '4px',
+                    transition: 'all 0.3s ease',
+                    cursor: 'pointer'
+                  }}
                 />
               ))}
             </div>
           </div>
 
           {/* 하단 버튼 */}
-          <div className="space-y-4">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <button
               onClick={handleSignUpPage}
-              className="w-full py-5 bg-white text-black font-semibold rounded-2xl transition-all duration-200 active:scale-95 hover:shadow-xl"
+              style={{
+                width: '100%',
+                padding: '20px',
+                backgroundColor: 'white',
+                color: 'black',
+                fontWeight: '600',
+                borderRadius: '16px',
+                border: 'none',
+                fontSize: '16px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                boxShadow: '0 4px 16px rgba(255, 255, 255, 0.1)'
+              }}
+              onMouseOver={(e) => {
+                e.target.style.transform = 'translateY(-2px)';
+                e.target.style.boxShadow = '0 8px 24px rgba(255, 255, 255, 0.2)';
+              }}
+              onMouseOut={(e) => {
+                e.target.style.transform = 'translateY(0)';
+                e.target.style.boxShadow = '0 4px 16px rgba(255, 255, 255, 0.1)';
+              }}
             >
               시작하기
             </button>
             <button
               onClick={handleLogInPage}
-              className="w-full py-5 bg-white/10 backdrop-blur-sm text-white font-semibold rounded-2xl border border-white/20 transition-all duration-200 active:scale-95 hover:bg-white/20"
+              style={{
+                width: '100%',
+                padding: '20px',
+                backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                backdropFilter: 'blur(10px)',
+                color: 'white',
+                fontWeight: '600',
+                borderRadius: '16px',
+                border: '1px solid rgba(255, 255, 255, 0.2)',
+                fontSize: '16px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease'
+              }}
+              onMouseOver={(e) => {
+                e.target.style.backgroundColor = 'rgba(255, 255, 255, 0.2)';
+                e.target.style.transform = 'translateY(-2px)';
+              }}
+              onMouseOut={(e) => {
+                e.target.style.backgroundColor = 'rgba(255, 255, 255, 0.1)';
+                e.target.style.transform = 'translateY(0)';
+              }}
             >
               이미 계정이 있으신가요?
             </button>
 
-            <p className="text-center text-white/60 text-xs mt-6">
+            <p style={{
+              textAlign: 'center',
+              color: 'rgba(255, 255, 255, 0.6)',
+              fontSize: '12px',
+              marginTop: '24px',
+              lineHeight: '1.4'
+            }}>
               가입하시면 서비스 약관 및 개인정보 처리방침에 동의하게 됩니다
             </p>
           </div>
