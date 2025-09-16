@@ -14,7 +14,7 @@ import FindIdPage from './pages/FindIdPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import EditUserInfoPage from './pages/EditUserInfoPage';
 import AdminPage from './pages/AdminPage';
-import TryOnPage from './pages/TryOnPage';
+import ChatPage from './pages/ChatPage';
 
 function App() {
   const [count, setCount] = useState(0)
@@ -32,7 +32,7 @@ function App() {
        <Route path="/reset-password" element={<ResetPasswordPage />}/>
        <Route path="/edituserinfo" element={<EditUserInfoPage />}/>
        <Route path="/admin" element={<AdminPage />}/>
-       <Route path="/tryonpage" element={<TryOnPage/>}/>
+       <Route path="/chat" element={<ChatPage />}/>
        {/* 다른 라우트들 */}
      </Routes>
    </Router>
