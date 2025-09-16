@@ -21,11 +21,15 @@ pip install openai langgraph
 ```bash
 export OPENAI_API_KEY="your-api-key-here"
 ```
-
+power shell이면 ~
+```
+$env:GMS_API_KEY="your-api-key-here"
+```
 또는 프로그램 실행 시 직접 입력
 
 ### 3. 실행
 ```bash
+pip install -r requirements.txt
 python clothing_recommendation_agent.py
 ```
 

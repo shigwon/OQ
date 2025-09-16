@@ -44,9 +44,10 @@ interface AuthState {
   resetUIState: () => void;
   login: (authData: AuthResponse) => void; // ✅ 로그인 데이터를 한 번에 받도록 수정
   logout: () => void; // 로그아웃 기능
+  initializeFromToken: () => Promise<void>; // 토큰으로부터 사용자 정보 초기화
 }
 
-const useAuthStore = create<AuthState>((set) => ({
+const useAuthStore = create<AuthState>((set, get) => ({
   isEmailVerified: false,
   isSubmitting: false,
   error: null,
@@ -66,7 +67,48 @@ const useAuthStore = create<AuthState>((set) => ({
       refreshToken: authData.refreshToken,
       user: authData.user,
     }),
-  logout: () => set({ isLoggedIn: false, accessToken: null, refreshToken: null, user: null }),
+  logout: () => {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('user');
+    localStorage.removeItem('rememberedPassword');
+    localStorage.setItem('autoLogin', 'false');
+    set({ isLoggedIn: false, accessToken: null, refreshToken: null, user: null });
+  },
+
+  initializeFromToken: async () => {
+    const token = localStorage.getItem('accessToken');
+    if (!token) return;
+
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/users/me`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (response.ok) {
+        const user = await response.json();
+        set({
+          isLoggedIn: true,
+          accessToken: token,
+          refreshToken: localStorage.getItem('refreshToken'),
+          user: user,
+        });
+      } else {
+        // 토큰이 유효하지 않으면 로그아웃
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        set({ isLoggedIn: false, accessToken: null, refreshToken: null, user: null });
+      }
+    } catch (error) {
+      console.error('토큰으로부터 사용자 정보 초기화 실패:', error);
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('refreshToken');
+      set({ isLoggedIn: false, accessToken: null, refreshToken: null, user: null });
+    }
+  },
 }));
 
 export default useAuthStore;

@@ -9,8 +9,8 @@ load_dotenv()
 
 class DatabaseManager:
     def __init__(self):
-        self.host = 'localhost'
-        self.port = 3307
+        self.host = os.getenv('DB_HOST', 'localhost')
+        self.port = 3306
         self.database = 'oq_db'
         self.user = 'ssafy'
         self.password = 'ssafy'
@@ -71,6 +71,12 @@ class DatabaseManager:
         result = self.execute_query(query, (name,))
         return result[0] if result else None
 
+    def get_all_users(self) -> List[Dict]:
+        """모든 사용자 조회"""
+        query = "SELECT user_id, name, id, email, gender, address FROM users LIMIT 10"
+        result = self.execute_query(query)
+        return result or []
+
     def get_all_tables(self) -> List[str]:
         """데이터베이스의 모든 테이블 조회"""
         query = "SHOW TABLES"
@@ -86,35 +92,33 @@ class DatabaseManager:
         return result or []
 
 def test_database_connection():
-    """데이터베이스 연결 및 윤경일 사용자 조회 테스트"""
+    """데이터베이스 연결 및 사용자 조회 테스트"""
     db = DatabaseManager()
-    
+
     if db.connect():
         print("데이터베이스 테이블 조회 중...")
         tables = db.get_all_tables()
         print(f"테이블 목록: {tables}")
-        
+
         if 'users' in tables:
             print("\nusers 테이블 구조:")
             columns = db.get_table_columns('users')
             for col in columns:
                 print(f"  - {col['Field']}: {col['Type']}")
-            
-            print("\n윤경일 사용자 조회 중...")
-            user = db.get_user_by_name('윤경일')
-            
-            if user:
-                print("윤경일 사용자 정보:")
-                for key, value in user.items():
-                    print(f"  {key}: {value}")
-                return user
+
+            print("\n등록된 사용자 목록:")
+            users = db.get_all_users()
+            if users:
+                for user in users:
+                    print(f"  - 이름: {user.get('name', 'N/A')}, ID: {user.get('id', 'N/A')}")
+                return users[0]  # 첫 번째 사용자 반환
             else:
-                print("윤경일 사용자를 찾을 수 없습니다.")
+                print("등록된 사용자가 없습니다.")
         else:
             print("users 테이블을 찾을 수 없습니다.")
-        
+
         db.disconnect()
-    
+
     return None
 
 if __name__ == "__main__":
