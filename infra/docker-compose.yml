@@ -70,6 +70,30 @@ services:
       timeout: 3s
       retries: 3
 
+  ai:
+    build:
+      context: ../ai
+      dockerfile: Dockerfile
+    container_name: oq-ai
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      GMS_API_KEY: ${GMS_API_KEY}
+      AI_SERVER_HOST: ${AI_SERVER_HOST}
+      DB_HOST: ${DB_HOST}
+      DB_URL: mysql://${DB_USERNAME}:${DB_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-oq_db}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+    networks:
+      - oq-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/ai/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
 volumes:
   frontend_dist:
 
