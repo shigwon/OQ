@@ -56,6 +56,8 @@ const MainPage = () => {
     const [userStyles, setUserStyles] = useState<UserStylePreference[]>([]);
     const [styleCategories, setStyleCategories] = useState<StyleCategory[]>([]);
     const [showStyleSelector, setShowStyleSelector] = useState(false);
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [selectedSet, setSelectedSet] = useState<RecommendedSet | null>(null);
 
     const BASE_URL = import.meta.env.VITE_API_BASE_URL;
     const accessToken = localStorage.getItem("accessToken");
@@ -282,10 +284,10 @@ const MainPage = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-gray-50">
+            <div className="min-h-screen flex items-center justify-center bg-white dark:bg-dark-bg">
                 <div className="text-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-                    <p className="text-gray-600">로딩 중...</p>
+                    <div className="w-16 h-16 border-4 border-gray-200 dark:border-gray-700 border-t-black dark:border-t-white rounded-full animate-spin mx-auto mb-4"></div>
+                    <p className="text-gray-500 dark:text-gray-400">스타일 로딩 중...</p>
                 </div>
             </div>
         );
@@ -302,116 +304,1195 @@ const MainPage = () => {
 
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
-            <div className="container mx-auto px-4 py-8">
-                <div className="flex justify-between items-center mb-8">
-                    <h1 className="text-3xl font-bold text-gray-800">내 스타일 옷장</h1>
-                    <div className="flex items-center space-x-2">
-                        <button
-                            type="button"
-                            onClick={handleUserInfo}
-                            className="px-4 py-2 text-sm font-medium text-white bg-green-500 rounded-md hover:bg-green-600 transition-colors"
-                        >
-                            내 회원 정보
-                        </button>
-                        {user && user.role === 'admin' && (
-                            <button
-                                type="button"
-                                onClick={handleAdminPage}
-                                className="px-4 py-2 text-sm font-medium text-white bg-red-500 rounded-md hover:bg-red-600 transition-colors"
-                            >
-                                관리자 페이지
-                            </button>
-                        )}
-                        <button
-                            type="button"
-                            onClick={handleLogOut}
-                            className="px-4 py-2 text-sm font-medium text-white bg-red-700 rounded-md hover:bg-red-800 transition-colors"
-                        >
-                            로그아웃
-                        </button>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                    <div className="lg:col-span-3">
-                        <div className="bg-white rounded-xl shadow-lg p-6">
-                            <div className="text-center">
-                                <img
-                                    alt="프로필 이미지"
-                                    className="w-48 h-48 rounded-full object-cover border-4 border-gray-200 mx-auto mb-4 shadow-md"
-                                    src={profileImage}
-                                />
-                                <h2 className="text-xl font-semibold text-gray-800 mb-2">
-                                    {user?.name || '사용자'}
-                                </h2>
-                                <p className="text-gray-600 text-sm">
-                                    {user?.email || 'user@example.com'}
-                                </p>
-                            </div>
+        <div style={{ minHeight: '100vh', backgroundColor: '#ffffff', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}>
+            {/* === 상단 네비게이션 바 === */}
+            <header style={{
+                backgroundColor: '#ffffff',
+                borderBottom: '1px solid #e5e7eb',
+                padding: '16px 24px',
+                boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
+            }}>
+                <div style={{
+                    maxWidth: '1200px',
+                    margin: '0 auto',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between'
+                }}>
+                    {/* 왼쪽: 브랜드 */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <img
+                            src={profileImage}
+                            alt="프로필"
+                            style={{
+                                width: '32px',
+                                height: '32px',
+                                borderRadius: '50%',
+                                objectFit: 'cover'
+                            }}
+                        />
+                        <div>
+                            <h1 style={{
+                                fontSize: '20px',
+                                fontWeight: 'bold',
+                                color: '#111827',
+                                margin: 0
+                            }}>Fashion</h1>
+                            <p style={{
+                                fontSize: '14px',
+                                color: '#6b7280',
+                                margin: 0
+                            }}>안녕하세요, {user?.name || '사용자'}님</p>
                         </div>
                     </div>
 
-                    <div className="lg:col-span-9">
-                        <div className="bg-white rounded-xl shadow-lg p-8">
-                            <h2 className="text-2xl font-bold text-gray-800 mb-6">내 스타일 선호도</h2>
+                    {/* 오른쪽: 메뉴 버튼 */}
+                    <button
+                        onClick={() => setIsMenuOpen(!isMenuOpen)}
+                        style={{
+                            padding: '10px 20px',
+                            backgroundColor: '#1f2937',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '8px',
+                            fontSize: '14px',
+                            fontWeight: '500',
+                            cursor: 'pointer',
+                            transition: 'background-color 0.2s'
+                        }}
+                        onMouseOver={(e) => e.target.style.backgroundColor = '#374151'}
+                        onMouseOut={(e) => e.target.style.backgroundColor = '#1f2937'}
+                    >
+                        메뉴
+                    </button>
+                </div>
+            </header>
 
-                            {userStyles.length > 0 ? (
-                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                                    {userStyles.map((style) => {
-                                        const category = styleCategories.find(cat => cat.styleCategoryId === style.styleCategoryId);
-                                        const image = category?.styleImages?.[0];
-
-                                        return (
-                                            <div key={style.styleCategoryId} className="group">
-                                                <div className="relative overflow-hidden rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300">
-                                                    {image ? (
-                                                        <img
-                                                            src={image.imageUrl}
-                                                            alt={style.displayName}
-                                                            className="w-full h-48 object-cover group-hover:scale-110 transition-transform duration-300"
-                                                        />
-                                                    ) : (
-                                                        <div className="w-full h-48 bg-gradient-to-br from-gray-200 to-gray-300 flex items-center justify-center">
-                                                            <span className="text-gray-500 text-lg font-medium">{style.displayName}</span>
-                                                        </div>
-                                                    )}
-                                                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                                                        <div className="absolute bottom-0 left-0 right-0 p-4 text-white">
-                                                            <h3 className="font-bold text-lg">{style.displayName}</h3>
-                                                            <p className="text-sm opacity-90">{style.description}</p>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            ) : (
-                                <div className="text-center py-8">
-                                    <p className="text-gray-500">선호하는 스타일을 설정해주세요.</p>
-                                    <button
-                                        onClick={handleOpenStyleSelector}
-                                        className="mt-4 px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
-                                    >
-                                        스타일 설정하기
-                                    </button>
-                                </div>
-                            )}
-
-                            <div className="text-center mt-8 pt-8 border-t border-gray-200">
+            {/* === 사이드 메뉴 === */}
+            {isMenuOpen && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                        zIndex: 50
+                    }}
+                    onClick={() => setIsMenuOpen(false)}
+                >
+                    <div
+                        style={{
+                            position: 'absolute',
+                            right: 0,
+                            top: 0,
+                            height: '100%',
+                            width: '300px',
+                            backgroundColor: 'white',
+                            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
+                        }}
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <div style={{ padding: '24px' }}>
+                            {/* 메뉴 헤더 */}
+                            <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                marginBottom: '24px'
+                            }}>
+                                <h2 style={{
+                                    fontSize: '18px',
+                                    fontWeight: 'bold',
+                                    margin: 0
+                                }}>메뉴</h2>
                                 <button
-                                    onClick={() => navigate('/chat')}
-                                    className="px-8 py-3 bg-gradient-to-r from-purple-500 to-blue-500 text-white font-semibold rounded-lg hover:from-purple-600 hover:to-blue-600 transition-all duration-300 transform hover:scale-105 shadow-lg"
+                                    onClick={() => setIsMenuOpen(false)}
+                                    style={{
+                                        width: '32px',
+                                        height: '32px',
+                                        backgroundColor: '#f3f4f6',
+                                        border: 'none',
+                                        borderRadius: '8px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        cursor: 'pointer'
+                                    }}
                                 >
-                                    🤖 스타일 추천받기
+                                    ✕
                                 </button>
-                                <p className="text-sm text-gray-400 mt-2">AI 에이전트와 대화하며 개인 맞춤 스타일을 추천받아보세요</p>
+                            </div>
+
+                            {/* 프로필 정보 */}
+                            <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '12px',
+                                marginBottom: '24px',
+                                padding: '16px',
+                                backgroundColor: '#f9fafb',
+                                borderRadius: '12px'
+                            }}>
+                                <img
+                                    src={profileImage}
+                                    alt="프로필"
+                                    style={{
+                                        width: '40px',
+                                        height: '40px',
+                                        borderRadius: '50%',
+                                        objectFit: 'cover'
+                                    }}
+                                />
+                                <div>
+                                    <p style={{
+                                        fontWeight: '600',
+                                        margin: 0,
+                                        fontSize: '14px'
+                                    }}>{user?.name || '사용자'}</p>
+                                    <p style={{
+                                        fontSize: '12px',
+                                        color: '#6b7280',
+                                        margin: 0
+                                    }}>{user?.email || ''}</p>
+                                </div>
+                            </div>
+
+                            {/* 메뉴 아이템들 */}
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                <button
+                                    onClick={() => { navigate('/me'); setIsMenuOpen(false); }}
+                                    style={{
+                                        width: '100%',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '12px',
+                                        padding: '12px',
+                                        border: 'none',
+                                        borderRadius: '8px',
+                                        backgroundColor: 'transparent',
+                                        textAlign: 'left',
+                                        cursor: 'pointer',
+                                        fontSize: '14px'
+                                    }}
+                                    onMouseOver={(e) => e.target.style.backgroundColor = '#f9fafb'}
+                                    onMouseOut={(e) => e.target.style.backgroundColor = 'transparent'}
+                                >
+                                    👤 내 프로필
+                                </button>
+
+                                <button
+                                    onClick={() => { handleOpenStyleSelector(); setIsMenuOpen(false); }}
+                                    style={{
+                                        width: '100%',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '12px',
+                                        padding: '12px',
+                                        border: 'none',
+                                        borderRadius: '8px',
+                                        backgroundColor: 'transparent',
+                                        textAlign: 'left',
+                                        cursor: 'pointer',
+                                        fontSize: '14px'
+                                    }}
+                                    onMouseOver={(e) => e.target.style.backgroundColor = '#f9fafb'}
+                                    onMouseOut={(e) => e.target.style.backgroundColor = 'transparent'}
+                                >
+                                    🎨 스타일 설정
+                                </button>
+
+                                <button
+                                    onClick={() => { navigate('/chat'); setIsMenuOpen(false); }}
+                                    style={{
+                                        width: '100%',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '12px',
+                                        padding: '12px',
+                                        border: 'none',
+                                        borderRadius: '8px',
+                                        backgroundColor: 'transparent',
+                                        textAlign: 'left',
+                                        cursor: 'pointer',
+                                        fontSize: '14px'
+                                    }}
+                                    onMouseOver={(e) => e.target.style.backgroundColor = '#f9fafb'}
+                                    onMouseOut={(e) => e.target.style.backgroundColor = 'transparent'}
+                                >
+                                    🤖 AI 스타일 추천
+                                </button>
+
+                                {user && user.role === 'admin' && (
+                                    <button
+                                        onClick={() => { handleAdminPage(); setIsMenuOpen(false); }}
+                                        style={{
+                                            width: '100%',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '12px',
+                                            padding: '12px',
+                                            border: 'none',
+                                            borderRadius: '8px',
+                                            backgroundColor: 'transparent',
+                                            textAlign: 'left',
+                                            cursor: 'pointer',
+                                            fontSize: '14px',
+                                            color: '#dc2626'
+                                        }}
+                                        onMouseOver={(e) => e.target.style.backgroundColor = '#fef2f2'}
+                                        onMouseOut={(e) => e.target.style.backgroundColor = 'transparent'}
+                                    >
+                                        ⚙️ 관리자 페이지
+                                    </button>
+                                )}
+                            </div>
+
+                            {/* 로그아웃 버튼 */}
+                            <div style={{
+                                marginTop: '32px',
+                                paddingTop: '16px',
+                                borderTop: '1px solid #e5e7eb'
+                            }}>
+                                <button
+                                    onClick={() => { handleLogOut(); setIsMenuOpen(false); }}
+                                    style={{
+                                        width: '100%',
+                                        backgroundColor: '#1f2937',
+                                        color: 'white',
+                                        padding: '12px',
+                                        border: 'none',
+                                        borderRadius: '8px',
+                                        fontWeight: '500',
+                                        cursor: 'pointer',
+                                        fontSize: '14px'
+                                    }}
+                                >
+                                    로그아웃
+                                </button>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            )}
+
+            {/* === 메인 콘텐츠 === */}
+            <main style={{
+                maxWidth: '1200px',
+                margin: '0 auto',
+                padding: '32px 24px'
+            }}>
+
+                {/* === 가상 피팅 섹션 === */}
+                <section style={{
+                    backgroundColor: '#f8fafc',
+                    borderRadius: '16px',
+                    padding: '40px',
+                    marginBottom: '48px',
+                    textAlign: 'center'
+                }}>
+                    {/* === 추천 스타일 스와이프 영역 === */}
+                    <div style={{
+                        marginBottom: '40px'
+                    }}>
+                        <h3 style={{
+                            fontSize: '18px',
+                            fontWeight: '600',
+                            color: '#1e293b',
+                            marginBottom: '20px'
+                        }}>오늘의 AI 스타일 추천</h3>
+
+                        <div
+                            className="style-swipe-container"
+                            style={{
+                                position: 'relative',
+                                overflow: 'hidden',
+                                borderRadius: '12px',
+                                backgroundColor: 'white',
+                                padding: '20px',
+                                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)'
+                            }}
+                        >
+                            <div
+                                className="horizontal-scroll"
+                                style={{
+                                    display: 'flex',
+                                    gap: '20px',
+                                    overflowX: 'auto',
+                                    scrollbarWidth: 'none',
+                                    msOverflowStyle: 'none',
+                                    paddingBottom: '10px'
+                                }}
+                            >
+                                {recommendedSets.map((set, index) => (
+                                    <div
+                                        key={`style-${set.id}`}
+                                        style={{
+                                            minWidth: '220px',
+                                            backgroundColor: '#ffffff',
+                                            borderRadius: '12px',
+                                            padding: '16px',
+                                            border: selectedSet?.id === set.id ? '2px solid #2563eb' : '2px solid #e2e8f0',
+                                            transition: 'all 0.3s',
+                                            cursor: 'pointer',
+                                            boxShadow: selectedSet?.id === set.id ? '0 8px 24px rgba(37, 99, 235, 0.15)' : '0 2px 8px rgba(0, 0, 0, 0.05)'
+                                        }}
+                                        onMouseOver={(e) => {
+                                            e.currentTarget.style.transform = 'translateY(-4px)';
+                                            e.currentTarget.style.boxShadow = '0 12px 24px rgba(0, 0, 0, 0.15)';
+                                            e.currentTarget.style.borderColor = '#2563eb';
+                                        }}
+                                        onMouseOut={(e) => {
+                                            e.currentTarget.style.transform = 'translateY(0)';
+                                            e.currentTarget.style.boxShadow = 'none';
+                                            e.currentTarget.style.borderColor = '#e2e8f0';
+                                        }}
+                                        onClick={() => setSelectedSet(set)}
+                                    >
+                                        {/* 스타일 제목 */}
+                                        <div style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-between',
+                                            marginBottom: '16px'
+                                        }}>
+                                            <h4 style={{
+                                                fontSize: '16px',
+                                                fontWeight: '600',
+                                                color: '#1e293b',
+                                                margin: 0
+                                            }}>{set.setName}</h4>
+                                            <span style={{
+                                                fontSize: '11px',
+                                                backgroundColor: '#2563eb',
+                                                color: 'white',
+                                                padding: '4px 8px',
+                                                borderRadius: '12px',
+                                                fontWeight: '500'
+                                            }}>{set.style}</span>
+                                        </div>
+
+                                        {/* 상의/하의 이미지 */}
+                                        <div style={{
+                                            display: 'flex',
+                                            gap: '12px',
+                                            marginBottom: '16px'
+                                        }}>
+                                            <div style={{
+                                                flex: 1,
+                                                textAlign: 'center'
+                                            }}>
+                                                <div style={{
+                                                    width: '100%',
+                                                    height: '80px',
+                                                    borderRadius: '8px',
+                                                    overflow: 'hidden',
+                                                    marginBottom: '6px',
+                                                    border: '1px solid #e2e8f0'
+                                                }}>
+                                                    <img
+                                                        src={set.top.imageUrl}
+                                                        alt={set.top.name}
+                                                        style={{
+                                                            width: '100%',
+                                                            height: '100%',
+                                                            objectFit: 'cover'
+                                                        }}
+                                                    />
+                                                </div>
+                                                <p style={{
+                                                    fontSize: '12px',
+                                                    color: '#64748b',
+                                                    margin: '0 0 4px 0',
+                                                    fontWeight: '500'
+                                                }}>상의</p>
+                                                <p style={{
+                                                    fontSize: '11px',
+                                                    color: '#1e293b',
+                                                    margin: 0,
+                                                    fontWeight: '600'
+                                                }}>{set.top.name}</p>
+                                            </div>
+
+                                            <div style={{
+                                                flex: 1,
+                                                textAlign: 'center'
+                                            }}>
+                                                <div style={{
+                                                    width: '100%',
+                                                    height: '80px',
+                                                    borderRadius: '8px',
+                                                    overflow: 'hidden',
+                                                    marginBottom: '6px',
+                                                    border: '1px solid #e2e8f0'
+                                                }}>
+                                                    <img
+                                                        src={set.bottom.imageUrl}
+                                                        alt={set.bottom.name}
+                                                        style={{
+                                                            width: '100%',
+                                                            height: '100%',
+                                                            objectFit: 'cover'
+                                                        }}
+                                                    />
+                                                </div>
+                                                <p style={{
+                                                    fontSize: '12px',
+                                                    color: '#64748b',
+                                                    margin: '0 0 4px 0',
+                                                    fontWeight: '500'
+                                                }}>하의</p>
+                                                <p style={{
+                                                    fontSize: '11px',
+                                                    color: '#1e293b',
+                                                    margin: 0,
+                                                    fontWeight: '600'
+                                                }}>{set.bottom.name}</p>
+                                            </div>
+                                        </div>
+
+
+                                        {/* 선택 버튼 */}
+                                        <button
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setSelectedSet(set);
+                                            }}
+                                            style={{
+                                                width: '100%',
+                                                marginTop: '12px',
+                                                padding: '10px',
+                                                backgroundColor: selectedSet?.id === set.id ? '#2563eb' : 'white',
+                                                color: selectedSet?.id === set.id ? 'white' : '#2563eb',
+                                                border: '2px solid #2563eb',
+                                                borderRadius: '8px',
+                                                fontSize: '12px',
+                                                fontWeight: '600',
+                                                cursor: 'pointer',
+                                                transition: 'all 0.2s'
+                                            }}
+                                            onMouseOver={(e) => {
+                                                if (selectedSet?.id !== set.id) {
+                                                    e.target.style.backgroundColor = '#2563eb';
+                                                    e.target.style.color = 'white';
+                                                }
+                                            }}
+                                            onMouseOut={(e) => {
+                                                if (selectedSet?.id !== set.id) {
+                                                    e.target.style.backgroundColor = 'white';
+                                                    e.target.style.color = '#2563eb';
+                                                }
+                                            }}
+                                        >
+                                            {selectedSet?.id === set.id ? '✓ 선택됨' : '가상 피팅 해보기'}
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* 스와이프 힌트 */}
+                            <div style={{
+                                position: 'absolute',
+                                bottom: '8px',
+                                right: '12px',
+                                fontSize: '10px',
+                                color: '#94a3b8',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px'
+                            }}>
+                                <span>좌우로 스와이프</span>
+                                <span style={{ fontSize: '12px' }}>←→</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h2 style={{
+                        fontSize: '24px',
+                        fontWeight: 'bold',
+                        color: '#1e293b',
+                        marginBottom: '32px'
+                    }}>가상 피팅</h2>
+
+                    {/* 가상 피팅 영역 */}
+                    <div style={{
+                        position: 'relative',
+                        width: '100%',
+                        maxWidth: '400px',
+                        height: '600px',
+                        margin: '0 auto',
+                        backgroundColor: 'white',
+                        borderRadius: '16px',
+                        overflow: 'hidden',
+                        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)'
+                    }}>
+                        {/* 사용자 이미지 배경 */}
+                        <div style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            width: '100%',
+                            height: '100%',
+                            background: `url(${profileImage}) center/cover no-repeat`,
+                            filter: 'brightness(0.8)'
+                        }} />
+
+                        {/* 오버레이 그라디언트 */}
+                        <div style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            width: '100%',
+                            height: '100%',
+                            background: 'linear-gradient(rgba(0,0,0,0.1), rgba(0,0,0,0.3))'
+                        }} />
+
+                        {/* 가로 스크롤 세트 선택 영역 */}
+                        <div style={{
+                            position: 'absolute',
+                            bottom: '20px',
+                            left: '0',
+                            right: '0',
+                            height: '140px',
+                            padding: '0 20px',
+                            display: 'flex',
+                            alignItems: 'center'
+                        }}>
+                            <div
+                                className="horizontal-scroll"
+                                style={{
+                                display: 'flex',
+                                gap: '16px',
+                                overflowX: 'auto',
+                                scrollbarWidth: 'none',
+                                msOverflowStyle: 'none',
+                                paddingBottom: '10px',
+                                width: '100%'
+                            }}>
+                                {recommendedSets.map((set, index) => (
+                                    <div
+                                        key={set.id}
+                                        onClick={() => setSelectedSet(set)}
+                                        style={{
+                                            minWidth: '100px',
+                                            backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                                            borderRadius: '12px',
+                                            padding: '12px',
+                                            cursor: 'pointer',
+                                            border: selectedSet?.id === set.id ? '3px solid #2563eb' : '2px solid rgba(255, 255, 255, 0.5)',
+                                            boxShadow: selectedSet?.id === set.id ? '0 8px 24px rgba(37, 99, 235, 0.4)' : '0 4px 12px rgba(0, 0, 0, 0.2)',
+                                            transition: 'all 0.3s',
+                                            transform: selectedSet?.id === set.id ? 'scale(1.05)' : 'scale(1)',
+                                            backdropFilter: 'blur(10px)'
+                                        }}
+                                        onMouseOver={(e) => {
+                                            if (selectedSet?.id !== set.id) {
+                                                e.currentTarget.style.transform = 'scale(1.02)';
+                                                e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 1)';
+                                            }
+                                        }}
+                                        onMouseOut={(e) => {
+                                            if (selectedSet?.id !== set.id) {
+                                                e.currentTarget.style.transform = 'scale(1)';
+                                                e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.95)';
+                                            }
+                                        }}
+                                    >
+                                        {/* 세트 이름 */}
+                                        <p style={{
+                                            fontSize: '10px',
+                                            fontWeight: '600',
+                                            color: '#1e293b',
+                                            margin: '0 0 8px 0',
+                                            textAlign: 'center'
+                                        }}>{set.setName}</p>
+
+                                        {/* 상의/하의 미니 이미지 */}
+                                        <div style={{
+                                            display: 'flex',
+                                            gap: '4px',
+                                            justifyContent: 'center'
+                                        }}>
+                                            <div style={{
+                                                width: '35px',
+                                                height: '45px',
+                                                borderRadius: '6px',
+                                                overflow: 'hidden',
+                                                border: '1px solid #e5e7eb'
+                                            }}>
+                                                <img
+                                                    src={set.top.imageUrl}
+                                                    alt={set.top.name}
+                                                    style={{
+                                                        width: '100%',
+                                                        height: '100%',
+                                                        objectFit: 'cover'
+                                                    }}
+                                                />
+                                            </div>
+                                            <div style={{
+                                                width: '35px',
+                                                height: '45px',
+                                                borderRadius: '6px',
+                                                overflow: 'hidden',
+                                                border: '1px solid #e5e7eb'
+                                            }}>
+                                                <img
+                                                    src={set.bottom.imageUrl}
+                                                    alt={set.bottom.name}
+                                                    style={{
+                                                        width: '100%',
+                                                        height: '100%',
+                                                        objectFit: 'cover'
+                                                    }}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        {/* 선택 표시 */}
+                                        {selectedSet?.id === set.id && (
+                                            <div style={{
+                                                position: 'absolute',
+                                                top: '-4px',
+                                                right: '-4px',
+                                                width: '20px',
+                                                height: '20px',
+                                                backgroundColor: '#2563eb',
+                                                borderRadius: '50%',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                color: 'white',
+                                                fontSize: '12px',
+                                                fontWeight: 'bold'
+                                            }}>
+                                                ✓
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* 사용자 이름 */}
+                        <div style={{
+                            position: 'absolute',
+                            top: '20px',
+                            left: '50%',
+                            transform: 'translateX(-50%)',
+                            backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                            backdropFilter: 'blur(10px)',
+                            padding: '8px 16px',
+                            borderRadius: '20px',
+                            color: '#1e293b',
+                            fontSize: '14px',
+                            fontWeight: '600'
+                        }}>
+                            {user?.name || '사용자'}님의 스타일
+                        </div>
+
+                        {/* 현재 선택된 세트 정보 */}
+                        {selectedSet && (
+                            <div style={{
+                                position: 'absolute',
+                                top: '60px',
+                                left: '20px',
+                                right: '20px',
+                                backgroundColor: 'rgba(37, 99, 235, 0.9)',
+                                backdropFilter: 'blur(10px)',
+                                padding: '12px',
+                                borderRadius: '12px',
+                                color: 'white'
+                            }}>
+                                <p style={{
+                                    fontSize: '14px',
+                                    fontWeight: '600',
+                                    margin: '0 0 4px 0',
+                                    textAlign: 'center'
+                                }}>{selectedSet.setName}</p>
+                                <p style={{
+                                    fontSize: '12px',
+                                    margin: 0,
+                                    textAlign: 'center',
+                                    opacity: 0.9
+                                }}>{selectedSet.top.name} + {selectedSet.bottom.name}</p>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* 세트 선택 안내 */}
+                    <div style={{
+                        marginTop: '24px',
+                        padding: '20px',
+                        backgroundColor: 'white',
+                        borderRadius: '12px',
+                        border: '1px solid #e5e7eb'
+                    }}>
+                        <h3 style={{
+                            fontSize: '16px',
+                            fontWeight: '600',
+                            color: '#1e293b',
+                            marginBottom: '12px',
+                            textAlign: 'center'
+                        }}>추천 세트 선택</h3>
+
+                        <p style={{
+                            fontSize: '14px',
+                            color: '#64748b',
+                            margin: '0 0 16px 0',
+                            textAlign: 'center'
+                        }}>
+                            아래 세트들을 좌우로 스크롤하며 선택하세요
+                        </p>
+
+                        {selectedSet && (
+                            <div style={{
+                                padding: '16px',
+                                backgroundColor: '#f8fafc',
+                                borderRadius: '8px',
+                                marginBottom: '16px'
+                            }}>
+                                <p style={{
+                                    fontSize: '14px',
+                                    fontWeight: '600',
+                                    color: '#1e293b',
+                                    margin: '0 0 8px 0',
+                                    textAlign: 'center'
+                                }}>선택된 세트: {selectedSet.setName}</p>
+                                <div style={{
+                                    display: 'flex',
+                                    justifyContent: 'center',
+                                    gap: '20px',
+                                    fontSize: '12px',
+                                    color: '#64748b'
+                                }}>
+                                    <span>상의: {selectedSet.top.name}</span>
+                                    <span>하의: {selectedSet.bottom.name}</span>
+                                </div>
+                            </div>
+                        )}
+
+                        <div style={{
+                            display: 'flex',
+                            gap: '12px',
+                            justifyContent: 'center'
+                        }}>
+                            <button
+                                onClick={() => setSelectedSet(null)}
+                                style={{
+                                    padding: '8px 16px',
+                                    backgroundColor: '#f3f4f6',
+                                    color: '#374151',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    fontSize: '12px',
+                                    cursor: 'pointer',
+                                    transition: 'background-color 0.2s'
+                                }}
+                                onMouseOver={(e) => e.target.style.backgroundColor = '#e5e7eb'}
+                                onMouseOut={(e) => e.target.style.backgroundColor = '#f3f4f6'}
+                            >
+                                초기화
+                            </button>
+
+                            {selectedSet && (
+                                <button
+                                    onClick={() => {
+                                        alert(`${selectedSet.setName} 세트가 저장되었습니다!`);
+                                    }}
+                                    style={{
+                                        padding: '8px 16px',
+                                        backgroundColor: '#2563eb',
+                                        color: 'white',
+                                        border: 'none',
+                                        borderRadius: '6px',
+                                        fontSize: '12px',
+                                        fontWeight: '500',
+                                        cursor: 'pointer',
+                                        transition: 'background-color 0.2s'
+                                    }}
+                                    onMouseOver={(e) => e.target.style.backgroundColor = '#1d4ed8'}
+                                    onMouseOut={(e) => e.target.style.backgroundColor = '#2563eb'}
+                                >
+                                    세트 저장
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </section>
+
+                {/* === AI 추천 배너 === */}
+                <div style={{
+                    backgroundColor: '#2563eb',
+                    borderRadius: '12px',
+                    padding: '32px',
+                    marginBottom: '48px',
+                    textAlign: 'center'
+                }}>
+                    <h2 style={{
+                        fontSize: '28px',
+                        fontWeight: 'bold',
+                        color: 'white',
+                        margin: '0 0 8px 0'
+                    }}>새로운 AI 스타일 추천</h2>
+                    <p style={{
+                        color: 'rgba(255, 255, 255, 0.8)',
+                        marginBottom: '24px',
+                        fontSize: '16px'
+                    }}>AI와 대화하며 더 많은 스타일을 발견해보세요</p>
+                    <button
+                        onClick={() => navigate('/chat')}
+                        style={{
+                            backgroundColor: 'white',
+                            color: '#2563eb',
+                            padding: '16px 32px',
+                            border: 'none',
+                            borderRadius: '8px',
+                            fontSize: '16px',
+                            fontWeight: '600',
+                            cursor: 'pointer',
+                            transition: 'transform 0.2s'
+                        }}
+                        onMouseOver={(e) => e.target.style.transform = 'translateY(-2px)'}
+                        onMouseOut={(e) => e.target.style.transform = 'translateY(0)'}
+                    >
+                        지금 추천받기
+                    </button>
+                </div>
+
+                {/* === 내 스타일 === */}
+                <section style={{ marginBottom: '64px' }}>
+                    <h2 style={{
+                        fontSize: '24px',
+                        fontWeight: 'bold',
+                        color: '#111827',
+                        marginBottom: '24px'
+                    }}>내 스타일 프리퍼런스</h2>
+
+                    {userStyles.length > 0 ? (
+                        <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                            gap: '20px'
+                        }}>
+                            {userStyles.map((style) => {
+                                const category = styleCategories.find(cat => cat.styleCategoryId === style.styleCategoryId);
+                                const image = category?.styleImages?.[0];
+
+                                return (
+                                    <div
+                                        key={style.styleCategoryId}
+                                        style={{
+                                            backgroundColor: 'white',
+                                            border: '1px solid #e5e7eb',
+                                            borderRadius: '12px',
+                                            overflow: 'hidden',
+                                            transition: 'box-shadow 0.3s',
+                                            cursor: 'pointer'
+                                        }}
+                                        onMouseOver={(e) => e.target.style.boxShadow = '0 10px 25px rgba(0, 0, 0, 0.1)'}
+                                        onMouseOut={(e) => e.target.style.boxShadow = 'none'}
+                                    >
+                                        <div style={{ aspectRatio: '1' }}>
+                                            {image ? (
+                                                <img
+                                                    src={image.imageUrl}
+                                                    alt={style.displayName}
+                                                    style={{
+                                                        width: '100%',
+                                                        height: '100%',
+                                                        objectFit: 'cover'
+                                                    }}
+                                                />
+                                            ) : (
+                                                <div style={{
+                                                    width: '100%',
+                                                    height: '100%',
+                                                    backgroundColor: '#f3f4f6',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    fontSize: '32px'
+                                                }}>
+                                                    ✨
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div style={{ padding: '16px', textAlign: 'center' }}>
+                                            <p style={{
+                                                fontWeight: '500',
+                                                color: '#111827',
+                                                margin: 0,
+                                                fontSize: '14px'
+                                            }}>{style.displayName}</p>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    ) : (
+                        <div style={{
+                            backgroundColor: '#f9fafb',
+                            border: '2px dashed #d1d5db',
+                            borderRadius: '12px',
+                            padding: '64px 32px',
+                            textAlign: 'center'
+                        }}>
+                            <div style={{
+                                width: '80px',
+                                height: '80px',
+                                backgroundColor: '#e5e7eb',
+                                borderRadius: '12px',
+                                margin: '0 auto 24px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: '32px'
+                            }}>
+                                🎨
+                            </div>
+                            <h3 style={{
+                                fontSize: '20px',
+                                fontWeight: '600',
+                                color: '#111827',
+                                marginBottom: '12px'
+                            }}>스타일을 설정해보세요</h3>
+                            <p style={{
+                                color: '#6b7280',
+                                marginBottom: '32px',
+                                fontSize: '16px'
+                            }}>당신만의 특별한 스타일 프리퍼런스를 만들어보세요</p>
+                            <button
+                                onClick={handleOpenStyleSelector}
+                                style={{
+                                    backgroundColor: '#2563eb',
+                                    color: 'white',
+                                    padding: '16px 32px',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    fontSize: '16px',
+                                    fontWeight: '600',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                시작하기
+                            </button>
+                        </div>
+                    )}
+                </section>
+
+                {/* === 추천 코디 === */}
+                <section>
+                    <h2 style={{
+                        fontSize: '24px',
+                        fontWeight: 'bold',
+                        color: '#111827',
+                        marginBottom: '24px'
+                    }}>AI 추천 코디네이션</h2>
+
+                    <div style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+                        gap: '24px'
+                    }}>
+                        {recommendedSets.map((set) => (
+                            <div
+                                key={set.id}
+                                style={{
+                                    backgroundColor: 'white',
+                                    border: '1px solid #e5e7eb',
+                                    borderRadius: '12px',
+                                    overflow: 'hidden',
+                                    transition: 'box-shadow 0.3s'
+                                }}
+                                onMouseOver={(e) => e.target.style.boxShadow = '0 10px 25px rgba(0, 0, 0, 0.1)'}
+                                onMouseOut={(e) => e.target.style.boxShadow = 'none'}
+                            >
+                                <div style={{
+                                    padding: '20px',
+                                    borderBottom: '1px solid #f3f4f6',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between'
+                                }}>
+                                    <h3 style={{
+                                        fontSize: '18px',
+                                        fontWeight: '600',
+                                        color: '#111827',
+                                        margin: 0
+                                    }}>{set.setName}</h3>
+                                    <span style={{
+                                        fontSize: '12px',
+                                        backgroundColor: '#f3f4f6',
+                                        padding: '4px 12px',
+                                        borderRadius: '20px',
+                                        color: '#6b7280',
+                                        fontWeight: '500'
+                                    }}>{set.style}</span>
+                                </div>
+
+                                <div style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: '1fr 1fr'
+                                }}>
+                                    <div style={{ padding: '20px' }}>
+                                        <img
+                                            src={set.top.imageUrl}
+                                            alt={set.top.name}
+                                            style={{
+                                                width: '100%',
+                                                aspectRatio: '3/4',
+                                                objectFit: 'cover',
+                                                borderRadius: '8px',
+                                                marginBottom: '12px'
+                                            }}
+                                        />
+                                        <p style={{
+                                            fontSize: '14px',
+                                            fontWeight: '500',
+                                            color: '#111827',
+                                            margin: '0 0 4px 0'
+                                        }}>{set.top.name}</p>
+                                        <p style={{
+                                            fontSize: '12px',
+                                            color: '#6b7280',
+                                            margin: 0
+                                        }}>{set.top.brand}</p>
+                                    </div>
+                                    <div style={{ padding: '20px' }}>
+                                        <img
+                                            src={set.bottom.imageUrl}
+                                            alt={set.bottom.name}
+                                            style={{
+                                                width: '100%',
+                                                aspectRatio: '3/4',
+                                                objectFit: 'cover',
+                                                borderRadius: '8px',
+                                                marginBottom: '12px'
+                                            }}
+                                        />
+                                        <p style={{
+                                            fontSize: '14px',
+                                            fontWeight: '500',
+                                            color: '#111827',
+                                            margin: '0 0 4px 0'
+                                        }}>{set.bottom.name}</p>
+                                        <p style={{
+                                            fontSize: '12px',
+                                            color: '#6b7280',
+                                            margin: 0
+                                        }}>{set.bottom.brand}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+
+            </main>
+
+            {/* === 하단 네비게이션 === */}
+            <nav style={{
+                backgroundColor: 'white',
+                borderTop: '1px solid #e5e7eb',
+                padding: '16px 24px',
+                marginTop: '64px'
+            }}>
+                <div style={{
+                    maxWidth: '1200px',
+                    margin: '0 auto',
+                    display: 'flex',
+                    justifyContent: 'center',
+                    gap: '32px'
+                }}>
+                    <button style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '12px 20px',
+                        backgroundColor: '#2563eb',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        fontWeight: '500',
+                        cursor: 'pointer'
+                    }}>
+                        🏠 홈
+                    </button>
+
+                    <button style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '12px 20px',
+                        backgroundColor: 'transparent',
+                        color: '#6b7280',
+                        border: 'none',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        cursor: 'pointer',
+                        transition: 'color 0.2s'
+                    }}
+                    onMouseOver={(e) => e.target.style.color = '#111827'}
+                    onMouseOut={(e) => e.target.style.color = '#6b7280'}
+                    >
+                        🔍 검색
+                    </button>
+
+                    <button style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '12px 20px',
+                        backgroundColor: 'transparent',
+                        color: '#6b7280',
+                        border: 'none',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        cursor: 'pointer',
+                        transition: 'color 0.2s'
+                    }}
+                    onMouseOver={(e) => e.target.style.color = '#111827'}
+                    onMouseOut={(e) => e.target.style.color = '#6b7280'}
+                    >
+                        ❤️ 찜
+                    </button>
+
+                    <button
+                        onClick={() => navigate('/me')}
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '12px 20px',
+                            backgroundColor: 'transparent',
+                            color: '#6b7280',
+                            border: 'none',
+                            borderRadius: '8px',
+                            fontSize: '14px',
+                            cursor: 'pointer',
+                            transition: 'color 0.2s'
+                        }}
+                        onMouseOver={(e) => e.target.style.color = '#111827'}
+                        onMouseOut={(e) => e.target.style.color = '#6b7280'}
+                    >
+                        👤 마이
+                    </button>
+                </div>
+            </nav>
+
+            {/* 스크롤바 숨기기 스타일 */}
+            <style jsx>{`
+                .horizontal-scroll::-webkit-scrollbar {
+                    display: none;
+                }
+                .horizontal-scroll {
+                    -ms-overflow-style: none;
+                    scrollbar-width: none;
+                }
+            `}</style>
         </div>
     )
 }

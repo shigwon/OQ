@@ -166,23 +166,79 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">스타일 카테고리를 불러오는 중...</p>
+      <div style={{
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#ffffff',
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+      }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{
+            width: '48px',
+            height: '48px',
+            border: '4px solid #e5e7eb',
+            borderTop: '4px solid #2563eb',
+            borderRadius: '50%',
+            animation: 'spin 1s linear infinite',
+            margin: '0 auto 16px'
+          }}></div>
+          <p style={{
+            color: '#6b7280',
+            fontSize: '16px'
+          }}>스타일 카테고리를 불러오는 중...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-4 px-4">
-      <div className="max-w-lg mx-auto">
-        <div className="text-center mb-6">
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+    <div style={{
+      minHeight: '100vh',
+      backgroundColor: '#ffffff',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    }}>
+      {/* 헤더 */}
+      <header style={{
+        backgroundColor: '#ffffff',
+        borderBottom: '1px solid #e5e7eb',
+        padding: '16px 24px',
+        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
+      }}>
+        <div style={{
+          maxWidth: '1200px',
+          margin: '0 auto',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}>
+          <h1 style={{
+            fontSize: '20px',
+            fontWeight: 'bold',
+            color: '#111827',
+            margin: 0
+          }}>
             {isEditMode ? '스타일 선호도 변경' : '선호하는 스타일을 선택해주세요'}
           </h1>
-          <p className="text-sm text-gray-600">
+        </div>
+      </header>
+
+      {/* 메인 콘텐츠 */}
+      <main style={{
+        maxWidth: '600px',
+        margin: '0 auto',
+        padding: '32px 24px'
+      }}>
+        <div style={{
+          textAlign: 'center',
+          marginBottom: '32px'
+        }}>
+          <p style={{
+            fontSize: '16px',
+            color: '#6b7280',
+            margin: 0
+          }}>
             {isEditMode
               ? '변경하고 싶은 스타일을 선택하고 저장해주세요.'
               : '여러 개의 스타일을 선택할 수 있습니다.'
@@ -191,29 +247,83 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
         </div>
 
         {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-            <p className="text-red-600 text-sm">{error}</p>
+          <div style={{
+            marginBottom: '24px',
+            padding: '16px',
+            backgroundColor: '#fef2f2',
+            border: '1px solid #fecaca',
+            borderRadius: '12px'
+          }}>
+            <p style={{
+              color: '#dc2626',
+              fontSize: '14px',
+              margin: 0
+            }}>{error}</p>
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-3 mb-6">
+        <div style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '16px',
+          marginBottom: '32px'
+        }}>
           {styleCategories.map((category) => (
             <div
               key={category.styleCategoryId}
-              className={`
-                relative cursor-pointer rounded-xl border-2 transition-all duration-200 hover:shadow-lg
-                ${selectedCategories.includes(category.styleCategoryId)
-                  ? 'border-blue-500 bg-gradient-to-br from-blue-50 to-blue-100 shadow-lg'
-                  : 'border-gray-300 bg-white hover:border-gray-400'
-                }
-              `}
+              style={{
+                position: 'relative',
+                cursor: 'pointer',
+                borderRadius: '12px',
+                border: selectedCategories.includes(category.styleCategoryId)
+                  ? '2px solid #2563eb'
+                  : '2px solid #d1d5db',
+                backgroundColor: selectedCategories.includes(category.styleCategoryId)
+                  ? '#eff6ff'
+                  : '#ffffff',
+                boxShadow: selectedCategories.includes(category.styleCategoryId)
+                  ? '0 10px 25px rgba(37, 99, 235, 0.15)'
+                  : '0 1px 3px rgba(0, 0, 0, 0.1)',
+                transition: 'all 0.2s'
+              }}
               onClick={() => handleCategoryToggle(category.styleCategoryId)}
+              onMouseOver={(e) => {
+                if (!selectedCategories.includes(category.styleCategoryId)) {
+                  e.currentTarget.style.borderColor = '#9ca3af';
+                  e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.1)';
+                }
+              }}
+              onMouseOut={(e) => {
+                if (!selectedCategories.includes(category.styleCategoryId)) {
+                  e.currentTarget.style.borderColor = '#d1d5db';
+                  e.currentTarget.style.boxShadow = '0 1px 3px rgba(0, 0, 0, 0.1)';
+                }
+              }}
             >
-              <div className="p-3">
+              <div style={{ padding: '20px' }}>
                 {selectedCategories.includes(category.styleCategoryId) && (
-                  <div className="absolute -top-2 -right-2 z-10">
-                    <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center shadow-lg animate-bounce">
-                      <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
+                  <div style={{
+                    position: 'absolute',
+                    top: '-8px',
+                    right: '-8px',
+                    zIndex: 10
+                  }}>
+                    <div style={{
+                      width: '32px',
+                      height: '32px',
+                      backgroundColor: '#2563eb',
+                      borderRadius: '50%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      boxShadow: '0 10px 25px rgba(0, 0, 0, 0.25)',
+                      animation: 'bounce 1s infinite'
+                    }}>
+                      <svg style={{
+                        width: '20px',
+                        height: '20px',
+                        color: 'white'
+                      }} fill="currentColor" viewBox="0 0 20 20">
                         <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                       </svg>
                     </div>
@@ -221,73 +331,22 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
                 )}
 
                 {category.styleImages && category.styleImages.length > 0 ? (
-                  <div className="mb-3">
-                    {category.styleImages.length > 1 ? (
-                      <div className="relative">
-                        <div className="overflow-x-auto scrollbar-hide">
-                          <div className="flex space-x-3 pb-2">
-                            {category.styleImages.map((image, index) => {
-                              // HTML 엔티티를 디코딩
-                              const decodedUrl = image.imageUrl
-                                .replace(/&amp;/g, '&')
-                                .replace(/&lt;/g, '<')
-                                .replace(/&gt;/g, '>')
-                                .replace(/&quot;/g, '"')
-                                .replace(/&#039;/g, "'");
-
-                              // 무한 루프 방지를 위한 플래그
-                              let errorHandled = false;
-
-                              const handleImageError = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
-                                if (errorHandled) return; // 이미 처리된 경우 무시
-                                errorHandled = true;
-
-                                const target = e.currentTarget as HTMLImageElement;
-                                console.log('이미지 로드 실패:', decodedUrl);
-
-                                // 기본 이미지로 대체 (무한 루프 방지)
-                                target.src = `https://images.unsplash.com/photo-1525507119028-ed4c629a60a3?w=400&h=400&fit=crop`;
-                                target.onerror = null; // 에러 핸들러 제거
-                              };
-
-                              const handleImageLoad = () => {
-                                console.log('이미지 로딩 성공:', decodedUrl);
-                              };
-
-                              return (
-                                <div key={image.styleImageId} className="flex-shrink-0">
-                                  <div
-                                    className={`
-                                      rounded-lg overflow-hidden shadow-md transition-all duration-300
-                                      ${selectedCategories.includes(category.styleCategoryId)
-                                        ? 'brightness-110 ring-2 ring-blue-400'
-                                        : 'hover:scale-105'
-                                      }
-                                    `}
-                                    style={{ width: '128px', height: '128px' }}
-                                  >
-                                    <img
-                                      src={decodedUrl}
-                                      alt={`${category.displayName} ${index + 1}`}
-                                      className="w-full h-full object-cover"
-                                      style={{ width: '128px', height: '128px' }}
-                                      onError={handleImageError}
-                                      onLoad={handleImageLoad}
-                                    />
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                        <div className="text-center mt-2 text-xs text-gray-500">
-                          <span>{category.styleImages.length}개 스타일 ←→</span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="relative">
-                        {(() => {
-                          const singleImageUrl = category.styleImages[0].imageUrl
+                  <div style={{ marginBottom: '16px' }}>
+                    <div style={{ position: 'relative' }}>
+                      <div
+                        className="horizontal-scroll"
+                        style={{
+                          display: 'flex',
+                          gap: '12px',
+                          overflowX: 'auto',
+                          scrollbarWidth: 'none',
+                          msOverflowStyle: 'none',
+                          paddingBottom: '8px'
+                        }}
+                      >
+                        {category.styleImages.map((image, index) => {
+                          // HTML 엔티티를 디코딩
+                          const decodedUrl = image.imageUrl
                             .replace(/&amp;/g, '&')
                             .replace(/&lt;/g, '<')
                             .replace(/&gt;/g, '>')
@@ -295,89 +354,157 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
                             .replace(/&#039;/g, "'");
 
                           // 무한 루프 방지를 위한 플래그
-                          let singleErrorHandled = false;
+                          let errorHandled = false;
 
-                          const handleSingleImageError = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
-                            if (singleErrorHandled) return; // 이미 처리된 경우 무시
-                            singleErrorHandled = true;
+                          const handleImageError = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
+                            if (errorHandled) return; // 이미 처리된 경우 무시
+                            errorHandled = true;
 
                             const target = e.currentTarget as HTMLImageElement;
-                            console.log('이미지 로드 실패:', singleImageUrl);
+                            console.log('이미지 로드 실패:', decodedUrl);
 
                             // 기본 이미지로 대체 (무한 루프 방지)
-                            target.src = 'https://images.unsplash.com/photo-1525507119028-ed4c629a60a3?w=400&h=400&fit=crop';
+                            target.src = `https://images.unsplash.com/photo-1525507119028-ed4c629a60a3?w=400&h=400&fit=crop`;
                             target.onerror = null; // 에러 핸들러 제거
                           };
 
-                          const handleSingleImageLoad = () => {
-                            console.log('이미지 로딩 성공:', singleImageUrl);
+                          const handleImageLoad = () => {
+                            console.log('이미지 로딩 성공:', decodedUrl);
                           };
 
                           return (
-                            <div className="flex justify-center">
+                            <div key={image.styleImageId} style={{
+                              flexShrink: 0,
+                              minWidth: '100px'
+                            }}>
                               <div
-                                className={`
-                                  rounded-lg overflow-hidden shadow-md transition-all duration-300
-                                  ${selectedCategories.includes(category.styleCategoryId)
-                                    ? 'brightness-110 ring-2 ring-blue-400'
-                                    : 'hover:scale-105'
+                                style={{
+                                  width: '100px',
+                                  height: '100px',
+                                  borderRadius: '8px',
+                                  overflow: 'hidden',
+                                  boxShadow: selectedCategories.includes(category.styleCategoryId)
+                                    ? '0 4px 12px rgba(37, 99, 235, 0.3), 0 0 0 2px #3b82f6'
+                                    : '0 2px 8px rgba(0, 0, 0, 0.1)',
+                                  transition: 'all 0.3s',
+                                  filter: selectedCategories.includes(category.styleCategoryId)
+                                    ? 'brightness(1.1)'
+                                    : 'brightness(1)',
+                                  transform: 'scale(1)'
+                                }}
+                                onMouseOver={(e) => {
+                                  if (!selectedCategories.includes(category.styleCategoryId)) {
+                                    e.currentTarget.style.transform = 'scale(1.05)';
                                   }
-                                `}
-                                style={{ width: '128px', height: '128px' }}
+                                }}
+                                onMouseOut={(e) => {
+                                  e.currentTarget.style.transform = 'scale(1)';
+                                }}
                               >
                                 <img
-                                  src={singleImageUrl}
-                                  alt={category.displayName}
-                                  className="w-full h-full object-cover"
-                                  style={{ width: '128px', height: '128px' }}
-                                  onError={handleSingleImageError}
-                                  onLoad={handleSingleImageLoad}
+                                  src={decodedUrl}
+                                  alt={`${category.displayName} ${index + 1}`}
+                                  style={{
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'cover'
+                                  }}
+                                  onError={handleImageError}
+                                  onLoad={handleImageLoad}
                                 />
                               </div>
                             </div>
                           );
-                        })()}
+                        })}
                       </div>
-                    )}
+
+                      {/* 스와이프 힌트 */}
+                      {category.styleImages.length > 1 && (
+                        <div style={{
+                          textAlign: 'center',
+                          marginTop: '8px',
+                          fontSize: '10px',
+                          color: '#9ca3af',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '4px'
+                        }}>
+                          <span>{category.styleImages.length}개 스타일</span>
+                          <span style={{ fontSize: '12px' }}>←→</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 ) : (
-                  <div className="mb-3">
-                    <div className="flex justify-center">
+                  <div style={{ marginBottom: '16px' }}>
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'center'
+                    }}>
                       <div
-                        className="bg-gradient-to-br from-gray-200 to-gray-300 rounded-lg flex items-center justify-center shadow-md"
-                        style={{ width: '128px', height: '128px' }}
+                        style={{
+                          width: '100px',
+                          height: '100px',
+                          background: 'linear-gradient(135deg, #e5e7eb, #d1d5db)',
+                          borderRadius: '8px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)'
+                        }}
                       >
-                        <span className="text-gray-500 text-sm">이미지 없음</span>
+                        <span style={{
+                          color: '#6b7280',
+                          fontSize: '12px'
+                        }}>이미지 없음</span>
                       </div>
                     </div>
                   </div>
                 )}
 
-                <h3 className={`
-                  text-lg font-bold mb-1 text-center
-                  ${selectedCategories.includes(category.styleCategoryId)
-                    ? 'text-blue-700'
-                    : 'text-gray-900'
-                  }
-                `}>
+                <h3 style={{
+                  fontSize: '18px',
+                  fontWeight: 'bold',
+                  marginBottom: '8px',
+                  textAlign: 'center',
+                  color: selectedCategories.includes(category.styleCategoryId)
+                    ? '#1d4ed8'
+                    : '#1f2937'
+                }}>
                   {category.displayName}
                 </h3>
 
                 {category.description && (
-                  <p className={`
-                    text-xs text-center mb-2
-                    ${selectedCategories.includes(category.styleCategoryId)
-                      ? 'text-blue-600 font-medium'
-                      : 'text-gray-600'
-                    }
-                  `}>
+                  <p style={{
+                    fontSize: '12px',
+                    textAlign: 'center',
+                    marginBottom: '12px',
+                    color: selectedCategories.includes(category.styleCategoryId)
+                      ? '#2563eb'
+                      : '#6b7280',
+                    fontWeight: selectedCategories.includes(category.styleCategoryId)
+                      ? '500'
+                      : '400'
+                  }}>
                     {category.description}
                   </p>
                 )}
 
                 {selectedCategories.includes(category.styleCategoryId) && (
-                  <div className="mt-2 text-center">
-                    <span className="inline-block px-2 py-1 bg-blue-500 text-white text-xs font-bold rounded-full">
+                  <div style={{
+                    marginTop: '12px',
+                    textAlign: 'center'
+                  }}>
+                    <span style={{
+                      display: 'inline-block',
+                      padding: '4px 12px',
+                      backgroundColor: '#2563eb',
+                      color: 'white',
+                      fontSize: '12px',
+                      fontWeight: 'bold',
+                      borderRadius: '20px'
+                    }}>
                       선택됨
                     </span>
                   </div>
@@ -387,29 +514,69 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
           ))}
         </div>
 
-        <div className="text-center px-4">
-          <div className="mb-4">
-            <p className="text-sm text-gray-600">
-              선택된 스타일: <span className="font-semibold text-blue-600">{selectedCategories.length}개</span>
+        <div style={{
+          textAlign: 'center',
+          padding: '0 16px'
+        }}>
+          <div style={{ marginBottom: '24px' }}>
+            <p style={{
+              fontSize: '14px',
+              color: '#6b7280'
+            }}>
+              선택된 스타일: <span style={{
+                fontWeight: '600',
+                color: '#2563eb'
+              }}>{selectedCategories.length}개</span>
             </p>
           </div>
 
-          <div className="flex flex-col gap-3">
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px'
+          }}>
             <button
               type="button"
               onClick={handleSubmit}
               disabled={submitting || selectedCategories.length === 0}
-              className={`
-                w-full py-3 rounded-lg font-medium transition-colors
-                ${selectedCategories.length === 0 || submitting
-                  ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                  : 'bg-blue-600 text-white hover:bg-blue-700'
+              style={{
+                width: '100%',
+                padding: '16px',
+                borderRadius: '8px',
+                fontWeight: '600',
+                fontSize: '16px',
+                border: 'none',
+                cursor: selectedCategories.length === 0 || submitting ? 'not-allowed' : 'pointer',
+                backgroundColor: selectedCategories.length === 0 || submitting ? '#d1d5db' : '#2563eb',
+                color: selectedCategories.length === 0 || submitting ? '#9ca3af' : 'white',
+                transition: 'background-color 0.2s'
+              }}
+              onMouseOver={(e) => {
+                if (selectedCategories.length > 0 && !submitting) {
+                  e.target.style.backgroundColor = '#1d4ed8';
                 }
-              `}
+              }}
+              onMouseOut={(e) => {
+                if (selectedCategories.length > 0 && !submitting) {
+                  e.target.style.backgroundColor = '#2563eb';
+                }
+              }}
             >
               {submitting ? (
-                <div className="flex items-center justify-center">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  <div style={{
+                    width: '16px',
+                    height: '16px',
+                    border: '2px solid white',
+                    borderTop: '2px solid transparent',
+                    borderRadius: '50%',
+                    animation: 'spin 1s linear infinite',
+                    marginRight: '8px'
+                  }}></div>
                   저장 중...
                 </div>
               ) : (
@@ -421,14 +588,48 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
               <button
                 type="button"
                 onClick={onSkip}
-                className="w-full py-3 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm"
+                style={{
+                  width: '100%',
+                  padding: '16px',
+                  color: '#6b7280',
+                  border: '1px solid #d1d5db',
+                  borderRadius: '8px',
+                  backgroundColor: 'transparent',
+                  fontSize: '14px',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.2s'
+                }}
+                onMouseOver={(e) => {
+                  e.target.style.backgroundColor = '#f9fafb';
+                }}
+                onMouseOut={(e) => {
+                  e.target.style.backgroundColor = 'transparent';
+                }}
               >
                 나중에 설정하기
               </button>
             )}
           </div>
         </div>
-      </div>
+      </main>
+
+      {/* 애니메이션을 위한 스타일 태그 */}
+      <style jsx>{`
+        @keyframes spin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+        @keyframes bounce {
+          0%, 100% {
+            transform: translateY(-25%);
+            animation-timing-function: cubic-bezier(0.8, 0, 1, 1);
+          }
+          50% {
+            transform: translateY(0);
+            animation-timing-function: cubic-bezier(0, 0, 0.2, 1);
+          }
+        }
+      `}</style>
     </div>
   );
 };
