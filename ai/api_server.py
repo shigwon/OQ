@@ -114,7 +114,7 @@ async def root():
         "version": "1.0.0"
     }
 
-@app.post("/api/auth/login", response_model=RecommendationResponse)
+@app.post("/ai/auth/login", response_model=RecommendationResponse)
 async def login_user(request: UserLoginRequest):
     """사용자 로그인 및 에이전트 초기화"""
     try:
@@ -135,7 +135,7 @@ async def login_user(request: UserLoginRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/api/recommendation", response_model=RecommendationResponse)
+@app.post("/ai/recommendation", response_model=RecommendationResponse)
 async def get_recommendation(request: RecommendationRequest):
     """의류 추천 요청"""
     try:
@@ -162,7 +162,7 @@ async def get_recommendation(request: RecommendationRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"추천 생성 실패: {str(e)}")
 
-@app.get("/api/user/{user_name}/history", response_model=RecommendationResponse)
+@app.get("/ai/user/{user_name}/history", response_model=RecommendationResponse)
 async def get_user_history(user_name: str):
     """사용자 대화 히스토리 조회"""
     try:
@@ -182,7 +182,7 @@ async def get_user_history(user_name: str):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.delete("/api/user/{user_name}/history", response_model=RecommendationResponse)
+@app.delete("/ai/user/{user_name}/history", response_model=RecommendationResponse)
 async def clear_user_history(user_name: str):
     """사용자 대화 히스토리 초기화"""
     try:
@@ -200,7 +200,7 @@ async def clear_user_history(user_name: str):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/api/user/{user_name}/feedback", response_model=RecommendationResponse)
+@app.post("/ai/user/{user_name}/feedback", response_model=RecommendationResponse)
 async def submit_feedback(user_name: str, request: RecommendationRequest):
     """피드백 제출 (재추천을 위한)"""
     try:
@@ -221,7 +221,7 @@ async def submit_feedback(user_name: str, request: RecommendationRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/api/user/{user_name}/selection", response_model=RecommendationResponse)
+@app.post("/ai/user/{user_name}/selection", response_model=RecommendationResponse)
 async def submit_selection(user_name: str, selection_data: Dict[str, Any]):
     """사용자 선택 제출"""
     try:
@@ -246,7 +246,7 @@ async def submit_selection(user_name: str, selection_data: Dict[str, Any]):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.get("/api/health", response_model=Dict[str, str])
+@app.get("/ai/health", response_model=Dict[str, str])
 async def health_check():
     """헬스 체크"""
     return {
@@ -297,14 +297,16 @@ async def general_exception_handler(request, exc):
 
 if __name__ == "__main__":
     import uvicorn
-    
+
+    host = os.getenv("AI_SERVER_HOST", "localhost")
+
     print("의류 추천 AI API 서버 시작")
-    print("API 문서: http://localhost:8000/docs")
-    print("헬스 체크: http://localhost:8000/api/health")
-    
+    print(f"API 문서: http://{host}:8000/docs")
+    print(f"헬스 체크: http://{host}:8000/ai/health")
+
     uvicorn.run(
-        app, 
-        host="0.0.0.0", 
+        app,
+        host="0.0.0.0",
         port=8000,
         log_level="info"
     )
