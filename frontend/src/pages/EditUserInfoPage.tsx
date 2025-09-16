@@ -133,6 +133,7 @@ const EditUserInfoPage = () => {
       setConfirmNewPassword('');
 
       alert('회원정보가 수정되었습니다!');
+      navigate('/me')
     } catch (err: any) {
       console.error('회원정보 수정 오류:', err);
       setError(err.message || '회원정보 수정 실패. 다시 시도해주세요.');
