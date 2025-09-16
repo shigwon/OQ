@@ -52,9 +52,10 @@ const MainPage = () => {
     const [hasStylePreferences, setHasStylePreferences] = useState<boolean | null>(null);
     const [loading, setLoading] = useState(true);
     const [recommendedSets, setRecommendedSets] = useState<RecommendedSet[]>([]);
-    const [profileImage, setProfileImage] = useState<string>('https://oq-bucket-01.s3.ap-northeast-2.amazonaws.com/model-images/model_user-3_1757385613404_252acb72.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20250915T081045Z&X-Amz-SignedHeaders=host&X-Amz-Credential=AKIA5HMEHR4HRSVPNY47%2F20250915%2Fap-northeast-2%2Fs3%2Faws4_request&X-Amz-Expires=3600&X-Amz-Signature=90c66e1a958cf4e26a0fad2c502032016fb2125aad47c6bd7775c8f622134568');
+    const [profileImage, setProfileImage] = useState<string>('');
     const [userStyles, setUserStyles] = useState<UserStylePreference[]>([]);
     const [styleCategories, setStyleCategories] = useState<StyleCategory[]>([]);
+    const [showStyleSelector, setShowStyleSelector] = useState(false);
 
     const BASE_URL = import.meta.env.VITE_API_BASE_URL;
     const accessToken = localStorage.getItem("accessToken");
@@ -73,6 +74,15 @@ const MainPage = () => {
         initializeAuth();
     }, [accessToken, user, initializeFromToken]);
 
+    useEffect(() => {
+        if (user?.modelImg) {
+            setProfileImage(user.modelImg);
+        } else {
+            // 기본 이미지 사용
+            setProfileImage('https://images.unsplash.com/photo-1633332755192-727a05c4013d?w=400&h=400&fit=crop');
+        }
+    }, [user]);
+
     const fetchUserStyles = async () => {
         if (!accessToken) return;
 
@@ -88,93 +98,36 @@ const MainPage = () => {
             if (response.ok) {
                 const styles = await response.json();
                 setUserStyles(styles);
-            } else if (response.status === 403 || response.status === 404) {
-                console.log('사용자 스타일 조회 실패 - 목업 데이터 사용');
-                // 에러시 목업 데이터 사용
-                const mockUserStyles: UserStylePreference[] = [
-                    {
-                        styleCategoryId: 1,
-                        categoryName: 'CASUAL',
-                        displayName: '캐주얼',
-                        description: '편안하고 일상적인 스타일'
-                    },
-                    {
-                        styleCategoryId: 2,
-                        categoryName: 'STREET',
-                        displayName: '스트릿',
-                        description: '개성 있고 트렌디한 스타일'
-                    },
-                    {
-                        styleCategoryId: 6,
-                        categoryName: 'MODERN',
-                        displayName: '모던',
-                        description: '세련되고 현대적인 스타일'
-                    }
-                ];
-                setUserStyles(mockUserStyles);
+            } else {
+                console.error('사용자 스타일 조회 실패:', response.status, response.statusText);
+                setUserStyles([]); // 빈 배열로 설정
             }
         } catch (error) {
             console.error('사용자 스타일 조회 중 오류:', error);
+            setUserStyles([]); // 빈 배열로 설정
         }
     };
 
     const fetchStyleCategories = async () => {
         try {
-            const response = await fetch('/api/styles/categories');
+            const response = await fetch('/api/styles/categories', {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+                },
+            });
+
             if (response.ok) {
                 const categories = await response.json();
                 setStyleCategories(categories);
-            } else if (response.status === 403) {
-                console.log('스타일 카테고리 API 권한 오류 - 목업 데이터 사용');
-                // 403 에러시 목업 데이터 사용
-                const mockCategories: StyleCategory[] = [
-                    {
-                        styleCategoryId: 1,
-                        categoryName: 'CASUAL',
-                        displayName: '캐주얼',
-                        description: '편안하고 일상적인 스타일',
-                        isActive: true,
-                        styleImages: [{
-                            styleImageId: 1,
-                            imageUrl: 'https://images.unsplash.com/photo-1525507119028-ed4c629a60a3?w=400&h=400&fit=crop',
-                            imageName: '캐주얼 스타일',
-                            description: '편안한 일상 룩',
-                            displayOrder: 0
-                        }]
-                    },
-                    {
-                        styleCategoryId: 2,
-                        categoryName: 'STREET',
-                        displayName: '스트릿',
-                        description: '개성 있고 트렌디한 스타일',
-                        isActive: true,
-                        styleImages: [{
-                            styleImageId: 2,
-                            imageUrl: 'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=400&h=400&fit=crop',
-                            imageName: '스트릿 스타일',
-                            description: '트렌디한 스트릿 룩',
-                            displayOrder: 0
-                        }]
-                    },
-                    {
-                        styleCategoryId: 6,
-                        categoryName: 'MODERN',
-                        displayName: '모던',
-                        description: '세련되고 현대적인 스타일',
-                        isActive: true,
-                        styleImages: [{
-                            styleImageId: 6,
-                            imageUrl: 'https://images.unsplash.com/photo-1490578474895-699cd4e2cf59?w=400&h=400&fit=crop',
-                            imageName: '모던 스타일',
-                            description: '세련된 모던 룩',
-                            displayOrder: 0
-                        }]
-                    }
-                ];
-                setStyleCategories(mockCategories);
+            } else {
+                console.error('스타일 카테고리 API 호출 실패:', response.status, response.statusText);
+                throw new Error(`API 호출 실패: ${response.status}`);
             }
         } catch (error) {
             console.error('스타일 카테고리 조회 중 오류:', error);
+            setStyleCategories([]); // 빈 배열로 설정
         }
     };
 
@@ -287,14 +240,20 @@ const MainPage = () => {
 
     const handleStyleSelectionComplete = (selectedCategories: number[]) => {
         console.log('스타일 선택 완료:', selectedCategories);
-        setHasStylePreferences(true);
-        // 스타일 선택 완료 후 안내 메시지
-        alert('스타일 선호도가 저장되었습니다! 언제든지 내 정보 페이지에서 변경할 수 있습니다.');
+        setShowStyleSelector(false);
+        // 스타일 선택 완료 후 다시 로드
+        fetchUserStyles();
+        alert('스타일 선호도가 저장되었습니다!');
     };
 
     const handleSkipStyleSelection = () => {
-        setHasStylePreferences(true);
+        setShowStyleSelector(false);
     };
+
+    const handleOpenStyleSelector = () => {
+        setShowStyleSelector(true);
+    };
+
 
     const handleLogOut = async () => {
     try {
@@ -332,14 +291,15 @@ const MainPage = () => {
         );
     }
 
-    if (accessToken && hasStylePreferences === false) {
+    if (showStyleSelector) {
         return (
-            <StyleCategorySelector 
+            <StyleCategorySelector
                 onComplete={handleStyleSelectionComplete}
                 onSkip={handleSkipStyleSelection}
             />
         );
     }
+
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
@@ -363,16 +323,95 @@ const MainPage = () => {
                                 관리자 페이지
                             </button>
                         )}
+                        <button
+                            type="button"
+                            onClick={handleLogOut}
+                            className="px-4 py-2 text-sm font-medium text-white bg-red-700 rounded-md hover:bg-red-800 transition-colors"
+                        >
+                            로그아웃
+                        </button>
                     </div>
                 </div>
 
-            {user && user.role === 'admin' && (
-              <button type="button" onClick={handleAdminPage} className="px-4 py-2 text-sm font-medium text-white bg-red-500 rounded-md hover:bg-red-600">관리자 페이지</button>
-            )}
-          </div>
-          <div className="flex items-center space-x-2">
-            <button type="button" onClick={handleLogOut} className="px-4 py-2 text-sm font-medium text-white bg-red-700 rounded-md hover:bg-red-700">로그아웃</button>
-          </div>
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                    <div className="lg:col-span-3">
+                        <div className="bg-white rounded-xl shadow-lg p-6">
+                            <div className="text-center">
+                                <img
+                                    alt="프로필 이미지"
+                                    className="w-48 h-48 rounded-full object-cover border-4 border-gray-200 mx-auto mb-4 shadow-md"
+                                    src={profileImage}
+                                />
+                                <h2 className="text-xl font-semibold text-gray-800 mb-2">
+                                    {user?.name || '사용자'}
+                                </h2>
+                                <p className="text-gray-600 text-sm">
+                                    {user?.email || 'user@example.com'}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="lg:col-span-9">
+                        <div className="bg-white rounded-xl shadow-lg p-8">
+                            <h2 className="text-2xl font-bold text-gray-800 mb-6">내 스타일 선호도</h2>
+
+                            {userStyles.length > 0 ? (
+                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                                    {userStyles.map((style) => {
+                                        const category = styleCategories.find(cat => cat.styleCategoryId === style.styleCategoryId);
+                                        const image = category?.styleImages?.[0];
+
+                                        return (
+                                            <div key={style.styleCategoryId} className="group">
+                                                <div className="relative overflow-hidden rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300">
+                                                    {image ? (
+                                                        <img
+                                                            src={image.imageUrl}
+                                                            alt={style.displayName}
+                                                            className="w-full h-48 object-cover group-hover:scale-110 transition-transform duration-300"
+                                                        />
+                                                    ) : (
+                                                        <div className="w-full h-48 bg-gradient-to-br from-gray-200 to-gray-300 flex items-center justify-center">
+                                                            <span className="text-gray-500 text-lg font-medium">{style.displayName}</span>
+                                                        </div>
+                                                    )}
+                                                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                                                        <div className="absolute bottom-0 left-0 right-0 p-4 text-white">
+                                                            <h3 className="font-bold text-lg">{style.displayName}</h3>
+                                                            <p className="text-sm opacity-90">{style.description}</p>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <div className="text-center py-8">
+                                    <p className="text-gray-500">선호하는 스타일을 설정해주세요.</p>
+                                    <button
+                                        onClick={handleOpenStyleSelector}
+                                        className="mt-4 px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+                                    >
+                                        스타일 설정하기
+                                    </button>
+                                </div>
+                            )}
+
+                            <div className="text-center mt-8 pt-8 border-t border-gray-200">
+                                <button
+                                    onClick={() => navigate('/chat')}
+                                    className="px-8 py-3 bg-gradient-to-r from-purple-500 to-blue-500 text-white font-semibold rounded-lg hover:from-purple-600 hover:to-blue-600 transition-all duration-300 transform hover:scale-105 shadow-lg"
+                                >
+                                    🤖 스타일 추천받기
+                                </button>
+                                <p className="text-sm text-gray-400 mt-2">AI 에이전트와 대화하며 개인 맞춤 스타일을 추천받아보세요</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     )
 }
