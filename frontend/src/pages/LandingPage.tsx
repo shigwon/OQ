@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 const LandingPage = () => {
-    const PageName = '여기는 설문조사 페이지 입니다.'
+    const PageName = '여기는 랜딩 페이지 입니다.'
     const navigate = useNavigate();
     const handleSignUpPage = () => {
       navigate('/signup')

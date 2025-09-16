@@ -26,7 +26,13 @@ app = FastAPI(
 # CORS 설정 (프론트엔드 통신 허용)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # 실제 배포시에는 특정 도메인으로 제한
+    allow_origins=[
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:5173",
+        "*"
+    ],  # 프론트엔드 개발 서버 포트들
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

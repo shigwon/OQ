@@ -58,18 +58,68 @@ class ClothingRecommendationAgent:
             raise ValueError(f"사용자 '{user_name}'를 데이터베이스에서 찾을 수 없습니다.")
     
     def _authenticate_user(self, user_name: str) -> bool:
-        """데이터베이스에서 사용자 인증"""
-        if not self.db.connect():
-            print("데이터베이스 연결 실패")
-            return False
-        
-        user = self.db.get_user_by_name(user_name)
-        if user:
-            self.user_info = user
-            print(f"사용자 인증 성공: {user['name']}")
+        """임시 샘플 사용자 데이터로 인증 (데이터베이스 없이 작동)"""
+        # 샘플 사용자 데이터
+        sample_users = {
+            '김철수': {
+                'user_id': 1,
+                'username': 'john_doe',
+                'name': '김철수',
+                'gender': 'male',
+                'age': 28,
+                'address': '서울특별시 강남구 역삼동',
+                'city': 'Seoul',
+                'email': 'john@example.com'
+            },
+            '이영희': {
+                'user_id': 2,
+                'username': 'jane_smith',
+                'name': '이영희',
+                'gender': 'female',
+                'age': 25,
+                'address': '부산광역시 해운대구 우동',
+                'city': 'Busan',
+                'email': 'jane@example.com'
+            },
+            '박민수': {
+                'user_id': 3,
+                'username': 'user_test',
+                'name': '박민수',
+                'gender': 'male',
+                'age': 32,
+                'address': '대구광역시 중구 동성로',
+                'city': 'Daegu',
+                'email': 'park@example.com'
+            },
+            '신준호': {
+                'user_id': 4,
+                'username': 'shin_junho',
+                'name': '신준호',
+                'gender': 'male',
+                'age': 26,
+                'address': '서울특별시 서초구',
+                'city': 'Seoul',
+                'email': 'shin@example.com'
+            },
+            '테스트': {
+                'user_id': 5,
+                'username': 'test_user',
+                'name': '테스트',
+                'gender': 'male',
+                'age': 25,
+                'address': '서울특별시 강남구',
+                'city': 'Seoul',
+                'email': 'test@example.com'
+            }
+        }
+
+        if user_name in sample_users:
+            self.user_info = sample_users[user_name]
+            print(f"사용자 인증 성공: {user_name}")
             return True
         else:
             print(f"사용자 '{user_name}'를 찾을 수 없습니다.")
+            print(f"사용 가능한 사용자: {list(sample_users.keys())}")
             return False
     
     def _create_workflow(self):
