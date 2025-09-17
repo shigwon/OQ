@@ -148,7 +148,12 @@ pipeline {
             docker compose build --no-cache frontend
             docker compose build backend ai
 
-            docker compose up -d
+            # Frontend 컨테이너 실행 후 파일 복사 완료까지 대기
+            echo "[INFO] Frontend 파일 복사 중..."
+            docker compose run --rm frontend
+
+            # Backend, AI 서비스만 백그라운드 실행
+            docker compose up -d backend ai
 
             echo "[INFO] 서비스 상태:"
             docker compose ps
@@ -163,7 +168,11 @@ pipeline {
             docker compose build --quiet --no-cache frontend
             docker compose build --quiet backend ai
 
-            docker compose up -d --quiet-pull
+            # Frontend 파일 복사 (조용히)
+            docker compose run --rm frontend > /dev/null 2>&1
+
+            # Backend, AI 서비스만 백그라운드 실행
+            docker compose up -d --quiet-pull backend ai
 
             sleep 3
             echo "[INFO] 앱 배포 완료"
