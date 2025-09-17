@@ -37,38 +37,14 @@ services:
     build:
       context: ../frontend
       dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-api}
     container_name: oq-frontend
     volumes:
       - frontend_dist:/usr/share/nginx/html
     networks:
       - oq-network
 
-  nginx:
-    build:
-      context: ./nginx
-      dockerfile: Dockerfile
-      args:
-        ENV: ${ENVIRONMENT:-prod}
-    container_name: oq-nginx
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - frontend_dist:/usr/share/nginx/html
-      - /etc/letsencrypt:/etc/letsencrypt
-    depends_on:
-      backend:
-        condition: service_healthy
-      frontend:
-        condition: service_started
-    networks:
-      - oq-network
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/"]
-      interval: 5s
-      timeout: 3s
-      retries: 3
 
   ai:
     build:
@@ -96,6 +72,8 @@ services:
 
 volumes:
   frontend_dist:
+    external: true
+    name: oq_frontend_dist
 
 networks:
   oq-network:
