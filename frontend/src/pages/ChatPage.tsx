@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import useAuthStore from '../stores/authStore';
+import ClothingRecommendationModal from '../components/ClothingRecommendationModal';
 
 interface ChatMessage {
   id: string;
@@ -14,10 +15,27 @@ interface RecommendationResponse {
   data?: any;
 }
 
+interface ClothingItem {
+  category: string;
+  item: string;
+  color: string;
+  material: string;
+}
+
+interface ClothingRecommendation {
+  title: string;
+  description: string;
+  items: ClothingItem[];
+  styling_tips: string;
+  tpo_reason?: string;
+}
+
 function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [recommendations, setRecommendations] = useState<ClothingRecommendation[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { user } = useAuthStore();
 
@@ -26,6 +44,122 @@ function ChatPage() {
   };
 
   useEffect(scrollToBottom, [messages]);
+
+  const extractRecommendationsFromMessage = (message: string): ClothingRecommendation[] | null => {
+    try {
+      if (message.includes('추천 코디') || message.includes('구성 아이템')) {
+        const recommendations: ClothingRecommendation[] = [];
+
+        // 숫자로 시작하는 섹션들을 찾기
+        const numberSections = message.split(/(?=\d+\.\s+[^\n]+)/);
+
+        for (let i = 1; i < numberSections.length; i++) {
+          const section = numberSections[i];
+
+          // 제목 추출 (숫자. 제목 형태)
+          const titleMatch = section.match(/^\d+\.\s+([^\n]+)/);
+          const title = titleMatch ? titleMatch[1].trim() : `추천 ${i}`;
+
+          // 설명 추출 (제목 다음 줄)
+          const lines = section.split('\n').filter(line => line.trim());
+          const description = lines.length > 1 ? lines[1].trim() : '';
+
+          // 아이템 추출
+          const items: ClothingItem[] = [];
+          const itemMatches = section.matchAll(/• ([^:]+):\s*([^(]+)\s*\(([^,]+),\s*([^)]+)\)/g);
+
+          for (const match of itemMatches) {
+            items.push({
+              category: match[1].trim(),
+              item: match[2].trim(),
+              color: match[3].trim(),
+              material: match[4].trim()
+            });
+          }
+
+          // 스타일링 팁 추출
+          const stylingTipsMatch = section.match(/스타일링 팁[:\s]*([^\n*]+)/);
+          const styling_tips = stylingTipsMatch ? stylingTipsMatch[1].trim() : '';
+
+          // TPO 적합성 추출
+          const tpoReasonMatch = section.match(/TPO 적합성[:\s]*([^\n*]+)/);
+          const tpo_reason = tpoReasonMatch ? tpoReasonMatch[1].trim() : '';
+
+          if (items.length > 0) {
+            recommendations.push({
+              title,
+              description,
+              items,
+              styling_tips,
+              tpo_reason
+            });
+          }
+        }
+
+        console.log('파싱된 추천 정보:', recommendations);
+        return recommendations.length > 0 ? recommendations : null;
+      }
+      return null;
+    } catch (error) {
+      console.error('추천 정보 추출 실패:', error);
+      return null;
+    }
+  };
+
+  const isClothingRecommendation = (message: string): boolean => {
+    const recommendationKeywords = [
+      '추천 코디',
+      'TPO 기반 맞춤 추천',
+      '구성 아이템',
+      '스타일링 팁',
+      '피드백 반영 맞춤 추천',
+      '옷을 추천해드리겠습니다',
+      '추천해드리겠습니다'
+    ];
+
+    return recommendationKeywords.some(keyword => message.includes(keyword));
+  };
+
+  const handleRecommendationClick = (message: string) => {
+    console.log('옷 추천 버튼 클릭됨');
+    console.log('메시지 내용:', message);
+
+    const extracted = extractRecommendationsFromMessage(message);
+    console.log('추출된 추천 정보:', extracted);
+
+    if (extracted) {
+      setRecommendations(extracted);
+      setIsModalOpen(true);
+      console.log('모달 열기 시도');
+    } else {
+      console.log('추천 정보 추출 실패, 테스트 데이터로 모달 열기');
+      // 테스트 데이터로 모달 열기
+      const testRecommendations: ClothingRecommendation[] = [
+        {
+          title: "테스트 추천 1",
+          description: "테스트용 추천입니다",
+          items: [
+            {
+              category: "상의",
+              item: "화이트 셔츠",
+              color: "화이트",
+              material: "면"
+            },
+            {
+              category: "하의",
+              item: "네이비 슬랙스",
+              color: "네이비",
+              material: "울"
+            }
+          ],
+          styling_tips: "깔끔하고 단정한 스타일",
+          tpo_reason: "비즈니스 상황에 적합"
+        }
+      ];
+      setRecommendations(testRecommendations);
+      setIsModalOpen(true);
+    }
+  };
 
   const sendMessage = async () => {
     if (!inputMessage.trim() || isLoading) return;
@@ -102,8 +236,6 @@ function ChatPage() {
 
               if (data.content) {
                 fullMessage += data.content;
-                console.log('Received chunk:', data.content); // 디버깅용
-                console.log('Full message so far:', fullMessage); // 디버깅용
                 // 메시지 업데이트
                 setMessages(prev =>
                   prev.map(msg =>
@@ -116,8 +248,6 @@ function ChatPage() {
 
               if (data.done) {
                 // 스트리밍 완료 후 최종 HTML 처리
-                console.log('스트리밍 완료! 최종 메시지:', fullMessage); // 디버깅용
-
                 const processedMessage = fullMessage
                   // 1. 먼저 완전한 ** 패턴들을 임시로 마킹
                   .replace(/\*\*([^*\n]+)\*\*/g, '||BOLD_START||$1||BOLD_END||')
@@ -131,8 +261,6 @@ function ChatPage() {
 
                   // 4. 임시 마킹을 실제 HTML로 변환
                   .replace(/\|\|BOLD_START\|\|(.*?)\|\|BOLD_END\|\|/g, '<strong>$1</strong>');
-
-                console.log('처리된 메시지:', processedMessage); // 디버깅용
 
                 setMessages(prev =>
                   prev.map(msg =>
@@ -406,6 +534,37 @@ function ChatPage() {
                           .replace(/(<br\s?\/?>\s*){2,}/g, '<br />')
                       }}
                     />
+
+                    {message.sender === 'ai' && isClothingRecommendation(message.message) && (
+                      <div style={{ marginTop: '12px' }}>
+                        <button
+                          onClick={() => handleRecommendationClick(message.message)}
+                          style={{
+                            backgroundColor: '#ff6b35',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '8px',
+                            padding: '8px 16px',
+                            fontSize: '12px',
+                            fontWeight: '500',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            transition: 'background-color 0.2s'
+                          }}
+                          onMouseOver={(e) => {
+                            e.currentTarget.style.backgroundColor = '#e55a2b';
+                          }}
+                          onMouseOut={(e) => {
+                            e.currentTarget.style.backgroundColor = '#ff6b35';
+                          }}
+                        >
+                          👗 옷 추천 보기
+                        </button>
+                      </div>
+                    )}
+
                     <p style={{
                       margin: '8px 0 0 0',
                       fontSize: '11px',
@@ -478,6 +637,12 @@ function ChatPage() {
           </p>
         </div>
       </main>
+
+      <ClothingRecommendationModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        recommendations={recommendations}
+      />
 
       <style>{`
         @keyframes pulse {
