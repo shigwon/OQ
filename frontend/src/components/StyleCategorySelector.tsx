@@ -553,12 +553,12 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
               }}
               onMouseOver={(e) => {
                 if (selectedCategories.length > 0 && !submitting) {
-                  e.target.style.backgroundColor = '#1d4ed8';
+                  (e.target as HTMLElement).style.backgroundColor = '#1d4ed8';
                 }
               }}
               onMouseOut={(e) => {
                 if (selectedCategories.length > 0 && !submitting) {
-                  e.target.style.backgroundColor = '#2563eb';
+                  (e.target as HTMLElement).style.backgroundColor = '#2563eb';
                 }
               }}
             >
@@ -600,10 +600,10 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
                   transition: 'background-color 0.2s'
                 }}
                 onMouseOver={(e) => {
-                  e.target.style.backgroundColor = '#f9fafb';
+                  (e.target as HTMLElement).style.backgroundColor = '#f9fafb';
                 }}
                 onMouseOut={(e) => {
-                  e.target.style.backgroundColor = 'transparent';
+                  (e.target as HTMLElement).style.backgroundColor = 'transparent';
                 }}
               >
                 나중에 설정하기
@@ -614,7 +614,7 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
       </main>
 
       {/* 애니메이션을 위한 스타일 태그 */}
-      <style jsx>{`
+      <style>{`
         @keyframes spin {
           0% { transform: rotate(0deg); }
           100% { transform: rotate(360deg); }

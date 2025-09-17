@@ -359,8 +359,8 @@ const MainPage = () => {
                             cursor: 'pointer',
                             transition: 'background-color 0.2s'
                         }}
-                        onMouseOver={(e) => e.target.style.backgroundColor = '#374151'}
-                        onMouseOut={(e) => e.target.style.backgroundColor = '#1f2937'}
+                        onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#374151'}
+                        onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#1f2937'}
                     >
                         메뉴
                     </button>
@@ -475,8 +475,8 @@ const MainPage = () => {
                                         cursor: 'pointer',
                                         fontSize: '14px'
                                     }}
-                                    onMouseOver={(e) => e.target.style.backgroundColor = '#f9fafb'}
-                                    onMouseOut={(e) => e.target.style.backgroundColor = 'transparent'}
+                                    onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
+                                    onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
                                 >
                                     👤 내 프로필
                                 </button>
@@ -496,8 +496,8 @@ const MainPage = () => {
                                         cursor: 'pointer',
                                         fontSize: '14px'
                                     }}
-                                    onMouseOver={(e) => e.target.style.backgroundColor = '#f9fafb'}
-                                    onMouseOut={(e) => e.target.style.backgroundColor = 'transparent'}
+                                    onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
+                                    onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
                                 >
                                     🎨 스타일 설정
                                 </button>
@@ -517,8 +517,8 @@ const MainPage = () => {
                                         cursor: 'pointer',
                                         fontSize: '14px'
                                     }}
-                                    onMouseOver={(e) => e.target.style.backgroundColor = '#f9fafb'}
-                                    onMouseOut={(e) => e.target.style.backgroundColor = 'transparent'}
+                                    onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
+                                    onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
                                 >
                                     🤖 AI 스타일 추천
                                 </button>
@@ -540,8 +540,8 @@ const MainPage = () => {
                                             fontSize: '14px',
                                             color: '#dc2626'
                                         }}
-                                        onMouseOver={(e) => e.target.style.backgroundColor = '#fef2f2'}
-                                        onMouseOut={(e) => e.target.style.backgroundColor = 'transparent'}
+                                        onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#fef2f2'}
+                                        onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
                                     >
                                         ⚙️ 관리자 페이지
                                     </button>
@@ -773,14 +773,14 @@ const MainPage = () => {
                                             }}
                                             onMouseOver={(e) => {
                                                 if (selectedSet?.id !== set.id) {
-                                                    e.target.style.backgroundColor = '#2563eb';
-                                                    e.target.style.color = 'white';
+                                                    (e.target as HTMLElement).style.backgroundColor = '#2563eb';
+                                                    (e.target as HTMLElement).style.color = 'white';
                                                 }
                                             }}
                                             onMouseOut={(e) => {
                                                 if (selectedSet?.id !== set.id) {
-                                                    e.target.style.backgroundColor = 'white';
-                                                    e.target.style.color = '#2563eb';
+                                                    (e.target as HTMLElement).style.backgroundColor = 'white';
+                                                    (e.target as HTMLElement).style.color = '#2563eb';
                                                 }
                                             }}
                                         >
@@ -1089,8 +1089,8 @@ const MainPage = () => {
                                     cursor: 'pointer',
                                     transition: 'background-color 0.2s'
                                 }}
-                                onMouseOver={(e) => e.target.style.backgroundColor = '#e5e7eb'}
-                                onMouseOut={(e) => e.target.style.backgroundColor = '#f3f4f6'}
+                                onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#e5e7eb'}
+                                onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#f3f4f6'}
                             >
                                 초기화
                             </button>
@@ -1111,8 +1111,8 @@ const MainPage = () => {
                                         cursor: 'pointer',
                                         transition: 'background-color 0.2s'
                                     }}
-                                    onMouseOver={(e) => e.target.style.backgroundColor = '#1d4ed8'}
-                                    onMouseOut={(e) => e.target.style.backgroundColor = '#2563eb'}
+                                    onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#1d4ed8'}
+                                    onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#2563eb'}
                                 >
                                     세트 저장
                                 </button>
@@ -1153,8 +1153,8 @@ const MainPage = () => {
                             cursor: 'pointer',
                             transition: 'transform 0.2s'
                         }}
-                        onMouseOver={(e) => e.target.style.transform = 'translateY(-2px)'}
-                        onMouseOut={(e) => e.target.style.transform = 'translateY(0)'}
+                        onMouseOver={(e) => (e.target as HTMLElement).style.transform = 'translateY(-2px)'}
+                        onMouseOut={(e) => (e.target as HTMLElement).style.transform = 'translateY(0)'}
                     >
                         지금 추천받기
                     </button>
@@ -1190,8 +1190,8 @@ const MainPage = () => {
                                             transition: 'box-shadow 0.3s',
                                             cursor: 'pointer'
                                         }}
-                                        onMouseOver={(e) => e.target.style.boxShadow = '0 10px 25px rgba(0, 0, 0, 0.1)'}
-                                        onMouseOut={(e) => e.target.style.boxShadow = 'none'}
+                                        onMouseOver={(e) => (e.target as HTMLElement).style.boxShadow = '0 10px 25px rgba(0, 0, 0, 0.1)'}
+                                        onMouseOut={(e) => (e.target as HTMLElement).style.boxShadow = 'none'}
                                     >
                                         <div style={{ aspectRatio: '1' }}>
                                             {image ? (
@@ -1305,8 +1305,8 @@ const MainPage = () => {
                                     overflow: 'hidden',
                                     transition: 'box-shadow 0.3s'
                                 }}
-                                onMouseOver={(e) => e.target.style.boxShadow = '0 10px 25px rgba(0, 0, 0, 0.1)'}
-                                onMouseOut={(e) => e.target.style.boxShadow = 'none'}
+                                onMouseOver={(e) => (e.target as HTMLElement).style.boxShadow = '0 10px 25px rgba(0, 0, 0, 0.1)'}
+                                onMouseOut={(e) => (e.target as HTMLElement).style.boxShadow = 'none'}
                             >
                                 <div style={{
                                     padding: '20px',
@@ -1434,8 +1434,8 @@ const MainPage = () => {
                         cursor: 'pointer',
                         transition: 'color 0.2s'
                     }}
-                    onMouseOver={(e) => e.target.style.color = '#111827'}
-                    onMouseOut={(e) => e.target.style.color = '#6b7280'}
+                    onMouseOver={(e) => (e.target as HTMLElement).style.color = '#111827'}
+                    onMouseOut={(e) => (e.target as HTMLElement).style.color = '#6b7280'}
                     >
                         🔍 검색
                     </button>
@@ -1453,8 +1453,8 @@ const MainPage = () => {
                         cursor: 'pointer',
                         transition: 'color 0.2s'
                     }}
-                    onMouseOver={(e) => e.target.style.color = '#111827'}
-                    onMouseOut={(e) => e.target.style.color = '#6b7280'}
+                    onMouseOver={(e) => (e.target as HTMLElement).style.color = '#111827'}
+                    onMouseOut={(e) => (e.target as HTMLElement).style.color = '#6b7280'}
                     >
                         ❤️ 찜
                     </button>
@@ -1474,8 +1474,8 @@ const MainPage = () => {
                             cursor: 'pointer',
                             transition: 'color 0.2s'
                         }}
-                        onMouseOver={(e) => e.target.style.color = '#111827'}
-                        onMouseOut={(e) => e.target.style.color = '#6b7280'}
+                        onMouseOver={(e) => (e.target as HTMLElement).style.color = '#111827'}
+                        onMouseOut={(e) => (e.target as HTMLElement).style.color = '#6b7280'}
                     >
                         👤 마이
                     </button>
