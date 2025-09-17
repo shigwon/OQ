@@ -46,7 +46,8 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
     font-feature-settings: "rlig" 1, "calt" 1;
   }
 }
@@ -63,55 +64,56 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  @apply bg-white dark:bg-dark-bg;
+  background-color: white;
 }
 
 #root {
-  @apply min-h-screen w-full;
+  min-height: 100vh;
+  width: 100%;
 }
 
 /* 커스텀 유틸리티 클래스들 */
 @layer components {
   /* 모바일 패션앱 스타일 버튼 */
   .btn-primary {
-    @apply bg-black dark:bg-white text-white dark:text-black font-medium py-4 px-8 rounded-2xl transition-all duration-200 active:scale-95 hover:shadow-lg;
+    @apply bg-black text-white font-medium py-4 px-8 rounded-2xl transition-all duration-200 active:scale-95 hover:shadow-lg;
   }
 
   .btn-secondary {
-    @apply bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 font-medium py-4 px-8 rounded-2xl transition-all duration-200 active:scale-95 hover:bg-gray-200 dark:hover:bg-gray-700;
+    @apply bg-gray-100 text-gray-900 font-medium py-4 px-8 rounded-2xl transition-all duration-200 active:scale-95 hover:bg-gray-200;
   }
 
   .btn-outline {
-    @apply border-2 border-gray-900 dark:border-gray-100 text-gray-900 dark:text-gray-100 font-medium py-4 px-8 rounded-2xl transition-all duration-200 active:scale-95 hover:bg-gray-900 hover:text-white dark:hover:bg-gray-100 dark:hover:text-black;
+    @apply border-2 border-gray-900 text-gray-900 font-medium py-4 px-8 rounded-2xl transition-all duration-200 active:scale-95 hover:bg-gray-900 hover:text-white;
   }
 
   /* 카드 스타일 */
   .card {
-    @apply bg-white dark:bg-dark-card rounded-3xl p-4 shadow-sm border border-gray-100 dark:border-dark-border;
+    @apply bg-white rounded-3xl p-4 shadow-sm border border-gray-100;
   }
 
   .card-hover {
-    @apply card hover:shadow-lg transition-shadow duration-300 cursor-pointer;
+    @apply bg-white rounded-3xl p-4 shadow-sm border border-gray-100 hover:shadow-lg transition-shadow duration-300 cursor-pointer;
   }
 
   /* 입력 필드 스타일 */
   .input-field {
-    @apply w-full px-4 py-3 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-black dark:focus:ring-white focus:border-transparent transition-all duration-200;
+    @apply w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent transition-all duration-200;
   }
 
   /* 네비게이션 바 */
   .navbar {
-    @apply fixed bottom-0 left-0 right-0 bg-white/80 dark:bg-dark-surface/80 backdrop-blur-lg border-t border-gray-100 dark:border-dark-border px-4 py-2 z-50;
+    @apply fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-lg border-t border-gray-100 px-4 py-2 z-50;
   }
 
   /* 헤더 */
   .header {
-    @apply sticky top-0 bg-white/80 dark:bg-dark-bg/80 backdrop-blur-lg border-b border-gray-100 dark:border-dark-border px-4 py-3 z-40;
+    @apply sticky top-0 bg-white/80 backdrop-blur-lg border-b border-gray-100 px-4 py-3 z-40;
   }
 
   /* 이미지 컨테이너 */
   .image-container {
-    @apply relative overflow-hidden rounded-2xl bg-gray-100 dark:bg-gray-800;
+    @apply relative overflow-hidden rounded-2xl bg-gray-100;
   }
 
   /* 그리드 레이아웃 */
@@ -129,11 +131,11 @@ body {
   }
 
   .text-body {
-    @apply text-sm sm:text-base text-gray-600 dark:text-gray-400;
+    @apply text-sm sm:text-base text-gray-600;
   }
 
   .text-caption {
-    @apply text-xs sm:text-sm text-gray-500 dark:text-gray-500;
+    @apply text-xs sm:text-sm text-gray-500;
   }
 }
 
@@ -193,11 +195,11 @@ body {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  @apply bg-gray-300 dark:bg-gray-600 rounded-full;
+  @apply bg-gray-300 rounded-full;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  @apply bg-gray-400 dark:bg-gray-500;
+  @apply bg-gray-400;
 }
 
 /* 안전 영역 패딩 (모바일 노치 대응) */

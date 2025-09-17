@@ -16,6 +16,7 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Slf4j
@@ -123,26 +124,24 @@ public class EmailService {
     @Async
     public void resendVerificationCode(String email) {
         log.info("이메일 인증 코드 재발송: email = {}", email);
-        
+
         // 기존 미인증 코드가 있는지 확인
-        Optional<EmailVerification> existingVerification = 
+        List<EmailVerification> existingVerifications =
                 emailVerificationRepository.findByEmailAndVerifiedFalse(email);
-        
-        if (existingVerification.isPresent()) {
-            EmailVerification verification = existingVerification.get();
-            
+
+        if (!existingVerifications.isEmpty()) {
+            // 가장 최근 것 선택
+            EmailVerification verification = existingVerifications.get(0);
+
             // 만료되지 않은 코드가 있으면 재발송
             if (!verification.isExpired()) {
                 sendVerificationEmail(email, verification.getVerificationCode());
                 log.info("기존 인증 코드 재발송 완료: email = {}", email);
                 return;
-            } else {
-                // 만료된 코드 삭제
-                emailVerificationRepository.delete(verification);
             }
         }
-        
-        // 새로운 인증 코드 발송
+
+        // 새로운 인증 코드 발송 (기존 코드들은 deleteExistingUnverifiedCode에서 삭제됨)
         sendVerificationEmailByEmail(email);
     }
     
@@ -361,12 +360,11 @@ public class EmailService {
      * 기존 미인증 코드 삭제
      */
     private void deleteExistingUnverifiedCode(String email) {
-        Optional<EmailVerification> existingVerification = 
-                emailVerificationRepository.findByEmailAndVerifiedFalse(email);
-        
-        existingVerification.ifPresent(verification -> {
-            emailVerificationRepository.delete(verification);
+        try {
+            emailVerificationRepository.deleteByEmailAndVerifiedFalse(email);
             log.debug("기존 미인증 코드 삭제 완료: email = {}", email);
-        });
+        } catch (Exception e) {
+            log.warn("기존 미인증 코드 삭제 중 오류 발생: email = {}, error = {}", email, e.getMessage());
+        }
     }
 }

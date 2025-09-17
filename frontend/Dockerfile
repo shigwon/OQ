@@ -18,5 +18,5 @@ RUN mkdir -p /usr/share/nginx/html /app/dist
 WORKDIR /app
 # 빌드 결과물을 임시 위치에 복사
 COPY --from=build /app/dist/ ./dist/
-# 시작시 빌드 결과물을 볼륨에 복사 후 컨테이너 유지
-CMD ["sh", "-c", "rsync -av /app/dist/ /usr/share/nginx/html/ && tail -f /dev/null"]
+# 시작시 볼륨 초기화 후 빌드 결과물 복사, 컨테이너 종료
+CMD ["sh", "-c", "rm -rf /usr/share/nginx/html/* && rsync -av /app/dist/ /usr/share/nginx/html/ && echo 'Frontend files copied successfully'"]
