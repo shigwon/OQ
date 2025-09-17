@@ -219,12 +219,12 @@ const LandingPage = () => {
                 boxShadow: '0 4px 16px rgba(255, 255, 255, 0.1)'
               }}
               onMouseOver={(e) => {
-                e.target.style.transform = 'translateY(-2px)';
-                e.target.style.boxShadow = '0 8px 24px rgba(255, 255, 255, 0.2)';
+                (e.target as HTMLElement).style.transform = 'translateY(-2px)';
+                (e.target as HTMLElement).style.boxShadow = '0 8px 24px rgba(255, 255, 255, 0.2)';
               }}
               onMouseOut={(e) => {
-                e.target.style.transform = 'translateY(0)';
-                e.target.style.boxShadow = '0 4px 16px rgba(255, 255, 255, 0.1)';
+                (e.target as HTMLElement).style.transform = 'translateY(0)';
+                (e.target as HTMLElement).style.boxShadow = '0 4px 16px rgba(255, 255, 255, 0.1)';
               }}
             >
               시작하기
@@ -245,12 +245,12 @@ const LandingPage = () => {
                 transition: 'all 0.2s ease'
               }}
               onMouseOver={(e) => {
-                e.target.style.backgroundColor = 'rgba(255, 255, 255, 0.2)';
-                e.target.style.transform = 'translateY(-2px)';
+                (e.target as HTMLElement).style.backgroundColor = 'rgba(255, 255, 255, 0.2)';
+                (e.target as HTMLElement).style.transform = 'translateY(-2px)';
               }}
               onMouseOut={(e) => {
-                e.target.style.backgroundColor = 'rgba(255, 255, 255, 0.1)';
-                e.target.style.transform = 'translateY(0)';
+                (e.target as HTMLElement).style.backgroundColor = 'rgba(255, 255, 255, 0.1)';
+                (e.target as HTMLElement).style.transform = 'translateY(0)';
               }}
             >
               이미 계정이 있으신가요?

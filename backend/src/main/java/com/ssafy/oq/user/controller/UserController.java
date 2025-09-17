@@ -3,6 +3,7 @@ package com.ssafy.oq.user.controller;
 import com.ssafy.oq.image.service.ImageUploadService;
 import com.ssafy.oq.user.dto.*;
 import com.ssafy.oq.user.entity.User;
+import com.ssafy.oq.user.exception.DuplicateUserException;
 import com.ssafy.oq.user.service.EmailService;
 import com.ssafy.oq.user.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -18,6 +19,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.HashMap;
+import java.util.Map;
 
 @Slf4j
 @RestController
@@ -95,7 +99,29 @@ public class UserController {
         emailService.verifyEmailByCode(verificationRequestDto.getVerificationCode());
         return ResponseEntity.ok("이메일 인증이 완료되었습니다.");
     }
-    
+
+    @GetMapping("/check-nickname")
+    @Operation(summary = "닉네임 중복 검사", description = "닉네임이 이미 사용 중인지 확인합니다.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "사용 가능한 닉네임"),
+            @ApiResponse(responseCode = "409", description = "이미 사용 중인 닉네임")
+    })
+    public ResponseEntity<Map<String, String>> checkNickname(@RequestParam String nickname) {
+        log.info("닉네임 중복 검사 요청: {}", nickname);
+
+        try {
+            userService.validateNicknameDuplicate(nickname);
+            Map<String, String> response = new HashMap<>();
+            response.put("message", "사용 가능한 닉네임입니다.");
+            return ResponseEntity.ok(response);
+        } catch (DuplicateUserException e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("error", "DUPLICATE_NICKNAME");
+            error.put("message", "이미 사용 중인 닉네임입니다.");
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+        }
+    }
+
     @GetMapping("/me")
     @SecurityRequirement(name = "JWT")
     @Operation(summary = "내 정보 조회", description = "현재 로그인한 사용자의 정보를 조회합니다.")

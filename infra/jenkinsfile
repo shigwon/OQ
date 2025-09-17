@@ -155,6 +155,9 @@ pipeline {
 
             echo "[INFO] 앱 배포 완료!"
             docker compose ps
+
+            # nginx 설정 리로드
+            docker exec oq-nginx nginx -s reload || echo "[WARN] nginx 리로드 실패"
           else
             echo "[INFO] 조용한 모드로 앱 빌드..."
             docker compose build --quiet --no-cache frontend
@@ -165,6 +168,9 @@ pipeline {
             sleep 3
             echo "[INFO] 앱 배포 완료"
             docker compose ps --format "table {{.Name}}\\t{{.Status}}"
+
+            # nginx 설정 리로드
+            docker exec oq-nginx nginx -s reload || echo "[WARN] nginx 리로드 실패"
           fi
         '''
       }
