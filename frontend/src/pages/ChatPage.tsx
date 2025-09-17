@@ -42,49 +42,123 @@ function ChatPage() {
     };
 
     setMessages(prev => [...prev, userMessage]);
+    const currentInput = inputMessage;
     setInputMessage('');
     setIsLoading(true);
 
+    // AI 메시지 플레이스홀더 추가
+    const aiMessageId = (Date.now() + 1).toString();
+    const aiMessage: ChatMessage = {
+      id: aiMessageId,
+      message: '생각 중...',
+      sender: 'ai',
+      timestamp: new Date(),
+    };
+    setMessages(prev => [...prev, aiMessage]);
+
     try {
-      const response = await fetch('http://localhost:8000/api/recommendation', {
+      // 스트리밍 엔드포인트 사용
+      const response = await fetch('http://localhost:8000/ai/recommendation/stream', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           user_name: user.name,
-          message: inputMessage,
+          message: currentInput,
         }),
       });
 
-      const result: RecommendationResponse = await response.json();
+      if (!response.ok) {
+        throw new Error('Network response was not ok');
+      }
 
-      if (result.success && result.data?.full_response) {
-        const aiMessage: ChatMessage = {
-          id: (Date.now() + 1).toString(),
-          message: result.data.full_response,
-          sender: 'ai',
-          timestamp: new Date(),
-        };
-        setMessages(prev => [...prev, aiMessage]);
-      } else {
-        const errorMessage: ChatMessage = {
-          id: (Date.now() + 1).toString(),
-          message: result.message || '추천을 가져오는데 실패했습니다.',
-          sender: 'ai',
-          timestamp: new Date(),
-        };
-        setMessages(prev => [...prev, errorMessage]);
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+
+      if (!reader) {
+        throw new Error('Response body is not readable');
+      }
+
+      let buffer = '';
+      let fullMessage = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.slice(6));
+
+              if (data.error) {
+                throw new Error(data.error);
+              }
+
+              if (data.content) {
+                fullMessage += data.content;
+                console.log('Received chunk:', data.content); // 디버깅용
+                console.log('Full message so far:', fullMessage); // 디버깅용
+                // 메시지 업데이트
+                setMessages(prev =>
+                  prev.map(msg =>
+                    msg.id === aiMessageId
+                      ? { ...msg, message: fullMessage }
+                      : msg
+                  )
+                );
+              }
+
+              if (data.done) {
+                // 스트리밍 완료 후 최종 HTML 처리
+                console.log('스트리밍 완료! 최종 메시지:', fullMessage); // 디버깅용
+
+                const processedMessage = fullMessage
+                  // 1. 먼저 완전한 ** 패턴들을 임시로 마킹
+                  .replace(/\*\*([^*\n]+)\*\*/g, '||BOLD_START||$1||BOLD_END||')
+
+                  // 2. 남은 고립된 ** 모두 제거
+                  .replace(/\*\*/g, '')
+
+                  // 3. 특정 패턴들 추가 볼드 처리
+                  .replace(/(사용자 선호도|구성 아이템|스타일링 팁|TPO 적합성|피드백 안내):/g, '<strong>$1:</strong>')
+                  .replace(/(TPO 기반 맞춤 추천|추천 코디)/g, '<strong>$1</strong>')
+
+                  // 4. 임시 마킹을 실제 HTML로 변환
+                  .replace(/\|\|BOLD_START\|\|(.*?)\|\|BOLD_END\|\|/g, '<strong>$1</strong>');
+
+                console.log('처리된 메시지:', processedMessage); // 디버깅용
+
+                setMessages(prev =>
+                  prev.map(msg =>
+                    msg.id === aiMessageId
+                      ? { ...msg, message: processedMessage }
+                      : msg
+                  )
+                );
+                setIsLoading(false);
+              }
+            } catch (parseError) {
+              console.error('Error parsing SSE data:', parseError);
+            }
+          }
+        }
       }
     } catch (error) {
       console.error('Error sending message:', error);
-      const errorMessage: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        message: 'AI 서버에 연결할 수 없습니다. 나중에 다시 시도해주세요.',
-        sender: 'ai',
-        timestamp: new Date(),
-      };
-      setMessages(prev => [...prev, errorMessage]);
+      // 에러 발생 시 AI 메시지 업데이트
+      setMessages(prev =>
+        prev.map(msg =>
+          msg.id === aiMessageId
+            ? { ...msg, message: 'AI 서버에 연결할 수 없습니다. 나중에 다시 시도해주세요.' }
+            : msg
+        )
+      );
     } finally {
       setIsLoading(false);
     }
@@ -94,6 +168,22 @@ function ChatPage() {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       sendMessage();
+    }
+  };
+
+  const clearChat = async () => {
+    if (!user?.name) return;
+
+    try {
+      const response = await fetch(`http://localhost:8000/ai/user/${user.name}/history`, {
+        method: 'DELETE'
+      });
+
+      if (response.ok) {
+        setMessages([]);
+      }
+    } catch (error) {
+      console.error('대화 초기화 실패:', error);
     }
   };
 
@@ -148,20 +238,36 @@ function ChatPage() {
               }}>AI 패션 컨설턴트</p>
             </div>
           </div>
-          <button
-            onClick={() => window.history.back()}
-            style={{
-              padding: '8px 16px',
-              backgroundColor: 'transparent',
-              border: '1px solid #d1d5db',
-              borderRadius: '6px',
-              fontSize: '14px',
-              color: '#374151',
-              cursor: 'pointer'
-            }}
-          >
-            뒤로가기
-          </button>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              onClick={clearChat}
+              style={{
+                padding: '8px 16px',
+                backgroundColor: '#ef4444',
+                border: 'none',
+                borderRadius: '6px',
+                fontSize: '14px',
+                color: 'white',
+                cursor: 'pointer'
+              }}
+            >
+              대화 초기화
+            </button>
+            <button
+              onClick={() => window.history.back()}
+              style={{
+                padding: '8px 16px',
+                backgroundColor: 'transparent',
+                border: '1px solid #d1d5db',
+                borderRadius: '6px',
+                fontSize: '14px',
+                color: '#374151',
+                cursor: 'pointer'
+              }}
+            >
+              뒤로가기
+            </button>
+          </div>
         </div>
       </header>
 
@@ -277,14 +383,29 @@ function ChatPage() {
                       color: message.sender === 'user' ? 'white' : '#1f2937'
                     }}
                   >
-                    <p style={{
+                    <div style={{
                       margin: 0,
                       fontSize: '14px',
-                      lineHeight: '1.5',
-                      whiteSpace: 'pre-wrap'
-                    }}>
-                      {message.message}
-                    </p>
+                      lineHeight: '1.5'
+                    }}
+                      dangerouslySetInnerHTML={{
+                        __html: message.message
+                          // 고립된 ** 제거 (앞뒤로 공백이나 줄바꿈만 있는 경우)
+                          .replace(/^\*\*\s*$/gm, '')
+                          .replace(/\s+\*\*\s*$/g, '')
+                          .replace(/^\s*\*\*\s+/g, '')
+                          // 정상적인 볼드 처리
+                          .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                          .replace(/\*(.+?)\*/g, '<em>$1</em>')
+                          // 줄바꿈 처리
+                          .replace(/\\n/g, '<br />')  // 이스케이프된 \n 처리
+                          .replace(/\n/g, '<br />')   // 실제 줄바꿈 처리
+                          .replace(/\r\n/g, '<br />')
+                          .replace(/\r/g, '<br />')
+                          // 연속된 <br /> 정리
+                          .replace(/(<br\s?\/?>\s*){2,}/g, '<br />')
+                      }}
+                    />
                     <p style={{
                       margin: '8px 0 0 0',
                       fontSize: '11px',
@@ -295,64 +416,6 @@ function ChatPage() {
                   </div>
                 </div>
               ))}
-              {isLoading && (
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'flex-start',
-                  alignItems: 'flex-start',
-                  gap: '8px'
-                }}>
-                  <div style={{
-                    width: '28px',
-                    height: '28px',
-                    backgroundColor: '#ff6b35',
-                    borderRadius: '6px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: 'white',
-                    fontSize: '12px',
-                    fontWeight: 'bold'
-                  }}>
-                    AI
-                  </div>
-                  <div style={{
-                    padding: '12px 16px',
-                    borderRadius: '12px',
-                    backgroundColor: '#f3f4f6',
-                    color: '#6b7280'
-                  }}>
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px'
-                    }}>
-                      <div style={{
-                        width: '8px',
-                        height: '8px',
-                        backgroundColor: '#9ca3af',
-                        borderRadius: '50%',
-                        animation: 'pulse 1.5s ease-in-out infinite'
-                      }}></div>
-                      <div style={{
-                        width: '8px',
-                        height: '8px',
-                        backgroundColor: '#9ca3af',
-                        borderRadius: '50%',
-                        animation: 'pulse 1.5s ease-in-out 0.3s infinite'
-                      }}></div>
-                      <div style={{
-                        width: '8px',
-                        height: '8px',
-                        backgroundColor: '#9ca3af',
-                        borderRadius: '50%',
-                        animation: 'pulse 1.5s ease-in-out 0.6s infinite'
-                      }}></div>
-                      <span style={{ marginLeft: '8px', fontSize: '14px' }}>생각중...</span>
-                    </div>
-                  </div>
-                </div>
-              )}
               <div ref={messagesEndRef} />
             </div>
           )}

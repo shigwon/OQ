@@ -5,10 +5,12 @@ FastAPI를 사용한 프론트엔드 통신 인터페이스
 
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse, JSONResponse
 from pydantic import BaseModel, Field
-from typing import List, Dict, Optional, Any
+from typing import List, Dict, Optional, Any, AsyncGenerator
 import os
 import json
+import asyncio
 from dotenv import load_dotenv
 
 from clothing_recommendation_agent import ClothingRecommendationAgent
@@ -141,26 +143,87 @@ async def get_recommendation(request: RecommendationRequest):
     try:
         # 사용자 에이전트 가져오기
         agent = get_agent(request.user_name)
-        
+
         # 추천 실행
         response = agent.run(request.message)
-        
-        # 응답 파싱 및 구조화  
+
+        # 응답 파싱 및 구조화
         parsed_response = parse_agent_response(response)
-        
+
         # 실제 메시지 포함
         parsed_response["message"] = request.message
-        
+
         return RecommendationResponse(
             success=True,
             message="추천 완료",
             data=parsed_response
         )
-        
+
     except HTTPException as e:
         raise e
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"추천 생성 실패: {str(e)}")
+
+@app.post("/ai/recommendation/stream")
+async def get_recommendation_stream(request: RecommendationRequest):
+    """의류 추천 스트리밍 요청"""
+    async def generate_stream() -> AsyncGenerator[str, None]:
+        try:
+            # 사용자 에이전트 가져오기
+            agent = get_agent(request.user_name)
+
+            # 추천 실행 (실제 API에서는 스트리밍을 지원해야 함)
+            response = agent.run(request.message)
+
+            # 응답 포맷팅 - 줄바꿈 추가
+            formatted_response = format_ai_response(response)
+
+            # 줄바꿈을 유지하면서 스트리밍하기 위해 줄 단위로 분할
+            lines = formatted_response.split('\n')
+
+            for line_idx, line in enumerate(lines):
+                if line.strip():  # 빈 줄이 아닌 경우
+                    words = line.split()
+                    current_chunk = ""
+
+                    for i, word in enumerate(words):
+                        current_chunk += word + " "
+
+                        # 5-7단어마다 또는 문장 부호에서 청크 전송 (속도 향상)
+                        if (i + 1) % 6 == 0 or word.endswith(('.', '!', '?', ',', ':')):
+                            # SSE 형식으로 데이터 전송
+                            yield f"data: {json.dumps({'content': current_chunk, 'done': False}, ensure_ascii=False)}\n\n"
+                            current_chunk = ""
+                            # 지연 시간 단축
+                            await asyncio.sleep(0.03)
+
+                    # 남은 청크 전송
+                    if current_chunk:
+                        yield f"data: {json.dumps({'content': current_chunk, 'done': False}, ensure_ascii=False)}\n\n"
+                        await asyncio.sleep(0.03)
+
+                # 줄바꿈 전송 (마지막 줄이 아닌 경우)
+                if line_idx < len(lines) - 1:
+                    yield f"data: {json.dumps({'content': '\n', 'done': False}, ensure_ascii=False)}\n\n"
+                    await asyncio.sleep(0.01)
+
+            # 완료 신호 전송
+            yield f"data: {json.dumps({'content': '', 'done': True}, ensure_ascii=False)}\n\n"
+
+        except HTTPException as e:
+            yield f"data: {json.dumps({'error': e.detail, 'done': True}, ensure_ascii=False)}\n\n"
+        except Exception as e:
+            yield f"data: {json.dumps({'error': str(e), 'done': True}, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        generate_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no"
+        }
+    )
 
 @app.get("/ai/user/{user_name}/history", response_model=RecommendationResponse)
 async def get_user_history(user_name: str):
@@ -259,7 +322,10 @@ async def health_check():
 
 def parse_agent_response(response: str) -> Dict[str, Any]:
     """에이전트 응답을 구조화된 데이터로 파싱"""
-    
+
+    # 응답 포맷팅 - 줄바꿈 추가
+    formatted_response = format_ai_response(response)
+
     # 기본 응답 구조
     parsed = {
         "raw_response": response,
@@ -270,12 +336,63 @@ def parse_agent_response(response: str) -> Dict[str, Any]:
         "requires_selection": False,
         "requires_clarification": False
     }
-    
-    # 원본 응답을 그대로 반환
+
+    # 포맷팅된 응답 반환
     parsed["type"] = "raw_text"
-    parsed["full_response"] = response
-    
+    parsed["full_response"] = formatted_response
+
     return parsed
+
+def format_ai_response(response: str) -> str:
+    """AI 응답에 줄바꿈 추가하여 포맷팅"""
+    import re
+
+    print(f"Original response: {response[:100]}...")  # 디버깅용
+
+    # TPO 응답의 특수한 패턴을 처리
+    # "필요해요! 1." -> "필요해요!\n1."로 변경
+    response = re.sub(r'(필요해요!)\s*(\d+\.)', r'\1\n\2', response)
+
+    # "계신가요? 2." -> "계신가요?\n2."로 변경
+    response = re.sub(r'(계신가요\?)\s*(\d+\.)', r'\1\n\2', response)
+
+    # "계신가요? TPO" -> "계신가요?\nTPO"로 변경
+    response = re.sub(r'(계신가요\?)\s*(TPO)', r'\1\n\2', response)
+
+    # 일반적인 패턴들
+    # 숫자. 패턴 앞에 줄바꿈 추가
+    response = re.sub(r'(\d+\.\s)', r'\n\1', response)
+
+    # TPO 기반으로... 앞에 줄바꿈 추가
+    response = re.sub(r'(TPO\s?기반으로)', r'\n\1', response)
+
+    # **제목** 패턴은 프론트엔드에서 처리하므로 백엔드에서는 줄바꿈만 추가
+    # 단순하게 **로 시작하는 줄 앞에 줄바꿈 추가
+    response = re.sub(r'(\*\*)', r'\n\1', response)
+
+    # 중복 줄바꿈 방지를 위해 이미 줄바꿈이 있는 경우 제외
+    response = re.sub(r'\n\n\*\*', r'\n**', response)
+
+    # • 불릿 포인트 앞에 줄바꿈 추가
+    response = re.sub(r'(•\s)', r'\n\1', response)
+
+    # --- 구분선 앞뒤에 줄바꿈 추가
+    response = re.sub(r'(---)', r'\n\1\n', response)
+
+    # 연속된 줄바꿈 정리 (2개 이상을 1개로)
+    response = re.sub(r'\n{2,}', '\n', response)
+
+    # 맨 앞뒤 공백과 줄바꿈 제거
+    response = response.strip()
+
+    # ** 처리는 프론트엔드에서 하므로 백엔드에서는 제거하지 않음
+
+    # 다시 한번 앞뒤 공백 제거
+    response = response.strip()
+
+    print(f"Formatted response: {response[:100]}...")  # 디버깅용
+
+    return response
 
 def check_database_connection() -> bool:
     """데이터베이스 연결 상태 확인"""
@@ -289,11 +406,17 @@ def check_database_connection() -> bool:
 # 에러 핸들러
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request, exc):
-    return ErrorResponse(error=exc.detail, detail=str(exc))
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"success": False, "error": exc.detail}
+    )
 
 @app.exception_handler(Exception)
 async def general_exception_handler(request, exc):
-    return ErrorResponse(error="Internal server error", detail=str(exc))
+    return JSONResponse(
+        status_code=500,
+        content={"success": False, "error": "Internal server error", "detail": str(exc)}
+    )
 
 if __name__ == "__main__":
     import uvicorn
