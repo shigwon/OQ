@@ -37,10 +37,54 @@ const EditUserInfoPage = () => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
 
   // 회원탈퇴
   const [deletePassword, setDeletePassword] = useState("");
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+
+  /** 비밀번호 유효성 검사 */
+  const validatePassword = (pwd: string): string => {
+    if (pwd.length < 8) {
+      return '비밀번호는 8자리 이상이어야 합니다.';
+    }
+    // 백엔드 패턴: 소문자, 숫자, 특수문자 필수
+    if (!/(?=.*[a-z])(?=.*\d)(?=.*[@$!%*?&])/.test(pwd)) {
+      return '비밀번호는 소문자, 숫자, 특수문자(@$!%*?&)를 포함해야 합니다.';
+    }
+    return '';
+  };
+
+  /** 폼 데이터 유효성 검사 */
+  const validateFormData = (): string => {
+    if (nickName && nickName.length < 2) {
+      return '닉네임은 2자 이상이어야 합니다.';
+    }
+    if (name && name.length < 1) {
+      return '이름은 1자 이상이어야 합니다.';
+    }
+    if (birth) {
+      const birthDate = new Date(birth);
+      const today = new Date();
+      if (birthDate >= today) {
+        return '생년월일은 과거 날짜여야 합니다.';
+      }
+    }
+    if (phone && !/^01[0-9]-\d{3,4}-\d{4}$/.test(phone)) {
+      return '전화번호는 010-1234-5678 형식이어야 합니다.';
+    }
+    return '';
+  };
+
+  /** 비밀번호 요구사항 체크 (백엔드 규칙에 맞춤) */
+  const getPasswordRequirements = (pwd: string) => {
+    return {
+      length: pwd.length >= 8,
+      lowercase: /(?=.*[a-z])/.test(pwd),
+      number: /(?=.*\d)/.test(pwd),
+      specialChar: /(?=.*[@$!%*?&])/.test(pwd)
+    };
+  };
 
   const deleteUserInfo = async (e: React.FormEvent) => {
       e.preventDefault();
@@ -56,13 +100,11 @@ const EditUserInfoPage = () => {
       }
 
       try {
-        const response = await fetch(`${BASE_URL}/api/users/me`, {
+        const response = await fetch(`${BASE_URL}/api/users/me?password=${encodeURIComponent(deletePassword)}`, {
           method: "DELETE",
           headers: {
-            "Content-Type": "application/json",
             Authorization: `Bearer ${accessToken}`,
           },
-          body: JSON.stringify({ currentPassword: deletePassword }),
         });
 
         if (!response.ok) {
@@ -84,12 +126,19 @@ const EditUserInfoPage = () => {
     };
 
 
-  /** ✅ 회원정보 수정 요청 */
+  /** 회원정보 수정 요청 */
   const updateUserInfo = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!accessToken) {
       navigate('/login');
+      return;
+    }
+
+    // 폼 데이터 유효성 검사
+    const formError = validateFormData();
+    if (formError) {
+      setError(formError);
       return;
     }
 
@@ -104,6 +153,20 @@ const EditUserInfoPage = () => {
 
     // 비밀번호 변경 값이 모두 입력된 경우에만 추가
     if (currentPassword && newPassword && confirmNewPassword) {
+      // 새 비밀번호 유효성 검사
+      const pwdError = validatePassword(newPassword);
+      if (pwdError) {
+        setPasswordError(pwdError);
+        return;
+      }
+
+      // 비밀번호 확인 일치 검사
+      if (newPassword !== confirmNewPassword) {
+        setPasswordError('새 비밀번호와 비밀번호 확인이 일치하지 않습니다.');
+        return;
+      }
+
+      setPasswordError(''); // 에러 초기화
       updateData.currentPassword = currentPassword;
       updateData.newPassword = newPassword;
       updateData.confirmNewPassword = confirmNewPassword;
@@ -140,7 +203,7 @@ const EditUserInfoPage = () => {
     }
   };
 
-  /** ✅ 사용자 정보 조회 */
+  /** 사용자 정보 조회 */
   useEffect(() => {
     if (!accessToken) {
       navigate('/login');
@@ -552,7 +615,17 @@ const EditUserInfoPage = () => {
                     <input
                       type="password"
                       value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setNewPassword(value);
+                        if (passwordError) setPasswordError(''); // 입력 시 에러 초기화
+
+                        // 실시간 비밀번호 검증
+                        if (value) {
+                          const error = validatePassword(value);
+                          setPasswordError(error);
+                        }
+                      }}
                       style={{
                         width: '100%',
                         padding: '12px',
@@ -563,6 +636,67 @@ const EditUserInfoPage = () => {
                       }}
                       placeholder="새 비밀번호를 입력하세요"
                     />
+                    {/* 비밀번호 요구사항 인디케이터 */}
+                    {newPassword && (
+                      <div style={{
+                        marginTop: '8px',
+                        padding: '12px',
+                        backgroundColor: '#f9fafb',
+                        borderRadius: '8px',
+                        border: '1px solid #e5e7eb'
+                      }}>
+                        <div style={{ fontSize: '12px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                          비밀번호 요구사항
+                        </div>
+                        {(() => {
+                          const requirements = getPasswordRequirements(newPassword);
+                          return (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                              <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                fontSize: '11px',
+                                color: requirements.length ? '#16a34a' : '#dc2626'
+                              }}>
+                                <span>{requirements.length ? '✓' : '✗'}</span>
+                                <span>8자리 이상</span>
+                              </div>
+                              <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                fontSize: '11px',
+                                color: requirements.lowercase ? '#16a34a' : '#dc2626'
+                              }}>
+                                <span>{requirements.lowercase ? '✓' : '✗'}</span>
+                                <span>소문자 포함</span>
+                              </div>
+                              <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                fontSize: '11px',
+                                color: requirements.number ? '#16a34a' : '#dc2626'
+                              }}>
+                                <span>{requirements.number ? '✓' : '✗'}</span>
+                                <span>숫자 포함</span>
+                              </div>
+                              <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                fontSize: '11px',
+                                color: requirements.specialChar ? '#16a34a' : '#dc2626'
+                              }}>
+                                <span>{requirements.specialChar ? '✓' : '✗'}</span>
+                                <span>특수문자(@$!%*?&) 포함</span>
+                              </div>
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    )}
                   </div>
 
                   <div>

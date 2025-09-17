@@ -76,6 +76,12 @@ public class EmailService {
 
         } catch (Exception e) {
             log.error("이메일 인증 코드 발송 실패: email = {}, error = {}", email, e.getMessage(), e);
+
+            // 이메일 형식 오류인 경우 더 명확한 메시지 제공
+            if (e.getMessage() != null && e.getMessage().contains("not a valid RFC 5321 address")) {
+                throw new EmailVerificationException("올바른 이메일 주소를 입력해주세요.");
+            }
+
             throw new EmailVerificationException("이메일 발송에 실패했습니다. 잠시 후 다시 시도해주세요.");
         }
     }
