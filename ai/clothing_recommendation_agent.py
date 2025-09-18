@@ -62,69 +62,85 @@ class ClothingRecommendationAgent:
             raise ValueError(f"사용자 '{user_name}'를 데이터베이스에서 찾을 수 없습니다.")
     
     def _authenticate_user(self, user_name: str) -> bool:
-        """임시 샘플 사용자 데이터로 인증 (데이터베이스 없이 작동)"""
-        # 샘플 사용자 데이터
-        sample_users = {
-            '김철수': {
-                'user_id': 1,
-                'username': 'john_doe',
-                'name': '김철수',
-                'gender': 'male',
-                'age': 28,
-                'address': '서울특별시 강남구 역삼동',
-                'city': 'Seoul',
-                'email': 'john@example.com'
-            },
-            '이영희': {
-                'user_id': 2,
-                'username': 'jane_smith',
-                'name': '이영희',
-                'gender': 'female',
-                'age': 25,
-                'address': '부산광역시 해운대구 우동',
-                'city': 'Busan',
-                'email': 'jane@example.com'
-            },
-            '박민수': {
-                'user_id': 3,
-                'username': 'user_test',
-                'name': '박민수',
-                'gender': 'male',
-                'age': 32,
-                'address': '대구광역시 중구 동성로',
-                'city': 'Daegu',
-                'email': 'park@example.com'
-            },
-            '신준호': {
-                'user_id': 4,
-                'username': 'shin_junho',
-                'name': '신준호',
-                'gender': 'male',
-                'age': 26,
-                'address': '서울특별시 서초구',
-                'city': 'Seoul',
-                'email': 'shin@example.com'
-            },
-            '테스트': {
-                'user_id': 5,
-                'username': 'test_user',
-                'name': '테스트',
-                'gender': 'male',
-                'age': 25,
-                'address': '서울특별시 강남구',
-                'city': 'Seoul',
-                'email': 'test@example.com'
-            }
+        """MySQL 데이터베이스에서 사용자 인증"""
+        try:
+            # 데이터베이스 연결
+            if not self.db.connect():
+                print("데이터베이스 연결 실패")
+                return False
+
+            # 사용자 정보 조회
+            user_data = self.db.get_user_by_name(user_name)
+
+            if user_data:
+                # DB 컬럼명을 AI 에이전트에서 사용하는 형식으로 매핑
+                self.user_info = {
+                    'user_id': user_data.get('user_id'),
+                    'username': user_data.get('id'),  # DB의 id 컬럼을 username으로 매핑
+                    'name': user_data.get('name'),
+                    'gender': user_data.get('gender', 'unknown'),
+                    'age': self._calculate_age_from_birth_date(user_data.get('birth_date')),
+                    'address': user_data.get('address', '서울특별시'),
+                    'city': self._extract_city_from_address(user_data.get('address', '서울특별시')),
+                    'email': user_data.get('email')
+                }
+                print(f"사용자 인증 성공: {user_name} (ID: {user_data.get('user_id')})")
+                return True
+            else:
+                print(f"사용자 '{user_name}'를 데이터베이스에서 찾을 수 없습니다.")
+                return False
+
+        except Exception as e:
+            print(f"사용자 인증 중 오류 발생: {e}")
+            return False
+        finally:
+            # 연결 해제
+            self.db.disconnect()
+
+    def _calculate_age_from_birth_date(self, birth_date) -> int:
+        """생년월일로부터 나이 계산"""
+        if not birth_date:
+            return 25  # 기본값
+
+        try:
+            from datetime import datetime
+            if isinstance(birth_date, str):
+                birth_date = datetime.strptime(birth_date, '%Y-%m-%d').date()
+            elif hasattr(birth_date, 'year'):
+                # datetime.date 객체인 경우
+                pass
+            else:
+                return 25
+
+            today = datetime.now().date()
+            age = today.year - birth_date.year
+            if today.month < birth_date.month or (today.month == birth_date.month and today.day < birth_date.day):
+                age -= 1
+            return max(age, 18)  # 최소 18세
+        except:
+            return 25  # 오류 시 기본값
+
+    def _extract_city_from_address(self, address: str) -> str:
+        """주소에서 도시명 추출"""
+        if not address:
+            return 'Seoul'
+
+        city_mapping = {
+            '서울': 'Seoul',
+            '부산': 'Busan',
+            '대구': 'Daegu',
+            '인천': 'Incheon',
+            '광주': 'Gwangju',
+            '대전': 'Daejeon',
+            '울산': 'Ulsan',
+            '세종': 'Sejong'
         }
 
-        if user_name in sample_users:
-            self.user_info = sample_users[user_name]
-            print(f"사용자 인증 성공: {user_name}")
-            return True
-        else:
-            print(f"사용자 '{user_name}'를 찾을 수 없습니다.")
-            print(f"사용 가능한 사용자: {list(sample_users.keys())}")
-            return False
+        for korean, english in city_mapping.items():
+            if korean in address:
+                return english
+
+        return 'Seoul'  # 기본값
     
     def _create_workflow(self):
         workflow = StateGraph(AgentState)

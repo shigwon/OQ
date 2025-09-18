@@ -39,8 +39,9 @@ services:
 volumes:
   mysql_data:
   redis_data:
+  oq_frontend_dist:
+    name: oq_frontend_dist
 
 networks:
   oq-network:
-    external: true
     name: oq-network
