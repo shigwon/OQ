@@ -8,6 +8,8 @@ COPY . .
 # 환경변수를 빌드 시점에 설정
 ARG VITE_API_BASE_URL
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+ARG VITE_AI_SERVER_URL
+ENV VITE_AI_SERVER_URL=${VITE_AI_SERVER_URL}
 # dist/ 폴더에 빌드 결과물 생성
 RUN npm run build
 
