@@ -7,6 +7,7 @@ interface ChatMessage {
   message: string;
   sender: 'user' | 'ai';
   timestamp: Date;
+  flag?: number; // 0: 추가 질문, 1: 최종 추천
 }
 
 interface RecommendationResponse {
@@ -191,8 +192,8 @@ function ChatPage() {
     setMessages(prev => [...prev, aiMessage]);
 
     try {
-      // 스트리밍 엔드포인트 사용
-      const response = await fetch(`${import.meta.env.VITE_AI_SERVER_URL}/recommendation/stream`, {
+      // Spring Boot를 통해 AI 서버에 요청
+      const response = await fetch('/api/ai/request', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

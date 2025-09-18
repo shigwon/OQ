@@ -137,9 +137,36 @@ async def login_user(request: UserLoginRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.post("/ai/request", response_model=RecommendationResponse)
+async def ai_request(request: RecommendationRequest):
+    """Spring Boot에서 전달받은 AI 요청 처리"""
+    try:
+        # 사용자 에이전트 가져오기
+        agent = get_agent(request.user_name)
+
+        # 추천 실행
+        response = agent.run(request.message)
+
+        # 응답 파싱 및 구조화
+        parsed_response = parse_agent_response(response)
+
+        # 실제 메시지 포함
+        parsed_response["message"] = request.message
+
+        return RecommendationResponse(
+            success=True,
+            message="추천 완료",
+            data=parsed_response
+        )
+
+    except HTTPException as e:
+        raise e
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"추천 생성 실패: {str(e)}")
+
 @app.post("/ai/recommendation", response_model=RecommendationResponse)
 async def get_recommendation(request: RecommendationRequest):
-    """의류 추천 요청"""
+    """의류 추천 요청 (기존 호환성용)"""
     try:
         # 사용자 에이전트 가져오기
         agent = get_agent(request.user_name)
@@ -327,6 +354,9 @@ def parse_agent_response(response: str) -> Dict[str, Any]:
     # 응답 포맷팅 - 줄바꿈 추가
     formatted_response = format_ai_response(response)
 
+    # flag 판단: 최종 옷 추천인지 추가 질문인지 구분
+    flag = determine_response_flag(response)
+
     # 기본 응답 구조
     parsed = {
         "raw_response": response,
@@ -335,7 +365,8 @@ def parse_agent_response(response: str) -> Dict[str, Any]:
         "tpo_analysis": None,
         "user_preferences": None,
         "requires_selection": False,
-        "requires_clarification": False
+        "requires_clarification": False,
+        "flag": flag  # 0: 추가 질문 필요, 1: 최종 추천 완료
     }
 
     # 포맷팅된 응답 반환
@@ -343,6 +374,52 @@ def parse_agent_response(response: str) -> Dict[str, Any]:
     parsed["full_response"] = formatted_response
 
     return parsed
+
+def determine_response_flag(response: str) -> int:
+    """응답 내용을 분석해서 flag 결정"""
+
+    # 최종 추천을 나타내는 키워드들
+    final_recommendation_keywords = [
+        "추천 코디",
+        "TPO 기반 맞춤 추천",
+        "구성 아이템",
+        "스타일링 팁",
+        "피드백 반영 맞춤 추천",
+        "옷을 추천해드리겠습니다",
+        "추천해드리겠습니다",
+        "코디를 제안",
+        "의상을 추천"
+    ]
+
+    # 추가 질문을 나타내는 키워드들
+    question_keywords = [
+        "어떤",
+        "언제",
+        "어디서",
+        "누구와",
+        "어떻게",
+        "궁금",
+        "알려주세요",
+        "말씀해주세요",
+        "선택해주세요",
+        "?",
+        "필요해요",
+        "원하시나요",
+        "계신가요"
+    ]
+
+    # 최종 추천 키워드가 포함되어 있으면 flag = 1
+    for keyword in final_recommendation_keywords:
+        if keyword in response:
+            return 1
+
+    # 질문 키워드가 포함되어 있으면 flag = 0
+    for keyword in question_keywords:
+        if keyword in response:
+            return 0
+
+    # 기본값은 추가 질문으로 간주
+    return 0
 
 def format_ai_response(response: str) -> str:
     """AI 응답에 줄바꿈 추가하여 포맷팅"""
