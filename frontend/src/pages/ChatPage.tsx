@@ -192,7 +192,7 @@ function ChatPage() {
 
     try {
       // 스트리밍 엔드포인트 사용
-      const response = await fetch('http://localhost:8000/ai/recommendation/stream', {
+      const response = await fetch(`${import.meta.env.VITE_AI_SERVER_URL}/recommendation/stream`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -303,7 +303,7 @@ function ChatPage() {
     if (!user?.name) return;
 
     try {
-      const response = await fetch(`http://localhost:8000/ai/user/${user.name}/history`, {
+      const response = await fetch(`${import.meta.env.VITE_AI_SERVER_URL}/user/${user.name}/history`, {
         method: 'DELETE'
       });
 

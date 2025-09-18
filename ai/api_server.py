@@ -204,7 +204,8 @@ async def get_recommendation_stream(request: RecommendationRequest):
 
                 # 줄바꿈 전송 (마지막 줄이 아닌 경우)
                 if line_idx < len(lines) - 1:
-                    yield f"data: {json.dumps({'content': '\n', 'done': False}, ensure_ascii=False)}\n\n"
+                    newline_char = '\n'
+                    yield f"data: {json.dumps({'content': newline_char, 'done': False}, ensure_ascii=False)}\n\n"
                     await asyncio.sleep(0.01)
 
             # 완료 신호 전송
