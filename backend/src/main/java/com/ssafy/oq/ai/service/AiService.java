@@ -26,7 +26,7 @@ public class AiService {
         this.hadoopService = hadoopService;
     }
 
-    public Map<String, Object> forwardRequest(Map<String, Object> requestBody) {
+    public Map<String, Object>  forwardRequest(Map<String, Object> requestBody) {
         String aiEndpoint = aiServerUrl + "/ai/request";
 
         log.info("AI 서버로 요청 전달: {} -> {}", requestBody, aiEndpoint);
