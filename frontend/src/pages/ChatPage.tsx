@@ -18,6 +18,7 @@ function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { user } = useAuthStore();
 
@@ -97,68 +98,119 @@ function ChatPage() {
     }
   };
 
+  const toggleSidebar = () => {
+    setSidebarExpanded(!sidebarExpanded);
+  };
+
   return (
-    <div style={{
-      minHeight: '100vh',
-      backgroundColor: '#ffffff',
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-      display: 'flex',
-      flexDirection: 'column'
-    }}>
-      {/* Claude 스타일 헤더 */}
-      <header style={{
-        backgroundColor: '#ffffff',
-        borderBottom: '1px solid #e5e7eb',
-        padding: '16px 24px',
-        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
-      }}>
-        <div style={{
-          maxWidth: '800px',
-          margin: '0 auto',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{
-              width: '32px',
-              height: '32px',
-              backgroundColor: '#ff6b35',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'white',
-              fontWeight: 'bold',
-              fontSize: '16px'
-            }}>
-              C
+    <div className="min-h-screen bg-white font-sans flex">
+      {/* 사이드바 */}
+      <div className={` ${sidebarExpanded ? 'w-64' : 'w-16'}  bg-gray-50 border-r border-gray-200 flex flex-col transition-all duration-300 ease-in-out`}>
+        {/* 사이드바 토글 버튼 */}
+        <div className="pl-2.5 py-4 flex">
+          <button
+            onClick={toggleSidebar}
+            className="w-12 h-8 hover:bg-gray-300 rounded-lg flex items-center justify-center text-gray-600 transition-colors relative group cursor-pointer"
+          >
+            {sidebarExpanded ? (
+              <>
+                {/* 기본 사이드바 아이콘 */}
+                <img 
+                  src="/src/assets/sidebar.png" 
+                  alt="sidebar" 
+                  className="w-5 h-5 opacity-100 group-hover:opacity-0 transition-opacity duration-200"
+                />
+                {/* Hover 시 나타나는 화살표 아이콘 */}
+                <svg 
+                  className="w-5 h-5 absolute opacity-0 group-hover:opacity-100 transition-opacity duration-200" 
+                  fill="none" 
+                  stroke="currentColor" 
+                  viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+              </>
+            ) : (
+              <img 
+                src="/src/assets/sidebar.png" 
+                alt="sidebar" 
+                className="w-5 h-5"
+              />
+            )}
+          </button>
+        </div>
+
+        {/* 새 채팅 버튼 */}
+        <div className="pl-2.5 pr-2.5">
+          <div className={`flex items-center cursor-pointer ${sidebarExpanded ? 'gap-3 p-3 hover:bg-gray-200 rounded-lg transition-colors' : 'justify-center'}`}>
+            <button className="w-10 h-10 bg-stone-700 rounded-full flex items-center justify-center hover:bg-stone-600 transition-all duration-300 hover:scale-105">
+              <svg className="w-4 h-6 transition-transform duration-300 hover:scale-110 hover:-rotate-12" fill="none" stroke="white" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 2v20m10-10H2" />
+              </svg>
+            </button>
+            {sidebarExpanded && (
+              <span className="text-stone-700 font-medium">새 채팅</span>
+            )}
+          </div>
+        </div>
+
+        {/* 사이드바 메뉴 아이템들 */}
+        <div className="flex-1 pl-2.5 pr-2.5 space-y-2 flex flex-col items-center">
+          <button className={`w-full flex items-center ${sidebarExpanded ? 'gap-3' : 'justify-center'} p-3 text-gray-600 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer`}>
+            <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+            {sidebarExpanded && <span>채팅 기록</span>}
+          </button>
+          <button className={`w-full flex items-center ${sidebarExpanded ? 'gap-3' : 'justify-center'} p-3 text-gray-600 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer`}>
+            <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z" />
+            </svg>
+            {sidebarExpanded && <span>폴더</span>}
+          </button>
+          <button className={`w-full flex items-center ${sidebarExpanded ? 'gap-3' : 'justify-center'} p-3 text-gray-600 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer`}>
+            <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            {sidebarExpanded && <span>빠른 액세스</span>}
+          </button>
+        </div>
+
+        {/* 하단 프로필 */}
+        <div className="p-4 ">
+          <div className={`flex items-center ${sidebarExpanded ? 'gap-3' : 'justify-center'} p-2 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer`}>
+            <div className="w-8 h-8 bg-gray-800 rounded-full flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+              {user?.name?.charAt(0) || '지'}
             </div>
+            {sidebarExpanded && (
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-gray-900 truncate">
+                  {user?.name || '지원'}
+                </p>
+                <p className="text-xs text-gray-500 truncate">
+                  {user?.email || 'user@example.com'}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 메인 컨텐츠 영역 */}
+      <div className="flex-1 flex flex-col">
+        {/* 헤더 */}
+        <header className="bg-white border-b border-gray-200 px-6 py-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              
             <div>
-              <h1 style={{
-                fontSize: '18px',
-                fontWeight: '600',
-                color: '#1f2937',
-                margin: 0
-              }}>Fashion AI</h1>
-              <p style={{
-                fontSize: '12px',
-                color: '#6b7280',
-                margin: 0
-              }}>AI 패션 컨설턴트</p>
+                <h1 className="text-lg font-semibold text-gray-900">Fashion AI</h1>
+                <p className="text-xs text-gray-500">AI 패션 컨설턴트</p>
             </div>
           </div>
           <button
             onClick={() => window.history.back()}
-            style={{
-              padding: '8px 16px',
-              backgroundColor: 'transparent',
-              border: '1px solid #d1d5db',
-              borderRadius: '6px',
-              fontSize: '14px',
-              color: '#374151',
-              cursor: 'pointer'
-            }}
+              className="px-4 py-2 bg-transparent border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 transition-colors"
           >
             뒤로가기
           </button>
@@ -166,189 +218,66 @@ function ChatPage() {
       </header>
 
       {/* 메인 채팅 영역 */}
-      <main style={{
-        flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        maxWidth: '800px',
-        margin: '0 auto',
-        width: '100%',
-        height: 'calc(100vh - 80px)'
-      }}>
+        <main className="flex-1 flex flex-col max-w-4xl mx-auto w-full">
         {/* 메시지 영역 */}
-        <div style={{
-          flex: 1,
-          padding: '24px',
-          overflowY: 'auto',
-          display: 'flex',
-          flexDirection: 'column'
-        }}>
+          <div className="flex-1 p-6 overflow-y-auto flex flex-col">
           {messages.length === 0 ? (
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flex: 1,
-              textAlign: 'center',
-              color: '#6b7280'
-            }}>
-              <div style={{
-                width: '80px',
-                height: '80px',
-                backgroundColor: '#ff6b35',
-                borderRadius: '20px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: '24px',
-                fontSize: '32px'
-              }}>
-                👗
-              </div>
-              <h2 style={{
-                fontSize: '20px',
-                fontWeight: '600',
-                color: '#1f2937',
-                marginBottom: '8px'
-              }}>안녕하세요! AI 패션 컨설턴트입니다</h2>
-              <p style={{
-                fontSize: '16px',
-                color: '#6b7280',
-                marginBottom: '24px',
-                lineHeight: '1.5'
-              }}>상황에 맞는 완벽한 옷차림을 추천해드릴게요</p>
-              <div style={{
-                backgroundColor: '#f9fafb',
-                border: '1px solid #e5e7eb',
-                borderRadius: '12px',
-                padding: '16px',
-                maxWidth: '400px'
-              }}>
-                <p style={{
-                  fontSize: '14px',
-                  color: '#374151',
-                  margin: '0 0 8px 0',
-                  fontWeight: '500'
-                }}>이렇게 물어보세요:</p>
-                <p style={{
-                  fontSize: '13px',
-                  color: '#6b7280',
-                  margin: 0,
-                  lineHeight: '1.4'
-                }}>"오늘 저녁 강남역에서 데이트할 때 입을 옷 추천해줘"</p>
+              <div className="flex flex-col items-center justify-center flex-1 text-center text-gray-500">
+                
+                <h2 className="text-xl font-semibold text-gray-900 mb-2">
+                  안녕하세요! AI 패션 컨설턴트입니다
+                </h2>
+                <p className="text-base text-gray-600 mb-6 leading-relaxed">
+                  상황에 맞는 완벽한 옷차림을 추천해드릴게요
+                </p>
+                <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 max-w-md">
+                  <p className="text-sm text-gray-700 font-medium mb-2">
+                    이렇게 물어보세요:
+                  </p>
+                  <p className="text-sm text-gray-600 leading-relaxed">
+                    "오늘 저녁 강남역에서 데이트할 때 입을 옷 추천해줘"
+                  </p>
               </div>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div className="flex flex-col gap-4">
               {messages.map((message) => (
                 <div
                   key={message.id}
-                  style={{
-                    display: 'flex',
-                    justifyContent: message.sender === 'user' ? 'flex-end' : 'flex-start',
-                    alignItems: 'flex-start',
-                    gap: '8px'
-                  }}
+                    className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'} items-start gap-2`}
                 >
                   {message.sender === 'ai' && (
-                    <div style={{
-                      width: '28px',
-                      height: '28px',
-                      backgroundColor: '#ff6b35',
-                      borderRadius: '6px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: 'white',
-                      fontSize: '12px',
-                      fontWeight: 'bold',
-                      flexShrink: 0
-                    }}>
+                      <div className="w-7 h-7 bg-orange-500 rounded-lg flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
                       AI
                     </div>
                   )}
                   <div
-                    style={{
-                      maxWidth: '70%',
-                      padding: '12px 16px',
-                      borderRadius: '12px',
-                      backgroundColor: message.sender === 'user' ? '#2563eb' : '#f3f4f6',
-                      color: message.sender === 'user' ? 'white' : '#1f2937'
-                    }}
-                  >
-                    <p style={{
-                      margin: 0,
-                      fontSize: '14px',
-                      lineHeight: '1.5',
-                      whiteSpace: 'pre-wrap'
-                    }}>
+                      className={`max-w-3xl px-4 py-3 rounded-2xl ${
+                        message.sender === 'user' 
+                          ? 'bg-blue-600 text-white' 
+                          : 'bg-gray-100 text-gray-900'
+                      }`}
+                    >
+                      <p className="text-sm leading-relaxed whitespace-pre-wrap m-0">
                       {message.message}
                     </p>
-                    <p style={{
-                      margin: '8px 0 0 0',
-                      fontSize: '11px',
-                      opacity: 0.7
-                    }}>
+                      <p className="text-xs opacity-70 mt-2 m-0">
                       {message.timestamp.toLocaleTimeString()}
                     </p>
                   </div>
                 </div>
               ))}
               {isLoading && (
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'flex-start',
-                  alignItems: 'flex-start',
-                  gap: '8px'
-                }}>
-                  <div style={{
-                    width: '28px',
-                    height: '28px',
-                    backgroundColor: '#ff6b35',
-                    borderRadius: '6px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: 'white',
-                    fontSize: '12px',
-                    fontWeight: 'bold'
-                  }}>
+                  <div className="flex justify-start items-start gap-2">
+                    <div className="w-7 h-7 bg-orange-500 rounded-lg flex items-center justify-center text-white text-xs font-bold">
                     AI
                   </div>
-                  <div style={{
-                    padding: '12px 16px',
-                    borderRadius: '12px',
-                    backgroundColor: '#f3f4f6',
-                    color: '#6b7280'
-                  }}>
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px'
-                    }}>
-                      <div style={{
-                        width: '8px',
-                        height: '8px',
-                        backgroundColor: '#9ca3af',
-                        borderRadius: '50%',
-                        animation: 'pulse 1.5s ease-in-out infinite'
-                      }}></div>
-                      <div style={{
-                        width: '8px',
-                        height: '8px',
-                        backgroundColor: '#9ca3af',
-                        borderRadius: '50%',
-                        animation: 'pulse 1.5s ease-in-out 0.3s infinite'
-                      }}></div>
-                      <div style={{
-                        width: '8px',
-                        height: '8px',
-                        backgroundColor: '#9ca3af',
-                        borderRadius: '50%',
-                        animation: 'pulse 1.5s ease-in-out 0.6s infinite'
-                      }}></div>
-                      <span style={{ marginLeft: '8px', fontSize: '14px' }}>생각중...</span>
+                    <div className="px-4 py-3 rounded-2xl bg-gray-100 text-gray-600">
+                      <div className="flex items-center gap-1">
+                        <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div>
+                        <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.3s' }}></div>
+                        <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.6s' }}></div>
+                        <span className="ml-2 text-sm">생각중...</span>
                     </div>
                   </div>
                 </div>
@@ -359,69 +288,35 @@ function ChatPage() {
         </div>
 
         {/* 입력 영역 */}
-        <div style={{
-          padding: '24px',
-          borderTop: '1px solid #e5e7eb',
-          backgroundColor: '#ffffff'
-        }}>
-          <div style={{
-            display: 'flex',
-            gap: '12px',
-            alignItems: 'flex-end'
-          }}>
+          <div className="p-6 border-t border-gray-200 bg-white">
+            <div className="flex gap-3 items-end">
             <input
               type="text"
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
               onKeyPress={handleKeyPress}
               placeholder="패션 조언이 필요한 상황을 자세히 설명해주세요..."
-              style={{
-                flex: 1,
-                padding: '12px 16px',
-                border: '1px solid #d1d5db',
-                borderRadius: '8px',
-                fontSize: '14px',
-                outline: 'none',
-                resize: 'none',
-                fontFamily: 'inherit'
-              }}
+                className="flex-1 px-4 py-3 border border-gray-300 rounded-lg text-sm outline-none resize-none font-sans disabled:bg-gray-100 disabled:cursor-not-allowed"
               disabled={isLoading}
             />
             <button
               onClick={sendMessage}
               disabled={isLoading || !inputMessage.trim()}
-              style={{
-                padding: '12px 20px',
-                backgroundColor: inputMessage.trim() ? '#2563eb' : '#d1d5db',
-                color: 'white',
-                border: 'none',
-                borderRadius: '8px',
-                fontSize: '14px',
-                fontWeight: '500',
-                cursor: inputMessage.trim() ? 'pointer' : 'not-allowed',
-                transition: 'background-color 0.2s'
-              }}
+                className={`px-5 py-3 rounded-lg text-sm font-medium transition-colors ${
+                  inputMessage.trim() 
+                    ? 'bg-blue-600 text-white hover:bg-blue-700 cursor-pointer' 
+                    : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                }`}
             >
               전송
             </button>
           </div>
-          <p style={{
-            margin: '8px 0 0 0',
-            fontSize: '12px',
-            color: '#6b7280',
-            lineHeight: '1.4'
-          }}>
+            <p className="mt-2 text-xs text-gray-500 leading-relaxed">
             예시: "회사 미팅용 정장 추천해줘", "주말 친구들과 카페 갈 때 입을 편안한 옷", "겨울 데이트룩 추천"
           </p>
         </div>
       </main>
-
-      <style>{`
-        @keyframes pulse {
-          0%, 100% { opacity: 0.4; }
-          50% { opacity: 1; }
-        }
-      `}</style>
+      </div>
     </div>
   );
 }
