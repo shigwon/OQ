@@ -54,6 +54,4 @@ public class ChatSession {
     @Builder.Default
     private LocalDateTime updatedAt = LocalDateTime.now();
 
-    @OneToMany(mappedBy = "chatMessageId", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    private List<ChatMessage> chatMessages = new ArrayList<>();
 }
