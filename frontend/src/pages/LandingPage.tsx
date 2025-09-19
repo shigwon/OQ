@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import AI_Tolker from '../assets/characters/OQ_Logo_2.png';
+
 
 const LandingPage = () => {
     const navigate = useNavigate();
@@ -104,10 +106,11 @@ const LandingPage = () => {
           padding: '48px 24px'
         }}>
           {/* 상단 로고 */}
+          {/* 로고 필요시 width, height를 조정하면됨 */}
           <div style={{ textAlign: 'center', paddingTop: '48px' }}>
             <div style={{
-              width: '80px',
-              height: '80px',
+              width: '0px', 
+              height: '0px',
               backgroundColor: 'rgba(255, 255, 255, 0.1)',
               backdropFilter: 'blur(10px)',
               borderRadius: '24px',
@@ -118,17 +121,10 @@ const LandingPage = () => {
               transform: isLoaded ? 'scale(1)' : 'scale(0.8)',
               transition: 'transform 0.6s ease-out'
             }}>
-              <span style={{ color: 'white', fontSize: '28px', fontWeight: 'bold' }}>F</span>
+              {/* <span style={{ color: 'white', fontSize: '28px', fontWeight: 'bold' }}>F</span> */}
+              <img src={AI_Tolker} />
             </div>
-            <div style={{
-              color: 'rgba(255, 255, 255, 0.8)',
-              fontSize: '14px',
-              fontWeight: '500',
-              opacity: isLoaded ? 1 : 0,
-              transition: 'opacity 0.8s ease-out 0.2s'
-            }}>
-              Fashion AI
-            </div>
+            {/* <img src={AI_Tolker} /> */}
           </div>
 
           {/* 중앙 타이틀 */}

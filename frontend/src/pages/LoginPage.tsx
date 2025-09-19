@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
 import { useNavigate } from 'react-router-dom';
+import OQ_Logo from '../assets/characters/OQ_Logo_2.png'
 
 const LogInPage = () => {
   const [loginId, setloginId] = useState("");
@@ -7,6 +8,7 @@ const LogInPage = () => {
   const [rememberLoginId, setRememberLoginId] = useState(false);
   const [autoLogin, setAutoLogin] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const BASE_URL = import.meta.env.VITE_API_BASE_URL
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -30,11 +32,13 @@ const LogInPage = () => {
 
   const handleAutoLogin = async (savedLoginId: string, savedPassword: string) => {
     try {
-      const response = await fetch(`/api/users/login`, {
+      const response = await fetch(`${BASE_URL}/api/users/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ loginId: savedLoginId, password: savedPassword })
       });
+
+      
 
       if (response.ok) {
         const data = await response.json();
@@ -56,12 +60,13 @@ const LogInPage = () => {
     setLoginError(''); // 에러 초기화
 
     try {
-        const response = await fetch(`/api/users/login`, {
+        const response = await fetch(`${BASE_URL}/api/users/login`, {
             method : 'POST',
             headers: {'Content-Type':'application/json'},
             body: JSON.stringify({loginId, password})
         });
 
+        
         if(!response.ok){
             const errorData = await response.json();
 
@@ -80,6 +85,7 @@ const LogInPage = () => {
 
         const data = await response.json();
         console.log('로그인 응답:', data);
+        
 
         // JWT 토큰을 localStorage에 저장
         if (data.accessToken) {
@@ -168,21 +174,24 @@ const LogInPage = () => {
         {/* 로고 또는 브랜드 이미지 영역 */}
         <div style={{ textAlign: 'center', marginBottom: '48px', marginTop: '32px' }}>
           <div style={{
-            width: '96px',
-            height: '96px',
-            background: 'linear-gradient(135deg, #1f2937, #374151)',
+            width: '130px',
+            height: '98px',
+            // background: 'linear-gradient(135deg, #1f2937, #374151)',
+            // background: '#c5b7a3',
+            background: '#fffff',
             borderRadius: '24px',
             margin: '0 auto 24px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
           }}>
-            <span style={{ color: 'white', fontSize: '32px', fontWeight: 'bold' }}>F</span>
+            {/* <span style={{ color: 'white', fontSize: '32px', fontWeight: 'bold' }}>F</span> */}
+            <img src={OQ_Logo}/>
           </div>
-          <h2 style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '8px', color: '#111827' }}>Fashion Forward</h2>
-          <p style={{ color: '#6b7280', margin: 0 }}>
+          {/* <h2 style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '8px', color: '#111827' }}>Fashion Forward</h2> */}
+          {/* <p style={{ color: '#6b7280', margin: 0 }}>
             당신만의 스타일을 찾아보세요
-          </p>
+          </p> */}
         </div>
 
         {/* 로그인 폼 */}
@@ -352,16 +361,16 @@ const LogInPage = () => {
             justifyContent: 'center',
             fontSize: '14px'
           }}>
-            <span style={{
+            {/* <span style={{
               padding: '0 16px',
               backgroundColor: '#ffffff',
               color: '#6b7280'
-            }}>또는</span>
+            }}>또는</span> */}
           </div>
         </div>
 
         {/* 소셜 로그인 버튼들 */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        {/* <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <button style={{
             width: '100%',
             padding: '16px 32px',
@@ -402,7 +411,7 @@ const LogInPage = () => {
             <span style={{ fontSize: '24px' }}>📱</span>
             <span>카카오로 계속하기</span>
           </button>
-        </div>
+        </div> */}
 
         {/* 하단 링크들 */}
         <div style={{
