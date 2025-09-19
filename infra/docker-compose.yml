@@ -15,6 +15,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       MAIL_USERNAME: ${MAIL_USERNAME}
       MAIL_PASSWORD: ${MAIL_PASSWORD}
+      AI_SERVER_URL: http://${AI_SERVER_HOST}:8000
 
 #      SPRING_DATA_REDIS_HOST: redis
 #      SPRING_DATA_REDIS_PORT: 6379
@@ -37,38 +38,15 @@ services:
     build:
       context: ../frontend
       dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+        VITE_AI_SERVER_URL: ${VITE_AI_SERVER_URL}
     container_name: oq-frontend
     volumes:
       - frontend_dist:/usr/share/nginx/html
     networks:
       - oq-network
 
-  nginx:
-    build:
-      context: ./nginx
-      dockerfile: Dockerfile
-      args:
-        ENV: ${ENVIRONMENT:-prod}
-    container_name: oq-nginx
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - frontend_dist:/usr/share/nginx/html
-      - /etc/letsencrypt:/etc/letsencrypt
-    depends_on:
-      backend:
-        condition: service_healthy
-      frontend:
-        condition: service_started
-    networks:
-      - oq-network
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/"]
-      interval: 5s
-      timeout: 3s
-      retries: 3
 
   ai:
     build:
@@ -96,6 +74,7 @@ services:
 
 volumes:
   frontend_dist:
+    name: oq_frontend_dist
 
 networks:
   oq-network:

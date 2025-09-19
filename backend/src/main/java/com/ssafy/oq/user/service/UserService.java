@@ -248,12 +248,21 @@ public class UserService {
         if (userRepository.existsByLoginId(signUpRequestDto.getLoginId())) {
             throw new DuplicateUserException("이미 사용중인 로그인 ID입니다.");
         }
-        
+
         if (userRepository.existsByEmail(signUpRequestDto.getEmail())) {
             throw new DuplicateUserException("이미 사용중인 이메일입니다.");
         }
-        
+
         if (userRepository.existsByNickName(signUpRequestDto.getNickName())) {
+            throw new DuplicateUserException("이미 사용중인 닉네임입니다.");
+        }
+    }
+
+    /**
+     * 닉네임 중복 검증
+     */
+    public void validateNicknameDuplicate(String nickname) {
+        if (userRepository.existsByNickName(nickname)) {
             throw new DuplicateUserException("이미 사용중인 닉네임입니다.");
         }
     }

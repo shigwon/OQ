@@ -40,6 +40,10 @@ class AgentState(TypedDict):
     last_recommendations: List[Dict]
     has_selection: bool
     selected_recommendation: str
+    # 추천 확인 관련 필드
+    needs_confirmation: bool
+    confirmation_message: str
+    is_confirmed: bool
 
 class ClothingRecommendationAgent:
     def __init__(self, gms_api_key: str, user_name: str):
@@ -58,75 +62,93 @@ class ClothingRecommendationAgent:
             raise ValueError(f"사용자 '{user_name}'를 데이터베이스에서 찾을 수 없습니다.")
     
     def _authenticate_user(self, user_name: str) -> bool:
-        """임시 샘플 사용자 데이터로 인증 (데이터베이스 없이 작동)"""
-        # 샘플 사용자 데이터
-        sample_users = {
-            '김철수': {
-                'user_id': 1,
-                'username': 'john_doe',
-                'name': '김철수',
-                'gender': 'male',
-                'age': 28,
-                'address': '서울특별시 강남구 역삼동',
-                'city': 'Seoul',
-                'email': 'john@example.com'
-            },
-            '이영희': {
-                'user_id': 2,
-                'username': 'jane_smith',
-                'name': '이영희',
-                'gender': 'female',
-                'age': 25,
-                'address': '부산광역시 해운대구 우동',
-                'city': 'Busan',
-                'email': 'jane@example.com'
-            },
-            '박민수': {
-                'user_id': 3,
-                'username': 'user_test',
-                'name': '박민수',
-                'gender': 'male',
-                'age': 32,
-                'address': '대구광역시 중구 동성로',
-                'city': 'Daegu',
-                'email': 'park@example.com'
-            },
-            '신준호': {
-                'user_id': 4,
-                'username': 'shin_junho',
-                'name': '신준호',
-                'gender': 'male',
-                'age': 26,
-                'address': '서울특별시 서초구',
-                'city': 'Seoul',
-                'email': 'shin@example.com'
-            },
-            '테스트': {
-                'user_id': 5,
-                'username': 'test_user',
-                'name': '테스트',
-                'gender': 'male',
-                'age': 25,
-                'address': '서울특별시 강남구',
-                'city': 'Seoul',
-                'email': 'test@example.com'
-            }
+        """MySQL 데이터베이스에서 사용자 인증"""
+        try:
+            # 데이터베이스 연결
+            if not self.db.connect():
+                print("데이터베이스 연결 실패")
+                return False
+
+            # 사용자 정보 조회
+            user_data = self.db.get_user_by_name(user_name)
+
+            if user_data:
+                # DB 컬럼명을 AI 에이전트에서 사용하는 형식으로 매핑
+                self.user_info = {
+                    'user_id': user_data.get('user_id'),
+                    'username': user_data.get('id'),  # DB의 id 컬럼을 username으로 매핑
+                    'name': user_data.get('name'),
+                    'gender': user_data.get('gender', 'unknown'),
+                    'age': self._calculate_age_from_birth_date(user_data.get('birth_date')),
+                    'address': user_data.get('address', '서울특별시'),
+                    'city': self._extract_city_from_address(user_data.get('address', '서울특별시')),
+                    'email': user_data.get('email')
+                }
+                print(f"사용자 인증 성공: {user_name} (ID: {user_data.get('user_id')})")
+                return True
+            else:
+                print(f"사용자 '{user_name}'를 데이터베이스에서 찾을 수 없습니다.")
+                return False
+
+        except Exception as e:
+            print(f"사용자 인증 중 오류 발생: {e}")
+            return False
+        finally:
+            # 연결 해제
+            self.db.disconnect()
+
+    def _calculate_age_from_birth_date(self, birth_date) -> int:
+        """생년월일로부터 나이 계산"""
+        if not birth_date:
+            return 25  # 기본값
+
+        try:
+            from datetime import datetime
+            if isinstance(birth_date, str):
+                birth_date = datetime.strptime(birth_date, '%Y-%m-%d').date()
+            elif hasattr(birth_date, 'year'):
+                # datetime.date 객체인 경우
+                pass
+            else:
+                return 25
+
+            today = datetime.now().date()
+            age = today.year - birth_date.year
+            if today.month < birth_date.month or (today.month == birth_date.month and today.day < birth_date.day):
+                age -= 1
+            return max(age, 18)  # 최소 18세
+        except:
+            return 25  # 오류 시 기본값
+
+    def _extract_city_from_address(self, address: str) -> str:
+        """주소에서 도시명 추출"""
+        if not address:
+            return 'Seoul'
+
+        city_mapping = {
+            '서울': 'Seoul',
+            '부산': 'Busan',
+            '대구': 'Daegu',
+            '인천': 'Incheon',
+            '광주': 'Gwangju',
+            '대전': 'Daejeon',
+            '울산': 'Ulsan',
+            '세종': 'Sejong'
         }
 
-        if user_name in sample_users:
-            self.user_info = sample_users[user_name]
-            print(f"사용자 인증 성공: {user_name}")
-            return True
-        else:
-            print(f"사용자 '{user_name}'를 찾을 수 없습니다.")
-            print(f"사용 가능한 사용자: {list(sample_users.keys())}")
-            return False
+        for korean, english in city_mapping.items():
+            if korean in address:
+                return english
+
+        return 'Seoul'  # 기본값
     
     def _create_workflow(self):
         workflow = StateGraph(AgentState)
         
         workflow.add_node("check_ambiguity", self.check_ambiguity)
         workflow.add_node("ask_clarification", self.ask_clarification)
+        workflow.add_node("ask_confirmation", self.ask_confirmation)
+        workflow.add_node("check_confirmation", self.check_confirmation)
         workflow.add_node("check_selection", self.check_selection)
         workflow.add_node("process_selection", self.process_selection)
         workflow.add_node("check_feedback", self.check_feedback)
@@ -146,7 +168,8 @@ class ClothingRecommendationAgent:
             self._should_ask_clarification,
             {
                 "clarify": "ask_clarification",
-                "selection": "check_selection", 
+                "confirm": "ask_confirmation",
+                "selection": "check_selection",
                 "feedback": "check_feedback",
                 "continue": "manage_history"
             }
@@ -170,7 +193,17 @@ class ClothingRecommendationAgent:
             }
         )
         
+        workflow.add_conditional_edges(
+            "check_confirmation",
+            self._should_process_confirmation,
+            {
+                "process": "manage_history",
+                "wait": END
+            }
+        )
+
         workflow.add_edge("ask_clarification", END)
+        workflow.add_edge("ask_confirmation", END)
         workflow.add_edge("process_selection", END)
         workflow.add_edge("process_feedback", "manage_history")
         workflow.add_edge("manage_history", "analyze_preferences")
@@ -185,16 +218,19 @@ class ClothingRecommendationAgent:
     def _should_ask_clarification(self, state: AgentState) -> str:
         user_message = state["messages"][-1].content if state["messages"] else ""
         print(f"DEBUG - Route decision for: '{user_message}'")
-        
+
         if state.get("needs_clarification", False):
             print("DEBUG - Route: clarify")
             return "clarify"
+        elif state.get("needs_confirmation", False):
+            print("DEBUG - Route: confirm")
+            return "confirm"
         elif self._is_selection_message(state):
             print("DEBUG - Route: selection")
             return "selection"
         elif self._is_feedback_message(state):
             print("DEBUG - Route: feedback")
-            return "feedback" 
+            return "feedback"
         else:
             print("DEBUG - Route: continue")
             return "continue"
@@ -204,6 +240,9 @@ class ClothingRecommendationAgent:
         
     def _should_process_feedback(self, state: AgentState) -> str:
         return "process" if state.get("has_feedback", False) else "continue"
+
+    def _should_process_confirmation(self, state: AgentState) -> str:
+        return "process" if state.get("is_confirmed", False) else "wait"
     
     def _is_feedback_message(self, state: AgentState) -> bool:
         """사용자 메시지가 피드백인지 확인"""
@@ -255,45 +294,48 @@ class ClothingRecommendationAgent:
                 history_context += f"{i}. {conv['user_input']}\n"
         
         prompt = f"""
-        사용자의 메시지와 이전 대화를 종합하여 TPO(Time, Place, Occasion) 기반 옷 추천이 가능한지 판단하세요.
-        
+        사용자의 메시지와 이전 대화를 종합하여 TPO(Time, Place, Occasion) 분석 후 추천 단계를 결정하세요.
+
         {history_context}
         현재 사용자 메시지: {user_message}
-        
+
+        **분석 단계:**
+        1. TPO 정보 추출 및 충족도 확인
+        2. TPO가 충족되더라도 사용자 확인 단계를 거쳐 추가 정보 수집 기회 제공
+
         **TPO 우선순위 분석 기준:**
         1. Time(시간): 언제 입을지 - 아침, 점심, 저녁, 밤, 하루종일, 평일, 주말 등
         2. Place(장소): 어디서 입을지 - 회사, 학교, 집, 카페, 레스토랑, 쇼핑몰, 야외, 실내 등
         3. Occasion(상황/목적): 무엇을 할 때 입을지 - 데이트, 미팅, 파티, 운동, 쇼핑, 식사 등
-        
-        **추천 가능한 경우 (명확한 TPO 정보 하나라도 있음):**
-        - Time: "오늘 저녁에", "주말에", "평일 아침에" 등
-        - Place: "회사에서", "카페에서", "야외에서", "학교에" 등  
-        - Occasion: "데이트", "미팅", "파티", "쇼핑", "식사", "운동" 등
-        - 스타일: "클래식", "포멀", "캐주얼", "댄디", "미니멀" 등
-        - 아이템: "슬렉스", "셔츠", "정장", "코트" 등
-        
-        **질문 필요한 경우 (TPO 정보가 전혀 없음):**
-        - "옷 추천해줘", "좋은 옷", "예쁜 옷", "멋진 옷" 등 TPO 정보 없음
-        - "트렌디한", "예쁜", "멋진" 등 추상적 형용사만 있고 TPO 없음
-        - 패션 취향을 알고자 하는 타겟층을 위해 구체적인 상황 파악 필요
+
+        **처리 방법:**
+        1. **needs_clarification = true**: TPO 정보가 부족한 경우
+        2. **needs_confirmation = true**: TPO는 충족되지만 사용자 확인이 필요한 경우
+        3. **둘 다 false**: 바로 추천 진행 (기존 대화 흐름에서 이미 확인된 경우)
+
+        **확인이 필요한 경우 (TPO 충족되더라도):**
+        - 처음 추천 요청하는 경우 (추가 선호도나 제약사항 확인)
+        - 예산, 브랜드, 색상, 스타일 등 세부 사항 추가 가능
+        - 체형, 키, 나이 등 개인 정보로 더 정확한 추천 가능
         
         JSON 형식으로 응답하세요:
         {{
             "needs_clarification": true/false,
+            "needs_confirmation": true/false,
             "identified_tpo": {{
                 "time": "추출된 시간 정보 또는 null",
-                "place": "추출된 장소 정보 또는 null", 
+                "place": "추출된 장소 정보 또는 null",
                 "occasion": "추출된 상황 정보 또는 null"
             }},
             "missing_tpo": ["부족한 TPO 요소들"],
-            "clarification_questions": ["TPO 기반 질문 1-2개"]
+            "clarification_questions": ["TPO 기반 질문 1-2개"],
+            "confirmation_message": "TPO 충족시 확인 메시지"
         }}
         
         예시:
         - "옷 추천해줘" → needs_clarification: true (TPO 없음)
-        - "회사 미팅용 옷" → needs_clarification: false (Place: 회사, Occasion: 미팅)
-        - "저녁 데이트룩" → needs_clarification: false (Time: 저녁, Occasion: 데이트)
-        - "주말 쇼핑몰에서" → needs_clarification: false (Time: 주말, Place: 쇼핑몰)
+        - "내일 저녁 레스토랑 데이트" → needs_confirmation: true (TPO 충족, 확인 필요)
+        - "추천해줘" (이미 확인된 상황) → 둘 다 false (바로 진행)
         """
         
         try:
@@ -314,7 +356,9 @@ class ClothingRecommendationAgent:
             
             ambiguity_check = json.loads(response_text)
             state["needs_clarification"] = ambiguity_check["needs_clarification"]
+            state["needs_confirmation"] = ambiguity_check.get("needs_confirmation", False)
             state["clarification_questions"] = ambiguity_check.get("clarification_questions", [])
+            state["confirmation_message"] = ambiguity_check.get("confirmation_message", "")
             state["identified_tpo"] = ambiguity_check.get("identified_tpo", {})
             state["missing_tpo"] = ambiguity_check.get("missing_tpo", [])
             
@@ -354,6 +398,51 @@ class ClothingRecommendationAgent:
         clarification_response += "\n**TPO 기반으로 더 정확한 추천을 위해 답변해주세요!**"
         
         state["messages"].append(AIMessage(content=clarification_response))
+        return state
+
+    def ask_confirmation(self, state: AgentState) -> AgentState:
+        identified_tpo = state.get("identified_tpo", {})
+        confirmation_message = state.get("confirmation_message", "")
+
+        confirmation_response = f"""**추천 준비 완료!**
+
+파악된 상황:
+"""
+
+        if identified_tpo.get("time"):
+            confirmation_response += f"⏰ **시간**: {identified_tpo['time']}\n"
+        if identified_tpo.get("place"):
+            confirmation_response += f"📍 **장소**: {identified_tpo['place']}\n"
+        if identified_tpo.get("occasion"):
+            confirmation_response += f"🎯 **상황**: {identified_tpo['occasion']}\n"
+
+        confirmation_response += f"""
+**추가 정보가 있으시다면 알려주세요:**
+- 선호하는 스타일이나 색상
+- 예산대
+- 피하고 싶은 아이템이나 색상
+- 체형이나 개인적 특성
+
+**바로 추천받고 싶으시다면 "추천해줘" 또는 "바로 추천" 이라고 말씀해주세요!**
+"""
+
+        state["messages"].append(AIMessage(content=confirmation_response))
+        return state
+
+    def check_confirmation(self, state: AgentState) -> AgentState:
+        user_message = state["messages"][-1].content if state["messages"] else ""
+
+        # 바로 추천 진행 키워드 확인
+        proceed_keywords = [
+            "추천해줘", "바로 추천", "추천", "진행", "계속", "바로", "ok", "좋아", "괜찮아"
+        ]
+
+        if any(keyword in user_message for keyword in proceed_keywords):
+            state["is_confirmed"] = True
+        else:
+            # 추가 정보로 처리하여 다시 분석
+            state["is_confirmed"] = True
+
         return state
     
     def check_selection(self, state: AgentState) -> AgentState:
@@ -443,12 +532,11 @@ class ClothingRecommendationAgent:
 새로운 상황을 위한 옷 추천이 필요하시면 언제든 말씀해주세요!
 """
         
-        # 이전 추천 상태 클리어 및 대화 히스토리 초기화
+        # 이전 추천 상태만 클리어 (히스토리는 유지)
         state["waiting_for_selection"] = False
         state["last_recommendations"] = []
-        
-        # 대화 히스토리도 클리어해서 다음 질문이 새로운 질문으로 처리되도록
-        self.conversation_history = []  # 클래스 변수도 클리어
+
+        # 대화 히스토리는 유지하여 맥락 보존
         
         # 완료 메시지 설정
         state["messages"].append(AIMessage(content=selection_response))
@@ -574,46 +662,55 @@ class ClothingRecommendationAgent:
     
     def manage_history(self, state: AgentState) -> AgentState:
         current_message = state["messages"][-1].content if state["messages"] else ""
-        
+
         # 현재 대화를 히스토리에 추가
         conversation_entry = {
             "user_input": current_message,
-            "timestamp": "현재"
+            "timestamp": "현재",
+            "tpo_info": state.get("identified_tpo", {}),
+            "user_preferences": state.get("user_preferences", {})
         }
-        
+
         self.conversation_history.append(conversation_entry)
-        
-        # 최근 5개만 유지하고 나머지는 요약
-        if len(self.conversation_history) > 5:
+
+        # 최근 10개까지 유지하고 나머지는 요약 (더 많은 맥락 유지)
+        if len(self.conversation_history) > 10:
             # 오래된 대화들을 요약
-            old_conversations = self.conversation_history[:-5]
-            
+            old_conversations = self.conversation_history[:-10]
+
             summary_prompt = f"""
             다음 이전 대화들을 요약해주세요:
             {json.dumps(old_conversations, ensure_ascii=False, indent=2)}
-            
-            사용자의 선호도, 스타일, 상황 등 중요한 정보만 간단히 요약하세요.
+
+            다음 정보들을 중심으로 요약하세요:
+            1. 사용자의 패션 선호도 (스타일, 색상, 브랜드 등)
+            2. 자주 언급되는 상황이나 장소 (TPO 패턴)
+            3. 체형이나 개인적 특성
+            4. 피드백이나 제외 요청 사항
+            5. 반복되는 요청 패턴
+
+            간결하게 핵심만 요약하세요.
             """
-            
+
             try:
                 response = self.client.chat.completions.create(
                     model="gpt-4o-mini",
                     messages=[{"role": "user", "content": summary_prompt}],
                     temperature=0.3
                 )
-                
+
                 state["history_summary"] = response.choices[0].message.content
-                
+
             except Exception as e:
                 print(f"히스토리 요약 오류: {e}")
                 state["history_summary"] = "이전 대화 요약 실패"
-            
-            # 최근 5개만 보관
-            self.conversation_history = self.conversation_history[-5:]
-        
+
+            # 최근 10개만 보관
+            self.conversation_history = self.conversation_history[-10:]
+
         state["recent_history"] = self.conversation_history
         state["conversation_history"] = self.conversation_history
-        
+
         return state
     
     def analyze_preferences(self, state: AgentState) -> AgentState:
@@ -637,11 +734,21 @@ class ClothingRecommendationAgent:
         history_context = ""
         if history_summary:
             history_context += f"이전 대화 요약: {history_summary}\n\n"
-        
+
         if recent_history:
             history_context += "최근 대화 내역:\n"
             for i, conv in enumerate(recent_history[:-1], 1):  # 현재 메시지 제외
-                history_context += f"{i}. {conv['user_input']}\n"
+                history_context += f"{i}. 사용자: {conv['user_input']}\n"
+                # TPO 정보가 있으면 추가
+                if conv.get('tpo_info'):
+                    tpo_info = conv['tpo_info']
+                    if any(tpo_info.values()):
+                        history_context += f"   TPO: {tpo_info}\n"
+                # 선호도 정보가 있으면 추가
+                if conv.get('user_preferences'):
+                    prefs = conv['user_preferences']
+                    if prefs.get('style_preference') or prefs.get('colors'):
+                        history_context += f"   선호도: {prefs}\n"
             history_context += "\n"
         
         prompt = f"""
@@ -1129,6 +1236,8 @@ class ClothingRecommendationAgent:
         3. 모호한 단어는 대중적으로 해석
         4. 각 추천마다 구체적인 이유 설명
         5. 피드백이 있다면 반드시 반영하여 개선된 추천 제공
+        6. 상의와 하의만 추천 (신발, 아우터 제외)
+        7. 가격이나 브랜드 정보는 포함하지 않음
         
         다음 JSON 형식으로 3-5가지 추천 코디를 제공하세요:
         {{
@@ -1138,12 +1247,10 @@ class ClothingRecommendationAgent:
                     "description": "왜 이 TPO 상황에 적합한지 설명",
                     "items": [
                         {{
-                            "category": "상의/하의/아우터/신발/악세서리",
+                            "category": "상의/하의/악세서리",
                             "item": "구체적인 아이템명",
                             "color": "색상",
-                            "material": "소재 (날씨 고려)",
-                            "brand_suggestion": "추천 브랜드 (선택적)",
-                            "price_range": "가격대"
+                            "material": "소재 (날씨 고려)"
                         }}
                     ],
                     "styling_tips": "스타일링 팁 + 체형별 팁",
@@ -1181,8 +1288,8 @@ class ClothingRecommendationAgent:
                 "title": "기본 캐주얼 룩",
                 "description": "편안하고 무난한 일상 코디",
                 "items": [
-                    {"category": "상의", "item": "흰색 티셔츠", "color": "화이트", "material": "면", "price_range": "2-5만원"},
-                    {"category": "하의", "item": "청바지", "color": "네이비", "material": "데님", "price_range": "5-10만원"}
+                    {"category": "상의", "item": "흰색 티셔츠", "color": "화이트", "material": "면"},
+                    {"category": "하의", "item": "청바지", "color": "네이비", "material": "데님"}
                 ],
                 "styling_tips": f"심플하고 깔끔한 매치. {body_tips}",
                 "tpo_reason": "기본적인 캐주얼 상황에 적합"
@@ -1266,12 +1373,17 @@ class ClothingRecommendationAgent:
         preferences = state["user_preferences"]
         tpo_analysis = state.get("tpo_analysis", {})
         feedback_constraints = state.get("feedback_constraints", {})
-        
-        # 피드백 반영 여부에 따라 제목 변경
-        title = "**피드백 반영 맞춤 추천**" if feedback_constraints else "**TPO 기반 맞춤 추천**"
-        
-        formatted_response = f"""
-{title}
+
+        # 간단한 응답 메시지로 변경
+        simple_response = "옷을 추천해드리겠습니다."
+
+        # 상황에 따른 간단한 멘트 추가
+        if feedback_constraints:
+            simple_response = "피드백을 반영해서 새로운 옷을 추천해드리겠습니다."
+
+        # 추천 정보를 JSON으로 저장 (모달에서 사용)
+        detailed_response = f"""
+**TPO 기반 맞춤 추천**
 
 **TPO 분석 결과:**
 - Time (시간): {tpo_analysis.get('time', 'N/A')}
@@ -1282,47 +1394,30 @@ class ClothingRecommendationAgent:
 - 스타일: {preferences.get('style_preference', 'N/A')}
 - 예산: {preferences.get('budget', 'N/A')}
 - 선호 색상: {', '.join(preferences.get('colors', []))}
+
+**추천 코디:**
+
 """
 
-        # 피드백 정보가 있으면 추가
-        if feedback_constraints:
-            formatted_response += f"""
-**피드백 반영사항:**
-- 개선 방향: {feedback_constraints.get('style_direction', 'N/A')}
-- 제외 요소: {', '.join(feedback_constraints.get('dislikes', ['없음']))}
-"""
-
-        formatted_response += "\n**추천 코디:**\n\n"
-        
         for i, rec in enumerate(recommendations, 1):
-            formatted_response += f"""
+            detailed_response += f"""
 **{i}. {rec['title']}**
 {rec['description']}
 
 **구성 아이템:**
 """
             for item in rec['items']:
-                formatted_response += f"• {item['category']}: {item['item']} ({item['color']}, {item['material']}) - {item['price_range']}\n"
-            
-            formatted_response += f"\n**스타일링 팁:** {rec['styling_tips']}\n"
-            
-            # TPO 적합 이유 추가
+                detailed_response += f"• {item['category']}: {item['item']} ({item['color']}, {item['material']}) - {item['price_range']}\n"
+
+            detailed_response += f"\n**스타일링 팁:** {rec['styling_tips']}\n"
+
             if rec.get('tpo_reason'):
-                formatted_response += f"**TPO 적합성:** {rec['tpo_reason']}\n"
-            
-            formatted_response += "\n---\n"
-        
-        # 피드백 안내 메시지 추가
-        feedback_guide = """
-**피드백 안내:**
-마음에 들지 않는 부분이 있다면 언제든 말씀해주세요!
-- "색깔이 너무 어두워", "좀 더 캐주얼하게", "셔츠 말고 다른걸로" 등
-- 피드백을 바탕으로 더 나은 추천을 드리겠습니다
-"""
-        
-        formatted_response += feedback_guide
-        
-        state["messages"].append(AIMessage(content=formatted_response))
+                detailed_response += f"**TPO 적합성:** {rec['tpo_reason']}\n"
+
+            detailed_response += "\n---\n"
+
+        # 간단한 메시지만 전송하고, 상세 정보는 모달에서 보여줄 수 있도록 숨김
+        state["messages"].append(AIMessage(content=detailed_response))
         return state
     
     def run(self, user_input: str) -> str:
@@ -1355,7 +1450,11 @@ class ClothingRecommendationAgent:
             "waiting_for_selection": False,
             "last_recommendations": [],
             "has_selection": False,
-            "selected_recommendation": ""
+            "selected_recommendation": "",
+            # 추천 확인 관련 필드 초기화
+            "needs_confirmation": False,
+            "confirmation_message": "",
+            "is_confirmed": False
         }
         
         result = self.workflow.invoke(initial_state)

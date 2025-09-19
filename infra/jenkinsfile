@@ -14,13 +14,14 @@ pipeline {
       name: 'BUILD_MODE',
       choices: ['APP_ONLY', 'APP_WITH_DB', 'DB_ONLY', 'FULL_REBUILD', 'STOP_ALL'],
       description: '''배포 모드:
-      APP_ONLY: 앱만 빌드 (기본, DB 별도 실행 필요)
-      APP_WITH_DB: DB + 앱 함께 빌드
-      DB_ONLY: DB/Redis만 재시작 (데이터 보존)
-      FULL_REBUILD: 전체 초기화 후 재빌드
+      APP_ONLY: 앱만 빌드 (기본 빌드, DB 별도 실행 필요)
+      APP_WITH_DB: DB + 앱과 함께 빌드
+      DB_ONLY: DB/Redis만 재시작 (DB 데이터는 보존)
+      FULL_REBUILD: ⚠️ 위험! 모든 데이터 완전 삭제 후 재빌드 (DB 볼륨 삭제 주의 !)
       STOP_ALL: 모든 서비스 중지'''
     )
-    booleanParam(name: 'VERBOSE_LOG', defaultValue: true, description: '상세 로그 출력 (기본: 상세 로그)')
+    booleanParam(name: 'REBUILD_NGINX', defaultValue: false, description: 'nginx도 다시 빌드')
+    booleanParam(name: 'VERBOSE_LOG', defaultValue: true, description: '상세 로그 출력')
   }
 
   stages {
@@ -32,7 +33,8 @@ pipeline {
           cd infra 2>/dev/null || { echo "[INFO] infra 없음, 서비스 중지 완료"; exit 0; }
           docker compose down || true
           docker compose -f docker-compose.db.yml down || true
-          echo "[INFO] 모든 서비스 중지 완료"
+          echo "[WARN] nginx는 Jenkins 접속용으로 수동 중지만 가능"
+          echo "[INFO] 앱/DB 서비스 중지 완료 (nginx 제외)"
         '''
       }
     }
@@ -57,6 +59,7 @@ pipeline {
             url: 'https://lab.ssafy.com/s13-bigdata-dist-sub1/S13P21C202.git',
             credentialsId: 'gitlab_token_username_with_password'
           ]],
+          // 최근 1개의 커밋만, 태그 없이, 얕은 Clone
           extensions: [[$class: 'CloneOption', depth: 1, noTags: true, shallow: true]]
         ])
       }
@@ -76,7 +79,25 @@ pipeline {
       }
     }
 
-    // 5. DB 빌드 (필요한 경우만)
+    // 5. 네트워크 설정
+    stage('네트워크 설정') {
+      when { expression { return params.BUILD_MODE != 'STOP_ALL' } }
+      steps {
+        sh '''
+          cd infra
+
+          # 네트워크 존재 체크 후 생성
+          if ! docker network ls | grep -q oq-network; then
+            echo "[INFO] oq-network 생성 중..."
+            docker network create oq-network
+          else
+            echo "[INFO] oq-network 이미 존재"
+          fi
+        '''
+      }
+    }
+
+    // 6. DB 빌드 (필요한 경우만)
     stage('DB 빌드') {
       when {
         expression {
@@ -86,7 +107,6 @@ pipeline {
       steps {
         sh '''
           cd infra
-          docker network create oq-network || echo "Network exists"
 
           if [ "${BUILD_MODE}" = "FULL_REBUILD" ]; then
             echo "[INFO] 전체 재빌드: DB 볼륨 삭제"
@@ -97,20 +117,18 @@ pipeline {
           docker compose -f docker-compose.db.yml up -d
 
           echo "[INFO] DB 헬스체크 대기..."
-          timeout 45 sh -c 'until docker compose -f docker-compose.db.yml ps | grep mysql | grep -q healthy; do sleep 2; done' || echo "[WARN] DB 타임아웃"
+          timeout 45 sh -c 'until docker compose -f docker-compose.db.yml ps --format "json" | grep -q "healthy"; do sleep 2; done' || echo "[WARN] DB 타임아웃"
 
           echo "[INFO] DB 빌드 완료"
           docker compose -f docker-compose.db.yml ps
 
-          # DB만 빌드인 경우 여기서 종료
-          if [ "${BUILD_MODE}" = "DB_ONLY" ]; then
-            exit 0
-          fi
+          # DB만 빌드인 경우는 스킵
+          echo "[INFO] DB 빌드 단계 완료"
         '''
       }
     }
 
-    // 6. 앱 빌드
+    // 7. 앱 빌드
     stage('앱 빌드') {
       when {
         expression {
@@ -121,35 +139,88 @@ pipeline {
         sh '''
           cd infra
 
-          # 네트워크 생성 (DB 스테이지에서 안 했을 경우)
-          docker network create oq-network || echo "Network exists"
-
           # 기존 앱 컨테이너만 정리
           docker compose down || true
 
-          # 빌드 & 실행
+          # 빌드 & 실행 (FE만 캐시 삭제)
           if [ "${VERBOSE_LOG}" = "true" ]; then
             echo "[INFO] 상세 로그로 앱 빌드..."
-            docker compose build
-            docker compose up -d
+            docker compose build --no-cache frontend
+            docker compose build backend ai
+
+            # Frontend 컨테이너 실행 후 파일 복사 완료까지 대기
+            echo "[INFO] Frontend 파일 복사 중..."
+            docker compose run --rm frontend
+
+            # Backend, AI 서비스만 백그라운드 실행
+            docker compose up -d backend ai
 
             echo "[INFO] 서비스 상태:"
             docker compose ps
 
-            echo "[INFO] nginx 헬스체크..."
-            timeout 60 sh -c 'until docker compose ps | grep nginx | grep -q healthy; do sleep 3; done' || echo "[WARN] nginx 타임아웃"
-
             echo "[INFO] 앱 배포 완료!"
             docker compose ps
+
+            # nginx 설정 리로드
+            docker exec oq-nginx nginx -s reload || echo "[WARN] nginx 리로드 실패"
           else
             echo "[INFO] 조용한 모드로 앱 빌드..."
-            docker compose build --quiet
-            docker compose up -d --quiet-pull
+            docker compose build --quiet --no-cache frontend
+            docker compose build --quiet backend ai
+
+            # Frontend 파일 복사 (조용히)
+            docker compose run --rm frontend > /dev/null 2>&1
+
+            # Backend, AI 서비스만 백그라운드 실행
+            docker compose up -d --quiet-pull backend ai
 
             sleep 3
-            timeout 30 sh -c 'until docker compose ps | grep nginx | grep -q healthy; do sleep 2; done' 2>/dev/null || true
             echo "[INFO] 앱 배포 완료"
             docker compose ps --format "table {{.Name}}\\t{{.Status}}"
+
+            # nginx 설정 리로드
+            docker exec oq-nginx nginx -s reload || echo "[WARN] nginx 리로드 실패"
+          fi
+        '''
+      }
+    }
+
+    // 8. nginx 빌드 (필요한 경우만)
+    stage('nginx 빌드') {
+      when { expression { return params.REBUILD_NGINX == true } }
+      steps {
+        sh '''
+          cd infra
+
+          echo "[INFO] nginx 컨테이너 중지..."
+          docker compose -f docker-compose.nginx.yml down || true
+
+          echo "[INFO] nginx 이미지 삭제..."
+          docker rmi infra-nginx:latest 2>/dev/null || true
+          docker rmi $(docker images --filter "reference=*oq-nginx*" -q) 2>/dev/null || true
+
+          echo "[INFO] 볼륨 확인/생성..."
+          docker volume create oq_frontend_dist 2>/dev/null || echo "[INFO] 볼륨 이미 존재"
+
+          if [ "${VERBOSE_LOG}" = "true" ]; then
+            echo "[INFO] nginx 빌드 및 시작..."
+            docker compose -f docker-compose.nginx.yml build --no-cache
+            docker compose -f docker-compose.nginx.yml up -d
+
+            echo "[INFO] nginx 헬스체크..."
+            timeout 60 sh -c 'until docker compose -f docker-compose.nginx.yml ps --format "json" | grep -q "healthy"; do sleep 3; done' || echo "[WARN] nginx 타임아웃"
+
+            echo "[INFO] nginx 배포 완료!"
+            docker compose -f docker-compose.nginx.yml ps
+          else
+            echo "[INFO] nginx 조용한 모드 빌드..."
+            docker compose -f docker-compose.nginx.yml build --quiet --no-cache
+            docker compose -f docker-compose.nginx.yml up -d --quiet-pull
+
+            sleep 3
+            timeout 30 sh -c 'until docker compose -f docker-compose.nginx.yml ps --format "json" | grep -q "healthy"; do sleep 2; done' 2>/dev/null || true
+            echo "[INFO] nginx 배포 완료"
+            docker compose -f docker-compose.nginx.yml ps --format "table {{.Name}}\\t{{.Status}}"
           fi
         '''
       }

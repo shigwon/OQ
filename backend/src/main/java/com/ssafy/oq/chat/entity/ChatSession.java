@@ -32,7 +32,8 @@ import org.hibernate.annotations.OnDeleteAction;
 public class ChatSession {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private int chatSessionId;
+    @Column(name = "chat_session_id")
+    private Integer chatSessionId;
 
     @ManyToOne
     @JoinColumn(name = "user_id")
@@ -53,6 +54,4 @@ public class ChatSession {
     @Builder.Default
     private LocalDateTime updatedAt = LocalDateTime.now();
 
-    @OneToMany(mappedBy = "chatMessageId", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    private List<ChatMessage> chatMessages = new ArrayList<>();
 }

@@ -1,11 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
 import useAuthStore from '../stores/authStore';
+import ClothingRecommendationModal from '../components/ClothingRecommendationModal';
+import api from '../utils/api';
 
 interface ChatMessage {
   id: string;
   message: string;
   sender: 'user' | 'ai';
   timestamp: Date;
+  flag?: number; // 0: 추가 질문, 1: 최종 추천
 }
 
 interface RecommendationResponse {
@@ -14,11 +17,29 @@ interface RecommendationResponse {
   data?: any;
 }
 
+interface ClothingItem {
+  category: string;
+  item: string;
+  color: string;
+  material: string;
+}
+
+interface ClothingRecommendation {
+  title: string;
+  description: string;
+  items: ClothingItem[];
+  styling_tips: string;
+  tpo_reason?: string;
+}
+
 function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [recommendations, setRecommendations] = useState<ClothingRecommendation[]>([]);
+  const [sessionId, setSessionId] = useState<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { user } = useAuthStore();
 
@@ -28,10 +49,153 @@ function ChatPage() {
 
   useEffect(scrollToBottom, [messages]);
 
+  // 페이지 로드 시 채팅 세션 생성
+  useEffect(() => {
+    const createChatSession = async () => {
+      if (!user) return;
+
+      try {
+        const response = await api.post('/api/chat-sessions');
+        if (response.data && response.data.chatSessionId) {
+          setSessionId(response.data.chatSessionId);
+          console.log('채팅 세션 생성 완료:', response.data.chatSessionId);
+        } else {
+          console.error('채팅 세션 ID를 받지 못했습니다:', response.data);
+        }
+      } catch (error) {
+        console.error('채팅 세션 생성 실패:', error);
+        // 채팅 세션 생성 실패 시 사용자에게 알림
+        alert('채팅 세션을 생성할 수 없습니다. 페이지를 새로고침해주세요.');
+      }
+    };
+
+    createChatSession();
+  }, [user]);
+
+  const extractRecommendationsFromMessage = (message: string): ClothingRecommendation[] | null => {
+    try {
+      if (message.includes('추천 코디') || message.includes('구성 아이템')) {
+        const recommendations: ClothingRecommendation[] = [];
+
+        // 숫자로 시작하는 섹션들을 찾기
+        const numberSections = message.split(/(?=\d+\.\s+[^\n]+)/);
+
+        for (let i = 1; i < numberSections.length; i++) {
+          const section = numberSections[i];
+
+          // 제목 추출 (숫자. 제목 형태)
+          const titleMatch = section.match(/^\d+\.\s+([^\n]+)/);
+          const title = titleMatch ? titleMatch[1].trim() : `추천 ${i}`;
+
+          // 설명 추출 (제목 다음 줄)
+          const lines = section.split('\n').filter(line => line.trim());
+          const description = lines.length > 1 ? lines[1].trim() : '';
+
+          // 아이템 추출
+          const items: ClothingItem[] = [];
+          const itemMatches = section.matchAll(/• ([^:]+):\s*([^(]+)\s*\(([^,]+),\s*([^)]+)\)/g);
+
+          for (const match of itemMatches) {
+            items.push({
+              category: match[1].trim(),
+              item: match[2].trim(),
+              color: match[3].trim(),
+              material: match[4].trim()
+            });
+          }
+
+          // 스타일링 팁 추출
+          const stylingTipsMatch = section.match(/스타일링 팁[:\s]*([^\n*]+)/);
+          const styling_tips = stylingTipsMatch ? stylingTipsMatch[1].trim() : '';
+
+          // TPO 적합성 추출
+          const tpoReasonMatch = section.match(/TPO 적합성[:\s]*([^\n*]+)/);
+          const tpo_reason = tpoReasonMatch ? tpoReasonMatch[1].trim() : '';
+
+          if (items.length > 0) {
+            recommendations.push({
+              title,
+              description,
+              items,
+              styling_tips,
+              tpo_reason
+            });
+          }
+        }
+
+        console.log('파싱된 추천 정보:', recommendations);
+        return recommendations.length > 0 ? recommendations : null;
+      }
+      return null;
+    } catch (error) {
+      console.error('추천 정보 추출 실패:', error);
+      return null;
+    }
+  };
+
+  const isClothingRecommendation = (message: string): boolean => {
+    const recommendationKeywords = [
+      '추천 코디',
+      'TPO 기반 맞춤 추천',
+      '구성 아이템',
+      '스타일링 팁',
+      '피드백 반영 맞춤 추천',
+      '옷을 추천해드리겠습니다',
+      '추천해드리겠습니다'
+    ];
+
+    return recommendationKeywords.some(keyword => message.includes(keyword));
+  };
+
+  const handleRecommendationClick = (message: string) => {
+    console.log('옷 추천 버튼 클릭됨');
+    console.log('메시지 내용:', message);
+
+    const extracted = extractRecommendationsFromMessage(message);
+    console.log('추출된 추천 정보:', extracted);
+
+    if (extracted) {
+      setRecommendations(extracted);
+      setIsModalOpen(true);
+      console.log('모달 열기 시도');
+    } else {
+      console.log('추천 정보 추출 실패, 테스트 데이터로 모달 열기');
+      // 테스트 데이터로 모달 열기
+      const testRecommendations: ClothingRecommendation[] = [
+        {
+          title: "테스트 추천 1",
+          description: "테스트용 추천입니다",
+          items: [
+            {
+              category: "상의",
+              item: "화이트 셔츠",
+              color: "화이트",
+              material: "면"
+            },
+            {
+              category: "하의",
+              item: "네이비 슬랙스",
+              color: "네이비",
+              material: "울"
+            }
+          ],
+          styling_tips: "깔끔하고 단정한 스타일",
+          tpo_reason: "비즈니스 상황에 적합"
+        }
+      ];
+      setRecommendations(testRecommendations);
+      setIsModalOpen(true);
+    }
+  };
+
   const sendMessage = async () => {
     if (!inputMessage.trim() || isLoading) return;
     if (!user?.name) {
       alert('로그인이 필요합니다.');
+      return;
+    }
+    if (!sessionId) {
+      alert('채팅 세션이 아직 생성되지 않았습니다. 잠시 후 다시 시도해주세요.');
       return;
     }
 
@@ -43,49 +207,97 @@ function ChatPage() {
     };
 
     setMessages(prev => [...prev, userMessage]);
+    const currentInput = inputMessage;
     setInputMessage('');
     setIsLoading(true);
 
+    // AI 메시지 플레이스홀더 추가
+    const aiMessageId = (Date.now() + 1).toString();
+    const aiMessage: ChatMessage = {
+      id: aiMessageId,
+      message: '생각 중...',
+      sender: 'ai',
+      timestamp: new Date(),
+    };
+    setMessages(prev => [...prev, aiMessage]);
+
     try {
-      const response = await fetch('http://localhost:8000/api/recommendation', {
+      // Spring Boot를 통해 AI 서버에 요청
+      // 스트리밍을 위해 fetch 사용, Authorization 헤더는 localStorage에서 직접 가져옴
+      const token = localStorage.getItem('accessToken');
+      const response = await fetch('/api/ai/request', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(token && { Authorization: `Bearer ${token}` }),
         },
         body: JSON.stringify({
-          user_name: user.name,
-          message: inputMessage,
+          userId: user.userId,  // 백엔드 DTO에서 필수 필드
+          sessionId: sessionId,  // 백엔드에서 요구하는 필드
+          message: currentInput,
         }),
       });
 
-      const result: RecommendationResponse = await response.json();
-
-      if (result.success && result.data?.full_response) {
-        const aiMessage: ChatMessage = {
-          id: (Date.now() + 1).toString(),
-          message: result.data.full_response,
-          sender: 'ai',
-          timestamp: new Date(),
-        };
-        setMessages(prev => [...prev, aiMessage]);
-      } else {
-        const errorMessage: ChatMessage = {
-          id: (Date.now() + 1).toString(),
-          message: result.message || '추천을 가져오는데 실패했습니다.',
-          sender: 'ai',
-          timestamp: new Date(),
-        };
-        setMessages(prev => [...prev, errorMessage]);
+      if (!response.ok) {
+        throw new Error('Network response was not ok');
       }
+
+      // 일반 JSON 응답 처리 (SSE 대신)
+      const result = await response.json();
+      console.log('AI 응답:', result);
+
+      if (result.error) {
+        throw new Error(result.error);
+      }
+
+      // fullResponse 또는 message에서 텍스트 추출
+      let aiResponseText = '';
+      if (result.fullResponse) {
+        aiResponseText = result.fullResponse;
+      } else if (result.recommendationData?.full_response) {
+        aiResponseText = result.recommendationData.full_response;
+      } else if (result.recommendationData?.raw_response) {
+        aiResponseText = result.recommendationData.raw_response;
+      } else if (result.message) {
+        aiResponseText = result.message;
+      } else {
+        aiResponseText = 'AI 응답을 받았지만 표시할 내용이 없습니다.';
+      }
+
+      // HTML 처리
+      const processedMessage = aiResponseText
+        // 1. 먼저 완전한 ** 패턴들을 임시로 마킹
+        .replace(/\*\*([^*\n]+)\*\*/g, '||BOLD_START||$1||BOLD_END||')
+
+        // 2. 남은 고립된 ** 모두 제거
+        .replace(/\*\*/g, '')
+
+        // 3. 특정 패턴들 추가 볼드 처리
+        .replace(/(사용자 선호도|구성 아이템|스타일링 팁|TPO 적합성|피드백 안내):/g, '<strong>$1:</strong>')
+        .replace(/(TPO 기반 맞춤 추천|추천 코디)/g, '<strong>$1</strong>')
+
+        // 4. 임시 마킹을 실제 HTML로 변환
+        .replace(/\|\|BOLD_START\|\|(.*?)\|\|BOLD_END\|\|/g, '<strong>$1</strong>');
+
+      // AI 메시지 업데이트
+      setMessages(prev =>
+        prev.map(msg =>
+          msg.id === aiMessageId
+            ? { ...msg, message: processedMessage }
+            : msg
+        )
+      );
+      setIsLoading(false);
     } catch (error) {
       console.error('Error sending message:', error);
-      const errorMessage: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        message: 'AI 서버에 연결할 수 없습니다. 나중에 다시 시도해주세요.',
-        sender: 'ai',
-        timestamp: new Date(),
-      };
-      setMessages(prev => [...prev, errorMessage]);
+      // 에러 발생 시 AI 메시지 업데이트
+      setMessages(prev =>
+        prev.map(msg =>
+          msg.id === aiMessageId
+            ? { ...msg, message: 'AI 서버에 연결할 수 없습니다. 나중에 다시 시도해주세요.' }
+            : msg
+        )
+      );
     } finally {
       setIsLoading(false);
     }
@@ -100,6 +312,17 @@ function ChatPage() {
 
   const toggleSidebar = () => {
     setSidebarExpanded(!sidebarExpanded);
+  };
+
+  const clearChat = async () => {
+    if (!user?.name) return;
+
+    try {
+      await api.delete(`${import.meta.env.VITE_AI_SERVER_URL}/user/${user.name}/history`);
+      setMessages([]);
+    } catch (error) {
+      console.error('대화 초기화 실패:', error);
+    }
   };
 
   return (
@@ -202,18 +425,25 @@ function ChatPage() {
         <header className="bg-white border-b border-gray-200 px-6 py-4 shadow-sm">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              
             <div>
                 <h1 className="text-lg font-semibold text-gray-900">Fashion AI</h1>
                 <p className="text-xs text-gray-500">AI 패션 컨설턴트</p>
             </div>
           </div>
-          <button
-            onClick={() => window.history.back()}
+          <div className="flex gap-2">
+            <button
+              onClick={clearChat}
+              className="px-4 py-2 bg-red-500 text-white rounded-md text-sm hover:bg-red-600 transition-colors"
+            >
+              대화 초기화
+            </button>
+            <button
+              onClick={() => window.history.back()}
               className="px-4 py-2 bg-transparent border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-          >
-            뒤로가기
-          </button>
+            >
+              뒤로가기
+            </button>
+          </div>
         </div>
       </header>
 
@@ -252,32 +482,61 @@ function ChatPage() {
                     </div>
                   )}
                   <div
-                      className={`max-w-3xl px-4 py-3 rounded-2xl ${
-                        message.sender === 'user' 
-                          ? 'bg-blue-600 text-white' 
-                          : 'bg-gray-100 text-gray-900'
-                      }`}
-                    >
-                      <p className="text-sm leading-relaxed whitespace-pre-wrap m-0">
-                      {message.message}
-                    </p>
-                      <p className="text-xs opacity-70 mt-2 m-0">
+                    className={`max-w-3xl px-4 py-3 rounded-2xl ${
+                      message.sender === 'user' 
+                        ? 'bg-blue-600 text-white' 
+                        : 'bg-gray-100 text-gray-900'
+                    }`}
+                  >
+                    <div 
+                      className="text-sm leading-relaxed whitespace-pre-wrap m-0"
+                      dangerouslySetInnerHTML={{
+                        __html: message.message
+                          // 고립된 ** 제거 (앞뒤로 공백이나 줄바꿈만 있는 경우)
+                          .replace(/^\*\*\s*$/gm, '')
+                          .replace(/\s+\*\*\s*$/g, '')
+                          .replace(/^\s*\*\*\s+/g, '')
+                          // 정상적인 볼드 처리
+                          .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                          .replace(/\*(.+?)\*/g, '<em>$1</em>')
+                          // 줄바꿈 처리
+                          .replace(/\\n/g, '<br />')  // 이스케이프된 \n 처리
+                          .replace(/\n/g, '<br />')   // 실제 줄바꿈 처리
+                          .replace(/\r\n/g, '<br />')
+                          .replace(/\r/g, '<br />')
+                          // 연속된 <br /> 정리
+                          .replace(/(<br\s?\/?>\s*){2,}/g, '<br />')
+                      }}
+                    />
+
+                    {message.sender === 'ai' && isClothingRecommendation(message.message) && (
+                      <div className="mt-3">
+                        <button
+                          onClick={() => handleRecommendationClick(message.message)}
+                          className="bg-orange-500 hover:bg-orange-600 text-white border-none rounded-lg px-4 py-2 text-xs font-medium cursor-pointer flex items-center gap-1.5 transition-colors"
+                        >
+                          👗 옷 추천 보기
+                        </button>
+                      </div>
+                    )}
+
+                    <p className="text-xs opacity-70 mt-2 m-0">
                       {message.timestamp.toLocaleTimeString()}
                     </p>
                   </div>
                 </div>
               ))}
               {isLoading && (
-                  <div className="flex justify-start items-start gap-2">
-                    <div className="w-7 h-7 bg-orange-500 rounded-lg flex items-center justify-center text-white text-xs font-bold">
+                <div className="flex justify-start items-start gap-2">
+                  <div className="w-7 h-7 bg-orange-500 rounded-lg flex items-center justify-center text-white text-xs font-bold">
                     AI
                   </div>
-                    <div className="px-4 py-3 rounded-2xl bg-gray-100 text-gray-600">
-                      <div className="flex items-center gap-1">
-                        <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div>
-                        <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.3s' }}></div>
-                        <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.6s' }}></div>
-                        <span className="ml-2 text-sm">생각중...</span>
+                  <div className="px-4 py-3 rounded-2xl bg-gray-100 text-gray-600">
+                    <div className="flex items-center gap-1">
+                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div>
+                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.3s' }}></div>
+                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.6s' }}></div>
+                      <span className="ml-2 text-sm">생각중...</span>
                     </div>
                   </div>
                 </div>
@@ -317,6 +576,19 @@ function ChatPage() {
         </div>
       </main>
       </div>
+
+      <ClothingRecommendationModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        recommendations={recommendations}
+      />
+
+      <style>{`
+        @keyframes pulse {
+          0%, 100% { opacity: 0.4; }
+          50% { opacity: 1; }
+        }
+      `}</style>
     </div>
   );
 }

@@ -83,7 +83,7 @@ const AdminPage = () => {
             </span>
           </div>
           <button
-            onClick={() => navigate('/')}
+            onClick={() => navigate(-1)}
             style={{
               padding: '10px 20px',
               backgroundColor: '#1f2937',
