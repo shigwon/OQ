@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import { useNavigate } from 'react-router-dom';
-import OQ_Logo from '../assets/characters/OQ_Logo_2.png'
+import OQ_Logo from '../assets/logos/OQ_Logo_2.png'
 
 const LogInPage = () => {
   const [loginId, setloginId] = useState("");

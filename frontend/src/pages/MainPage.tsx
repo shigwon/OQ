@@ -2,13 +2,13 @@ import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import StyleCategorySelector from '../components/StyleCategorySelector';
 import useAuthStore from '../stores/authStore';
-import OQ_Logo from '../assets/characters/OQ_Logo_2.png'
+import OQ_Logo from '../assets/logos/OQ_Logo_2.png'
 
 // 기능 구현 후 삭제요망
-import top1 from '../assets/sample/top1.png';
-import bot1 from '../assets/sample/bot1.png';
-import per1 from '../assets/sample/per1.png';
-import result1 from '../assets/sample/result1.jpg';
+import top1 from '../assets/samples/top1.png';
+import bot1 from '../assets/samples/bot1.png';
+import per1 from '../assets/samples/per1.png';
+import result1 from '../assets/samples/result1.jpg';
 // 삭제요망
 
 interface StylePreferenceStatus {

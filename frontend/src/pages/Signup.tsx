@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import useAuthStore from '../stores/authStore';
 import { useNavigate } from 'react-router-dom';
-import OQ_Logo from '../assets/characters/OQ_Logo_2.png'
+import OQ_Logo from '../assets/logos/OQ_Logo_2.png'
 
 /** ✅ 한국 주소 데이터 */
 const KOREA_ADDRESSES = {
