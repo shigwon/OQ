@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import AI_Tolker from '../assets/characters/OQ_Logo_2.png';
+import AI_Tolker from '../assets/logos/OQ_Logo_2.png';
 
 
 const LandingPage = () => {
