@@ -1,8 +1,22 @@
+import os
+import sys
+import locale
+
+# UTF-8 인코딩 강제 설정
+os.environ['PYTHONIOENCODING'] = 'utf-8'
+if sys.platform.startswith('win'):
+    try:
+        locale.setlocale(locale.LC_ALL, 'ko_KR.UTF-8')
+    except:
+        try:
+            locale.setlocale(locale.LC_ALL, 'Korean_Korea.UTF-8')
+        except:
+            pass
+
 import mysql.connector
 from mysql.connector import Error
 import json
 from typing import Dict, List, Optional
-import os
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -90,6 +104,136 @@ class DatabaseManager:
         query = f"DESCRIBE {table_name}"
         result = self.execute_query(query)
         return result or []
+
+    def get_chat_history(self, user_id: int, chat_session_id: int = None, limit: int = 50) -> List[Dict]:
+        """
+        사용자의 대화 히스토리 조회
+
+        Args:
+            user_id: 사용자 ID
+            chat_session_id: 채팅 세션 ID (None이면 최신 활성 세션)
+            limit: 조회할 메시지 수 제한
+
+        Returns:
+            대화 히스토리 리스트 (시간순 정렬)
+        """
+        try:
+            # chat_session_id가 없으면 최신 활성 세션 찾기
+            if chat_session_id is None:
+                session_query = """
+                    SELECT chat_session_id
+                    FROM chat_sessions
+                    WHERE user_id = %s AND is_active = 1
+                    ORDER BY updated_at DESC
+                    LIMIT 1
+                """
+                session_result = self.execute_query(session_query, (user_id,))
+
+                if not session_result:
+                    print(f"활성 채팅 세션을 찾을 수 없습니다: user_id={user_id}")
+                    return []
+
+                chat_session_id = session_result[0]['chat_session_id']
+
+            # 대화 히스토리 조회
+            history_query = """
+                SELECT
+                    cm.chat_message_id,
+                    cm.sender_type,
+                    cm.message_content,
+                    cm.created_at,
+                    cs.session_title
+                FROM chat_messages cm
+                JOIN chat_sessions cs ON cm.chat_session_id = cs.chat_session_id
+                WHERE cs.user_id = %s AND cm.chat_session_id = %s
+                ORDER BY cm.created_at ASC
+                LIMIT %s
+            """
+
+            messages = self.execute_query(history_query, (user_id, chat_session_id, limit))
+
+            print(f"대화 히스토리 조회 완료: user_id={user_id}, session_id={chat_session_id}, count={len(messages) if messages else 0}")
+            return messages or []
+
+        except Exception as e:
+            print(f"대화 히스토리 조회 실패: {e}")
+            return []
+
+    def save_chat_message(self, chat_session_id: int, sender_type: str, message_content: str) -> bool:
+        """
+        새로운 채팅 메시지 저장
+
+        Args:
+            chat_session_id: 채팅 세션 ID
+            sender_type: 발신자 타입 ('User' 또는 'AI')
+            message_content: 메시지 내용
+
+        Returns:
+            저장 성공 여부
+        """
+        try:
+            # 메시지 저장
+            insert_query = """
+                INSERT INTO chat_messages (chat_session_id, sender_type, message_content, created_at)
+                VALUES (%s, %s, %s, NOW())
+            """
+
+            self.execute_query(insert_query, (chat_session_id, sender_type, message_content))
+
+            # 세션 업데이트 시간 갱신
+            update_session_query = """
+                UPDATE chat_sessions
+                SET updated_at = NOW(), is_active = 1
+                WHERE chat_session_id = %s
+            """
+            self.execute_query(update_session_query, (chat_session_id,))
+
+            print(f"채팅 메시지 저장 완료: session_id={chat_session_id}, sender={sender_type}")
+            return True
+
+        except Exception as e:
+            print(f"채팅 메시지 저장 실패: {e}")
+            return False
+
+    def create_or_get_chat_session(self, user_id: int, session_title: str = "AI 추천 상담") -> Optional[int]:
+        """
+        채팅 세션 생성 또는 기존 활성 세션 반환
+
+        Returns:
+            chat_session_id
+        """
+        try:
+            # 기존 활성 세션 확인
+            check_query = """
+                SELECT chat_session_id
+                FROM chat_sessions
+                WHERE user_id = %s AND is_active = 1
+                ORDER BY updated_at DESC
+                LIMIT 1
+            """
+            existing_session = self.execute_query(check_query, (user_id,))
+
+            if existing_session:
+                return existing_session[0]['chat_session_id']
+
+            # 새 세션 생성
+            insert_query = """
+                INSERT INTO chat_sessions (user_id, session_title, is_active, created_at, updated_at)
+                VALUES (%s, %s, 1, NOW(), NOW())
+            """
+            self.execute_query(insert_query, (user_id, session_title))
+
+            # 생성된 세션 ID 조회
+            last_id_query = "SELECT LAST_INSERT_ID() as id"
+            result = self.execute_query(last_id_query)
+
+            if result:
+                return result[0]['id']
+            return None
+
+        except Exception as e:
+            print(f"채팅 세션 생성/조회 실패: {e}")
+            return None
 
 def test_database_connection():
     """데이터베이스 연결 및 사용자 조회 테스트"""

@@ -22,6 +22,11 @@ public interface ChatSessionService {
     public ChatSessionResponseDto getChatSessionById(Integer sessionId);
 
     /**
+     * 채팅 세션 엔티티 조회
+     */
+    public ChatSession getChatSessionEntityById(Integer sessionId);
+
+    /**
      * 채팅 세션 삭제
      */
     void deleteChatSession(Integer sessionId, User user);

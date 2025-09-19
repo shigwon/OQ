@@ -3,17 +3,71 @@
 FastAPI를 사용한 프론트엔드 통신 인터페이스
 """
 
+import os
+import sys
+import locale
+
+# UTF-8 인코딩 강제 설정
+os.environ['PYTHONIOENCODING'] = 'utf-8'
+if sys.platform.startswith('win'):
+    try:
+        locale.setlocale(locale.LC_ALL, 'ko_KR.UTF-8')
+    except:
+        try:
+            locale.setlocale(locale.LC_ALL, 'Korean_Korea.UTF-8')
+        except:
+            pass
+
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, JSONResponse
 from pydantic import BaseModel, Field
-from typing import List, Dict, Optional, Any, AsyncGenerator
+from typing import List, Dict, Optional, Any, AsyncGenerator, Union
 import os
 import json
 import asyncio
 from dotenv import load_dotenv
 
 from clothing_recommendation_agent import ClothingRecommendationAgent
+from database_manager import DatabaseManager
+import re
+
+def clean_text_for_encoding(text: str) -> str:
+    """cp949 인코딩 에러를 방지하기 위해 텍스트를 완전히 정제"""
+    if not isinstance(text, str):
+        return str(text)
+
+    # 1단계: 모든 이모지와 특수 유니코드 문자 제거
+    # 이모지 범위: 1F600-1F64F, 1F300-1F5FF, 1F680-1F6FF, 1F1E0-1F1FF, 2600-26FF, 2700-27BF
+    text = re.sub(r'[\U0001F600-\U0001F64F\U0001F300-\U0001F5FF\U0001F680-\U0001F6FF\U0001F1E0-\U0001F1FF\u2600-\u26FF\u2700-\u27BF\u2B00-\u2BFF\u3000-\u303F]', '', text)
+
+    # 2단계: 특정 문제 문자들 직접 제거 (경고 기호 등)
+    problem_chars = ['⚠', '️', '❗', '❌', '✅', '⭐', '✨', '🌟', '💡', '🔥', '💎', '🎯']
+    for char in problem_chars:
+        text = text.replace(char, '')
+
+    # 3단계: 한글, 영문, 숫자, 기본 특수문자만 유지 (더 엄격하게)
+    text = re.sub(r'[^\w\s가-힣ㄱ-ㅎㅏ-ㅣ!@#$%^&*()_+=\[\]:";\'<>?,./\\-]', '', text)
+
+    # 4단계: cp949 인코딩 테스트 및 문제 문자 제거
+    try:
+        text.encode('cp949')
+        return text.strip()
+    except UnicodeEncodeError:
+        # 문제가 되는 문자들을 하나씩 찾아서 제거
+        clean_chars = []
+        for char in text:
+            try:
+                char.encode('cp949')
+                clean_chars.append(char)
+            except UnicodeEncodeError:
+                # 문제 문자는 공백으로 대체
+                clean_chars.append(' ')
+
+        result = ''.join(clean_chars)
+        # 연속된 공백 정리
+        result = re.sub(r'\s+', ' ', result)
+        return result.strip()
 
 # 환경 변수 로드
 load_dotenv()
@@ -47,7 +101,13 @@ agent_instances: Dict[str, ClothingRecommendationAgent] = {}
 class RecommendationRequest(BaseModel):
     user_name: str = Field(..., description="사용자 이름")
     message: str = Field(..., description="사용자 메시지")
-    
+    chat_session_id: Optional[int] = Field(None, description="채팅 세션 ID")
+
+class RecommendationRequestWithUserId(BaseModel):
+    userId: int = Field(..., description="사용자 ID")
+    message: str = Field(..., description="사용자 메시지")
+    sessionId: Optional[int] = Field(None, description="세션 ID")
+
 class UserLoginRequest(BaseModel):
     user_name: str = Field(..., description="사용자 이름")
 
@@ -87,23 +147,26 @@ class ErrorResponse(BaseModel):
     detail: Optional[str] = None
 
 # 에이전트 의존성 함수
-def get_agent(user_name: str) -> ClothingRecommendationAgent:
+def get_agent(user_name: str, chat_session_id: int = None) -> ClothingRecommendationAgent:
     """사용자별 에이전트 인스턴스 가져오기"""
-    if user_name not in agent_instances:
+    # 세션별로 고유한 키 생성
+    agent_key = f"{user_name}_{chat_session_id}" if chat_session_id else user_name
+
+    if agent_key not in agent_instances:
         try:
             api_key = os.getenv("GMS_API_KEY")
             if not api_key:
                 raise HTTPException(status_code=500, detail="GMS API 키가 설정되지 않았습니다")
-            
-            agent = ClothingRecommendationAgent(api_key, user_name)
-            agent_instances[user_name] = agent
-            
+
+            agent = ClothingRecommendationAgent(api_key, user_name, chat_session_id)
+            agent_instances[agent_key] = agent
+
         except ValueError as e:
             raise HTTPException(status_code=404, detail=f"사용자를 찾을 수 없습니다: {str(e)}")
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"에이전트 생성 실패: {str(e)}")
-    
-    return agent_instances[user_name]
+
+    return agent_instances[agent_key]
 
 # API 엔드포인트들
 
@@ -137,21 +200,58 @@ async def login_user(request: UserLoginRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+def get_user_name_by_id(user_id: int) -> str:
+    """사용자 ID로 사용자 이름 조회"""
+    db = DatabaseManager()
+    try:
+        if db.connect():
+            # 사용자 ID로 이름 조회
+            query = "SELECT name FROM users WHERE user_id = %s"
+            result = db.execute_query(query, (user_id,))
+            if result and len(result) > 0:
+                return result[0]['name']
+            else:
+                raise HTTPException(status_code=404, detail=f"사용자를 찾을 수 없습니다: user_id={user_id}")
+        else:
+            raise HTTPException(status_code=500, detail="데이터베이스 연결 실패")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"사용자 조회 실패: {str(e)}")
+    finally:
+        db.disconnect()
+
 @app.post("/ai/request", response_model=RecommendationResponse)
-async def ai_request(request: RecommendationRequest):
+async def ai_request(request: dict):
     """Spring Boot에서 전달받은 AI 요청 처리"""
     try:
+        # 요청에서 필드 추출
+        if "userId" in request:
+            # userId로 user_name 조회
+            user_name = get_user_name_by_id(request["userId"])
+            chat_session_id = request.get("sessionId")
+            message = request["message"]
+        else:
+            # 기존 방식
+            user_name = request["user_name"]
+            chat_session_id = request.get("chat_session_id")
+            message = request["message"]
+
         # 사용자 에이전트 가져오기
-        agent = get_agent(request.user_name)
+        agent = get_agent(user_name, chat_session_id)
 
         # 추천 실행
-        response = agent.run(request.message)
+        response = agent.run(message)
+
+        # 응답에서 인코딩 문제가 될 수 있는 문자들 정제
+        cleaned_response = clean_text_for_encoding(response)
 
         # 응답 파싱 및 구조화
-        parsed_response = parse_agent_response(response)
+        parsed_response = parse_agent_response(cleaned_response)
+
+        # flag를 무조건 0으로 설정 (추가 질문 필요 상태로 설정)
+        parsed_response["flag"] = 0
 
         # 실제 메시지 포함
-        parsed_response["message"] = request.message
+        parsed_response["message"] = message
 
         return RecommendationResponse(
             success=True,
@@ -162,7 +262,11 @@ async def ai_request(request: RecommendationRequest):
     except HTTPException as e:
         raise e
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"추천 생성 실패: {str(e)}")
+        import traceback
+        error_detail = f"추천 생성 실패: {str(e)}"
+        print(f"[ERROR] /ai/request 엔드포인트 에러: {error_detail}")
+        print(f"[TRACEBACK] {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=error_detail)
 
 @app.post("/ai/recommendation", response_model=RecommendationResponse)
 async def get_recommendation(request: RecommendationRequest):

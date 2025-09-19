@@ -19,7 +19,7 @@ class WeatherService:
         """KMA API Hub로 지점별 현재 날씨 조회 (108=서울)"""
         # API 키가 없거나 테스트 모드일 때 더미 데이터 반환
         if not self.api_key or self.api_key == 'your-kma-api-key-here':
-            print("⚠️ KMA API Hub 키가 없어 더미 데이터를 사용합니다.")
+            print("경고: KMA API Hub 키가 없어 더미 데이터를 사용합니다.")
             return self._get_dummy_weather_data_by_stn(stn_id)
         
         try:
@@ -41,18 +41,18 @@ class WeatherService:
             data = response.text
             
             if not data or 'ERROR' in data.upper():
-                print("⚠️ KMA API Hub 응답 오류, 더미 데이터를 사용합니다.")
+                print("경고: KMA API Hub 응답 오류, 더미 데이터를 사용합니다.")
                 return self._get_dummy_weather_data_by_stn(stn_id)
             
             return self._format_kma_hub_data(data, stn_id)
             
         except requests.exceptions.RequestException as e:
-            print(f"❌ KMA API Hub 요청 오류: {e}")
-            print("⚠️ 더미 데이터로 대체합니다.")
+            print(f" KMA API Hub 요청 오류: {e}")
+            print("경고: 더미 데이터로 대체합니다.")
             return self._get_dummy_weather_data_by_stn(stn_id)
         except Exception as e:
-            print(f"❌ KMA API Hub 데이터 처리 오류: {e}")
-            print("⚠️ 더미 데이터로 대체합니다.")
+            print(f" KMA API Hub 데이터 처리 오류: {e}")
+            print("경고: 더미 데이터로 대체합니다.")
             return self._get_dummy_weather_data_by_stn(stn_id)
     
     def get_weather_from_address(self, address: str) -> Optional[Dict]:
@@ -398,7 +398,7 @@ class WeatherService:
             }
             
         except Exception as e:
-            print(f"❌ KMA API Hub 데이터 파싱 오류: {e}")
+            print(f" KMA API Hub 데이터 파싱 오류: {e}")
             # 파싱 실패 시 더미 데이터 반환
             return self._get_dummy_weather_data_by_stn(stn_id)
     
@@ -471,7 +471,7 @@ class WeatherService:
                 'raw_data': data
             }
         except (KeyError, TypeError, ValueError) as e:
-            print(f"❌ 기상청 데이터 포맷 오류: {e}")
+            print(f"기상청 데이터 포맷 오류: {e}")
             return {}
     
     def get_clothing_weather_context(self, weather_data: Dict) -> str:
@@ -489,7 +489,7 @@ class WeatherService:
         # 지역명 추출 (격자좌표에서)
         city_info = weather_data.get('city', '현재 지역')
         
-        context = f"📍 {city_info} 현재 날씨: 기온 {temp}°C, 습도 {humidity}%"
+        context = f" {city_info} 현재 날씨: 기온 {temp}°C, 습도 {humidity}%"
         
         if precipitation_type > 0:
             context += f", {description}"
@@ -503,50 +503,50 @@ class WeatherService:
         
         # 기온별 옷차림 가이드
         if temp >= 28:
-            context += "\n🌡️ 매우 더운 날씨: 통풍성 좋은 린넨, 면 소재, 반팔, 반바지, 샌들 추천"
+            context += "\n 매우 더운 날씨: 통풍성 좋은 린넨, 면 소재, 반팔, 반바지, 샌들 추천"
         elif temp >= 23:
-            context += "\n☀️ 따뜻한 날씨: 얇은 긴팔, 반팔, 면바지, 가벼운 원피스 추천"
+            context += "\n따뜻한 날씨: 얇은 긴팔, 반팔, 면바지, 가벼운 원피스 추천"
         elif temp >= 17:
-            context += "\n🌤️ 쾌적한 날씨: 긴팔, 가벼운 가디건, 청바지, 스니커즈 추천"
+            context += "\n쾌적한 날씨: 긴팔, 가벼운 가디건, 청바지, 스니커즈 추천"
         elif temp >= 12:
-            context += "\n🍂 선선한 날씨: 얇은 니트, 가디건, 자켓, 긴바지 추천"
+            context += "\n 선선한 날씨: 얇은 니트, 가디건, 자켓, 긴바지 추천"
         elif temp >= 5:
-            context += "\n🧥 쌀쌀한 날씨: 두꺼운 니트, 코트, 부츠, 목도리 추천"
+            context += "\n 쌀쌀한 날씨: 두꺼운 니트, 코트, 부츠, 목도리 추천"
         else:
-            context += "\n🧤 추운 날씨: 패딩, 두꺼운 코트, 털모자, 장갑, 목도리 필수"
+            context += "\n 추운 날씨: 패딩, 두꺼운 코트, 털모자, 장갑, 목도리 필수"
         
         # 습도에 따른 추가 가이드
         if humidity >= 80:
-            context += "\n💧 습도 매우 높음: 속건성 소재, 통풍성 좋은 옷 필수"
+            context += "\n 습도 매우 높음: 속건성 소재, 통풍성 좋은 옷 필수"
         elif humidity >= 60:
-            context += "\n💦 습도 높음: 면 소재나 기능성 원단 추천"
+            context += "\n 습도 높음: 면 소재나 기능성 원단 추천"
         
         # 강수 상황별 가이드
         if precipitation_type == 1 or precipitation_type == 4:  # 비, 소나기
-            context += "\n☔ 비 오는 날: 우산 필수, 방수 소재 아우터, 빠르게 마르는 원단 추천"
+            context += "\n 비 오는 날: 우산 필수, 방수 소재 아우터, 빠르게 마르는 원단 추천"
         elif precipitation_type == 2 or precipitation_type == 3:  # 비/눈, 눈
-            context += "\n❄️ 눈/진눈깨비: 방수 신발, 따뜻한 아우터, 미끄럼 방지 신발 추천"
+            context += "\n눈/진눈깨비: 방수 신발, 따뜻한 아우터, 미끄럼 방지 신발 추천"
         elif precipitation_type >= 5:  # 빗방울, 눈날림
-            context += "\n🌨️ 날림 현상: 가벼운 우산이나 후드 준비 권장"
+            context += "\n 날림 현상: 가벼운 우산이나 후드 준비 권장"
         
         # 바람에 따른 가이드
         if wind_speed >= 7:
-            context += "\n💨 바람 강함: 바람막이 아우터, 단단히 고정되는 모자 추천"
+            context += "\n바람 강함: 바람막이 아우터, 단단히 고정되는 모자 추천"
         elif wind_speed >= 4:
-            context += "\n🌬️ 바람 있음: 가벼운 바람막이나 재킷 추천"
+            context += "\n 바람 있음: 가벼운 바람막이나 재킷 추천"
         
         # 계절별 추가 팁
         now = datetime.now()
         month = now.month
         
         if month in [12, 1, 2]:  # 겨울
-            context += "\n❄️ 겨울철: 레이어드 착장으로 체온 조절, 보온 소재 필수"
+            context += "\n겨울철: 레이어드 착장으로 체온 조절, 보온 소재 필수"
         elif month in [6, 7, 8]:  # 여름
-            context += "\n☀️ 여름철: 자외선 차단, 시원한 소재, 수분 보충 중요"
+            context += "\n여름철: 자외선 차단, 시원한 소재, 수분 보충 중요"
         elif month in [3, 4, 5]:  # 봄
-            context += "\n🌸 봄철: 일교차 큰 계절, 레이어드 코디 추천"
+            context += "\n 봄철: 일교차 큰 계절, 레이어드 코디 추천"
         elif month in [9, 10, 11]:  # 가을
-            context += "\n🍂 가을철: 건조한 계절, 니트와 아우터 활용 시기"
+            context += "\n 가을철: 건조한 계절, 니트와 아우터 활용 시기"
         
         return context
 
@@ -572,8 +572,8 @@ def test_weather_service():
         context = weather_service.get_clothing_weather_context(weather)
         print(context)
     else:
-        print("❌ 날씨 정보를 가져올 수 없습니다.")
-        print("💡 KMA_API_KEY가 설정되어 있는지 확인하세요.")
+        print(" 날씨 정보를 가져올 수 없습니다.")
+        print(" KMA_API_KEY가 설정되어 있는지 확인하세요.")
     
     print("\n" + "=" * 50)
     
@@ -594,7 +594,7 @@ def test_weather_service():
         if weather:
             print(f"지역: {weather['city']}, 온도: {weather['temperature']}°C, 날씨: {weather['weather_description']}")
         else:
-            print("❌ 날씨 조회 실패")
+            print(" 날씨 조회 실패")
 
 if __name__ == "__main__":
     test_weather_service()
