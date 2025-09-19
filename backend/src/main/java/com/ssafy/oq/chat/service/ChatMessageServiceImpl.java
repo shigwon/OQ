@@ -34,4 +34,9 @@ public class ChatMessageServiceImpl implements ChatMessageService {
         ChatMessage savedMessage = chatMessageRepository.save(chatMessage);
         return ChatMessageResponseDto.from(savedMessage);
     }
+
+    @Override
+    public void createChatMessage(ChatMessage chatMessage) {
+        chatMessageRepository.save(chatMessage);
+    }
 }

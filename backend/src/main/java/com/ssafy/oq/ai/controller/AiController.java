@@ -3,6 +3,11 @@ package com.ssafy.oq.ai.controller;
 import com.ssafy.oq.ai.dto.AiRequestDto;
 import com.ssafy.oq.ai.dto.AiResponseDto;
 import com.ssafy.oq.ai.service.AiService;
+import com.ssafy.oq.chat.entity.ChatMessage;
+import com.ssafy.oq.chat.entity.ChatSession;
+import com.ssafy.oq.chat.entity.SenderType;
+import com.ssafy.oq.chat.service.ChatMessageService;
+import com.ssafy.oq.chat.service.ChatSessionService;
 import com.ssafy.oq.user.entity.User;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -28,6 +33,8 @@ import java.util.Map;
 public class AiController {
 
     private final AiService aiService;
+    private final ChatMessageService chatMessageService;
+    private final ChatSessionService chatSessionService;
 
     /**
      * AI 서버로 추천 요청 전달
@@ -45,7 +52,13 @@ public class AiController {
             @Parameter(hidden = true) @AuthenticationPrincipal User user,
             @Valid @RequestBody AiRequestDto requestDto) {
         log.info("AI 요청 받음: userId={}, sessionId={}", user.getUserId(), requestDto.getSessionId());
-
+        ChatSession chatSession = chatSessionService.getChatSessionEntityById(requestDto.getSessionId());
+        ChatMessage chatMessage = ChatMessage.builder()
+                .chatSession(chatSession)
+                .messageContent(requestDto.getMessage())
+                .senderType(SenderType.User)
+                .build();
+        chatMessageService.createChatMessage(chatMessage);
         try {
             // DTO를 Map으로 변환하여 기존 서비스 호출
             Map<String, Object> requestBody = convertToMap(requestDto, user);
@@ -72,7 +85,7 @@ public class AiController {
         Map<String, Object> map = new HashMap<>();
         map.put("user_id", user.getUserId());
         map.put("user_name", user.getName());
-        map.put("session_id", dto.getSessionId());
+        map.put("chat_session_id", dto.getSessionId());
         map.put("message", dto.getMessage());
         map.put("occasion", dto.getOccasion());
         map.put("weather", dto.getWeather());

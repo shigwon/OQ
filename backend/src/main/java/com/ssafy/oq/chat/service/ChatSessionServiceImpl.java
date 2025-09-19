@@ -54,6 +54,15 @@ public class ChatSessionServiceImpl implements ChatSessionService{
     }
 
     @Override
+    public ChatSession getChatSessionEntityById(Integer sessionId) {
+        ChatSession chatSession = chatSessionRepository.findByChatSessionId(sessionId);
+        if (chatSession == null) {
+            throw new RuntimeException("채팅 세션을 찾을 수 없습니다: " + sessionId);
+        }
+        return chatSession;
+    }
+
+    @Override
     @Transactional
     public void deleteChatSession(Integer sessionId, User user) {
         ChatSession chatSession = chatSessionRepository.findByChatSessionId(sessionId);

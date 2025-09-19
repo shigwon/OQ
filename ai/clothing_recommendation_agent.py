@@ -1,9 +1,24 @@
 import os
+import sys
+import locale
+
+# UTF-8 인코딩 강제 설정
+os.environ['PYTHONIOENCODING'] = 'utf-8'
+if sys.platform.startswith('win'):
+    try:
+        locale.setlocale(locale.LC_ALL, 'ko_KR.UTF-8')
+    except:
+        try:
+            locale.setlocale(locale.LC_ALL, 'Korean_Korea.UTF-8')
+        except:
+            pass
+
 from typing import TypedDict, Annotated, List, Dict
 from langgraph.graph import StateGraph, END
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
 from openai import OpenAI
 import json
+from datetime import datetime
 from dotenv import load_dotenv
 from database_manager import DatabaseManager
 from weather_service import WeatherService
@@ -46,7 +61,7 @@ class AgentState(TypedDict):
     is_confirmed: bool
 
 class ClothingRecommendationAgent:
-    def __init__(self, gms_api_key: str, user_name: str):
+    def __init__(self, gms_api_key: str, user_name: str, chat_session_id: int = None):
         self.client = OpenAI(
             api_key=gms_api_key,
             base_url="https://gms.ssafy.io/gmsapi/api.openai.com/v1"
@@ -55,12 +70,42 @@ class ClothingRecommendationAgent:
         self.weather_service = WeatherService()
         self.user_info = None
         self.conversation_history = []
+        self.chat_session_id = chat_session_id
         self.workflow = self._create_workflow()
-        
-        # 사용자 인증
+
+        # 사용자 인증 및 대화 히스토리 로드
         if not self._authenticate_user(user_name):
             raise ValueError(f"사용자 '{user_name}'를 데이터베이스에서 찾을 수 없습니다.")
-    
+
+        # 대화 히스토리 로드
+        self._load_conversation_history()
+
+    def clean_text_for_encoding(self, text: str) -> str:
+        """cp949 인코딩 에러를 방지하기 위해 텍스트를 정제"""
+        import re
+
+        if not isinstance(text, str):
+            return str(text)
+
+        # 모든 이모지와 특수 유니코드 문자를 제거 (한글, 영문, 숫자, 기본 특수문자만 유지)
+        # 이모지 범위: 1F600-1F64F, 1F300-1F5FF, 1F680-1F6FF, 1F1E0-1F1FF, 2600-26FF, 2700-27BF
+        text = re.sub(r'[\U0001F600-\U0001F64F\U0001F300-\U0001F5FF\U0001F680-\U0001F6FF\U0001F1E0-\U0001F1FF\u2600-\u26FF\u2700-\u27BF\u2B00-\u2BFF\u3000-\u303F]', '', text)
+
+        # 추가적인 특수 유니코드 문자 제거
+        text = re.sub(r'[^\w\s가-힣ㄱ-ㅎㅏ-ㅣ!@#$%^&*()_+={}\[\]:";\'<>?,./\\-]', '', text)
+
+        # 경고 기호나 기타 특수 기호 제거
+        text = re.sub(r'[⚠️❗❌✅⭐✨🌟💡🔥💎🎯]', '', text)
+
+        # cp949에서 지원하지 않는 문자들을 안전하게 처리
+        try:
+            text.encode('cp949')
+            return text.strip()
+        except UnicodeEncodeError:
+            # cp949로 인코딩할 수 없는 문자들을 제거
+            clean_text = text.encode('cp949', 'ignore').decode('cp949')
+            return clean_text.strip()
+
     def _authenticate_user(self, user_name: str) -> bool:
         """MySQL 데이터베이스에서 사용자 인증"""
         try:
@@ -94,8 +139,8 @@ class ClothingRecommendationAgent:
             print(f"사용자 인증 중 오류 발생: {e}")
             return False
         finally:
-            # 연결 해제
-            self.db.disconnect()
+            # 연결 유지 (대화 히스토리 로드를 위해)
+            pass
 
     def _calculate_age_from_birth_date(self, birth_date) -> int:
         """생년월일로부터 나이 계산"""
@@ -141,7 +186,70 @@ class ClothingRecommendationAgent:
                 return english
 
         return 'Seoul'  # 기본값
-    
+
+    def _load_conversation_history(self):
+        """데이터베이스에서 대화 히스토리 로드"""
+        try:
+            if not self.user_info:
+                return
+
+            user_id = self.user_info['user_id']
+
+            # 채팅 세션 ID가 없으면 생성 또는 조회
+            if not self.chat_session_id:
+                self.chat_session_id = self.db.create_or_get_chat_session(user_id)
+
+            # 대화 히스토리 조회
+            history = self.db.get_chat_history(user_id, self.chat_session_id, limit=20)
+
+            # conversation_history 형식으로 변환
+            self.conversation_history = []
+            for msg in history:
+                self.conversation_history.append({
+                    'role': 'user' if msg['sender_type'] == 'User' else 'assistant',
+                    'content': msg['message_content'],
+                    'timestamp': msg['created_at'].isoformat() if hasattr(msg['created_at'], 'isoformat') else str(msg['created_at'])
+                })
+
+            print(f"대화 히스토리 로드 완료: {len(self.conversation_history)}개 메시지")
+
+        except Exception as e:
+            print(f"대화 히스토리 로드 실패: {e}")
+            self.conversation_history = []
+
+    def save_message_to_db(self, user_message: str, ai_response: str):
+        """대화 메시지를 데이터베이스에 저장"""
+        try:
+            if not self.chat_session_id:
+                return
+
+            # 사용자 메시지 저장
+            self.db.save_chat_message(self.chat_session_id, 'User', user_message)
+
+            # AI 응답 저장
+            self.db.save_chat_message(self.chat_session_id, 'AI', ai_response)
+
+            print(f"메시지 저장 완료: session_id={self.chat_session_id}")
+
+        except Exception as e:
+            print(f"메시지 저장 실패: {e}")
+
+    def get_conversation_context(self) -> str:
+        """대화 히스토리를 컨텍스트 문자열로 변환"""
+        if not self.conversation_history:
+            return "이번이 첫 대화입니다."
+
+        context_parts = ["이전 대화 내용:"]
+
+        # 최근 5개 메시지만 사용 (토큰 제한 고려)
+        recent_messages = self.conversation_history[-5:] if len(self.conversation_history) > 5 else self.conversation_history
+
+        for msg in recent_messages:
+            role = "사용자" if msg['role'] == 'user' else "AI"
+            context_parts.append(f"{role}: {msg['content']}")
+
+        return "\n".join(context_parts)
+
     def _create_workflow(self):
         workflow = StateGraph(AgentState)
         
@@ -291,32 +399,53 @@ class ClothingRecommendationAgent:
         if recent_history:
             history_context = "\n이전 대화 내역:\n"
             for i, conv in enumerate(recent_history, 1):
-                history_context += f"{i}. {conv['user_input']}\n"
+                history_context += f"{i}. {conv.get('message_content', conv.get('user_input', ''))}\n"
         
+        # 사용자가 바로 추천을 원하는 의도 감지 (더 강화된 키워드)
+        immediate_request_keywords = ["바로", "즉시", "지금", "당장", "추천해", "추천!!", "빨리", "바로추천", "즉시추천", "지금추천"]
+        wants_immediate = any(keyword in user_message for keyword in immediate_request_keywords)
+
+        # 연속된 요청 감지 (동일한 내용을 다시 요청하는 경우)
+        is_repeated_request = False
+        if recent_history and len(recent_history) >= 2:
+            last_user_message = recent_history[-2].get('message_content', '') if recent_history[-2].get('sender_type') == 'User' else ''
+            if last_user_message and len(user_message) > 3 and user_message in last_user_message:
+                is_repeated_request = True
+
+        # 이전에 AI가 이미 정보를 요청했는지 확인
+        previous_ai_asked = False
+        if recent_history:
+            last_few_messages = recent_history[-3:]  # 최근 3개 메시지 확인
+            for msg in last_few_messages:
+                content = msg.get('message_content', '')
+                if any(phrase in content for phrase in ["추가 정보", "더 자세히", "알려주세요", "선호하는", "스타일"]):
+                    previous_ai_asked = True
+                    break
+
         prompt = f"""
         사용자의 메시지와 이전 대화를 종합하여 TPO(Time, Place, Occasion) 분석 후 추천 단계를 결정하세요.
 
         {history_context}
         현재 사용자 메시지: {user_message}
 
-        **분석 단계:**
-        1. TPO 정보 추출 및 충족도 확인
-        2. TPO가 충족되더라도 사용자 확인 단계를 거쳐 추가 정보 수집 기회 제공
+        **대화 맥락 분석:**
+        - 사용자가 바로 추천을 원하는가: {wants_immediate}
+        - 이전에 AI가 정보를 요청했는가: {previous_ai_asked}
+        - 동일한 요청 반복인가: {is_repeated_request}
 
         **TPO 우선순위 분석 기준:**
         1. Time(시간): 언제 입을지 - 아침, 점심, 저녁, 밤, 하루종일, 평일, 주말 등
         2. Place(장소): 어디서 입을지 - 회사, 학교, 집, 카페, 레스토랑, 쇼핑몰, 야외, 실내 등
         3. Occasion(상황/목적): 무엇을 할 때 입을지 - 데이트, 미팅, 파티, 운동, 쇼핑, 식사 등
 
-        **처리 방법:**
-        1. **needs_clarification = true**: TPO 정보가 부족한 경우
-        2. **needs_confirmation = true**: TPO는 충족되지만 사용자 확인이 필요한 경우
-        3. **둘 다 false**: 바로 추천 진행 (기존 대화 흐름에서 이미 확인된 경우)
-
-        **확인이 필요한 경우 (TPO 충족되더라도):**
-        - 처음 추천 요청하는 경우 (추가 선호도나 제약사항 확인)
-        - 예산, 브랜드, 색상, 스타일 등 세부 사항 추가 가능
-        - 체형, 키, 나이 등 개인 정보로 더 정확한 추천 가능
+        **처리 방법 (우선순위 순):**
+        1. **IMMEDIATE RESPONSE 조건 (바로 추천 진행)**:
+           - 사용자가 명시적으로 바로 추천을 요청하거나
+           - 이전에 이미 AI가 정보를 요청했거나
+           - 동일한 요청을 반복하는 경우
+           -> 모든 flag를 false로 설정
+        2. **TPO 정보가 부족한 경우**: needs_clarification = true
+        3. **TPO는 충족되지만 첫 요청인 경우**: needs_confirmation = true
         
         JSON 형식으로 응답하세요:
         {{
@@ -564,7 +693,7 @@ class ClothingRecommendationAgent:
         if recent_history:
             history_context = "\n이전 대화 내역:\n"
             for i, conv in enumerate(recent_history, 1):
-                history_context += f"{i}. {conv['user_input']}\n"
+                history_context += f"{i}. {conv.get('message_content', conv.get('user_input', ''))}\n"
         
         prompt = f"""
         사용자의 피드백 메시지를 분석하여 이전 추천의 어떤 부분을 개선해야 하는지 파악하세요.
@@ -738,7 +867,7 @@ class ClothingRecommendationAgent:
         if recent_history:
             history_context += "최근 대화 내역:\n"
             for i, conv in enumerate(recent_history[:-1], 1):  # 현재 메시지 제외
-                history_context += f"{i}. 사용자: {conv['user_input']}\n"
+                history_context += f"{i}. 사용자: {conv.get('message_content', conv.get('user_input', ''))}\n"
                 # TPO 정보가 있으면 추가
                 if conv.get('tpo_info'):
                     tpo_info = conv['tpo_info']
@@ -1407,7 +1536,8 @@ class ClothingRecommendationAgent:
 **구성 아이템:**
 """
             for item in rec['items']:
-                detailed_response += f"• {item['category']}: {item['item']} ({item['color']}, {item['material']}) - {item['price_range']}\n"
+                price_info = item.get('price_range', '가격 미정')
+                detailed_response += f"- {item['category']}: {item['item']} ({item['color']}, {item['material']}) - {price_info}\n"
 
             detailed_response += f"\n**스타일링 팁:** {rec['styling_tips']}\n"
 
@@ -1421,6 +1551,21 @@ class ClothingRecommendationAgent:
         return state
     
     def run(self, user_input: str) -> str:
+        # 대화 컨텍스트 추가
+        conversation_context = self.get_conversation_context()
+
+        # 데이터베이스에서 최신 대화 히스토리 가져오기
+        if self.chat_session_id and self.user_info:
+            try:
+                user_id = self.user_info['user_id']
+                recent_history = self.db.get_chat_history(user_id, self.chat_session_id, limit=10)
+                print(f"워크플로우에 전달할 히스토리: {len(recent_history)}개 메시지")
+            except Exception as e:
+                print(f"히스토리 조회 실패: {e}")
+                recent_history = []
+        else:
+            recent_history = []
+
         initial_state = {
             "messages": [HumanMessage(content=user_input)],
             "user_info": self.user_info,
@@ -1428,9 +1573,9 @@ class ClothingRecommendationAgent:
             "weather_info": "",
             "style_category": "",
             "recommendations": [],
+            "recent_history": recent_history,
             "conversation_history": self.conversation_history,
-            "recent_history": self.conversation_history[-5:] if len(self.conversation_history) > 0 else [],
-            "history_summary": "",
+            "history_summary": conversation_context,
             "needs_clarification": False,
             "clarification_questions": [],
             # TPO 관련 필드 초기화
@@ -1456,12 +1601,35 @@ class ClothingRecommendationAgent:
             "confirmation_message": "",
             "is_confirmed": False
         }
-        
+
         result = self.workflow.invoke(initial_state)
         content = result["messages"][-1].content
-        # 인코딩 문제를 일으키는 특수 문자 제거
-        import re
-        content = re.sub(r'[🌟⭐✨🔥💎🎯🌈👔🧥👗👜🥾💡]', '', content)
+
+        # 인코딩 문제를 일으키는 모든 특수 문자 및 이모지 제거
+        content = self.clean_text_for_encoding(content)
+
+        # 대화 메시지를 데이터베이스에 저장
+        try:
+            print(f"저장할 메시지: user_input='{user_input}', content='{content[:100]}...'")
+            self.save_message_to_db(user_input, content)
+
+            # 로컬 히스토리도 업데이트
+            self.conversation_history.append({
+                'role': 'user',
+                'content': user_input,
+                'timestamp': datetime.now().isoformat()
+            })
+            self.conversation_history.append({
+                'role': 'assistant',
+                'content': content,
+                'timestamp': datetime.now().isoformat()
+            })
+
+        except Exception as e:
+            print(f"대화 저장 실패: {e}")
+            import traceback
+            traceback.print_exc()
+
         return content
 
 def main():
@@ -1520,7 +1688,7 @@ def main():
                 print("아직 대화 기록이 없습니다.")
             else:
                 for i, conv in enumerate(agent.conversation_history, 1):
-                    print(f"{i}. {conv['user_input']}")
+                    print(f"{i}. {conv.get('message_content', conv.get('user_input', ''))}")
             print("\n" + "="*50 + "\n")
             continue
         

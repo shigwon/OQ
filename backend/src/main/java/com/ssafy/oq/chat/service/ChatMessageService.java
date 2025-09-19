@@ -16,4 +16,8 @@ public interface ChatMessageService {
      */
     public ChatMessageResponseDto updateMessage(ChatMessageRequestDto chatMessageRequestDto);
 
+    /**
+     * message 저장하기
+     */
+    public void createChatMessage(ChatMessage chatMessage);
 }

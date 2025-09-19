@@ -103,10 +103,10 @@ class BigDataClothingRecommendationAgent(ClothingRecommendationAgent):
         # 데이터 소스 표시
         if source == "bigdata_hybrid":
             title = "**실제 패션 데이터 기반 맞춤 추천**"
-            data_info = "✨ 하둡 빅데이터에서 수집된 실제 의류 정보를 기반으로 추천되었습니다."
+            data_info = " 하둡 빅데이터에서 수집된 실제 의류 정보를 기반으로 추천되었습니다."
         else:
             title = "**AI 기반 맞춤 추천**"
-            data_info = "🤖 AI 분석을 통한 스타일 추천입니다."
+            data_info = " AI 분석을 통한 스타일 추천입니다."
 
         detailed_response = f"""
 {title}
