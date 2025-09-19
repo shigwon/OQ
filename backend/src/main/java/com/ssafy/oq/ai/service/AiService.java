@@ -12,7 +12,7 @@ import java.util.Map;
 @Slf4j
 public class AiService {
 
-    @Value("${ai.server.url:http://localhost:8000}")
+    @Value("${AI_SERVER_URL:http://localhost:8000}")
     private String aiServerUrl;
 
     @Value("${hadoop.server.url:http://localhost:9000}")
