@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import useAuthStore from '../stores/authStore';
 import { useNavigate } from 'react-router-dom';
+import OQ_Logo from '../assets/characters/OQ_Logo_2.png'
 
 /** ✅ 한국 주소 데이터 */
 const KOREA_ADDRESSES = {
@@ -437,32 +438,145 @@ const Signup = () => {
         {/* 로고 영역 */}
         <div style={{ textAlign: 'center', marginBottom: '32px' }}>
           <div style={{
-            width: '80px',
-            height: '80px',
-            background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+            width: '100px',
+            height: '50px',
+            // background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+            background: '#fffff',
             borderRadius: '20px',
             margin: '0 auto 16px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
           }}>
-            <span style={{ color: 'white', fontSize: '28px', fontWeight: 'bold' }}>F</span>
+            {/* <span style={{ color: 'white', fontSize: '28px', fontWeight: 'bold' }}>F</span> */}
+            <img src={OQ_Logo}/>
           </div>
-          <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: '#111827', margin: 0 }}>Fashion Forward</h2>
+          <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: '#111827', margin: 0 }}>Fashion Curation</h2>
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {error && (
+          {/* 이메일 + 인증 버튼 */}
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <input
+              type="email"
+              placeholder="이메일"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (emailError) setEmailError(''); // 입력 시 에러 초기화
+              }}
+              disabled={isEmailVerified}
+              required
+              style={{
+                flex: 1,
+                padding: '16px',
+                border: '1px solid #d1d5db',
+                borderRadius: '12px',
+                fontSize: '16px',
+                backgroundColor: isEmailVerified ? '#f9fafb' : '#ffffff',
+                outline: 'none',
+                transition: 'border-color 0.2s, box-shadow 0.2s'
+              }}
+              onFocus={(e) => {
+                if (!isEmailVerified) {
+                  (e.target as HTMLElement).style.borderColor = '#2563eb';
+                  (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                }
+              }}
+              onBlur={(e) => {
+                (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                (e.target as HTMLElement).style.boxShadow = 'none';
+              }}
+            />
+            <button
+              type="button"
+              onClick={handleEmailVerification}
+              disabled={isEmailVerified || !email}
+              style={{
+                padding: '16px 20px',
+                fontSize: '14px',
+                fontWeight: '600',
+                color: 'white',
+                backgroundColor: isEmailVerified ? '#10b981' : '#6366f1',
+                border: 'none',
+                borderRadius: '12px',
+                cursor: isEmailVerified || !email ? 'not-allowed' : 'pointer',
+                opacity: isEmailVerified || !email ? 0.6 : 1,
+                transition: 'background-color 0.2s'
+              }}
+              onMouseOver={(e) => {
+                if (!isEmailVerified && email) {
+                  (e.target as HTMLElement).style.backgroundColor = '#5855eb';
+                }
+              }}
+              onMouseOut={(e) => {
+                if (!isEmailVerified && email) {
+                  (e.target as HTMLElement).style.backgroundColor = '#6366f1';
+                }
+              }}
+            >
+              {isEmailVerified ? '인증 완료' : '이메일 인증'}
+            </button>
+          </div>
+
+          {/* 이메일 에러 메시지 */}
+          {emailError && (
             <div style={{
-              padding: '12px',
-              backgroundColor: '#fef2f2',
-              border: '1px solid #fecaca',
-              borderRadius: '8px',
+              fontSize: '12px',
               color: '#dc2626',
-              fontSize: '14px',
-              textAlign: 'center'
+              marginTop: '4px',
+              marginLeft: '4px'
             }}>
-              {error}
+              {emailError}
+            </div>
+          )}
+
+          {showVerificationInput && !isEmailVerified && (
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <input
+                type="text"
+                placeholder="인증 코드 입력"
+                value={verificationCode}
+                onChange={(e) => setVerificationCode(e.target.value)}
+                required
+                style={{
+                  flex: 1,
+                  padding: '16px',
+                  border: '1px solid #d1d5db',
+                  borderRadius: '12px',
+                  fontSize: '16px',
+                  backgroundColor: '#ffffff',
+                  outline: 'none',
+                  transition: 'border-color 0.2s, box-shadow 0.2s'
+                }}
+                onFocus={(e) => {
+                  (e.target as HTMLElement).style.borderColor = '#2563eb';
+                  (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                }}
+                onBlur={(e) => {
+                  (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                  (e.target as HTMLElement).style.boxShadow = 'none';
+                }}
+              />
+              <button
+                type="button"
+                onClick={handleCodeVerification}
+                style={{
+                  padding: '16px 20px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  color: 'white',
+                  backgroundColor: '#10b981',
+                  border: 'none',
+                  borderRadius: '12px',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.2s'
+                }}
+                onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#059669'}
+                onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#10b981'}
+              >
+                인증
+              </button>
             </div>
           )}
 
@@ -615,7 +729,7 @@ const Signup = () => {
               (e.target as HTMLElement).style.boxShadow = 'none';
             }}
           />
-
+          
           <input
             type="text"
             placeholder="닉네임"
@@ -727,131 +841,6 @@ const Signup = () => {
               marginLeft: '4px'
             }}>
               {birthError}
-            </div>
-          )}
-
-          {/* 이메일 + 인증 버튼 */}
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <input
-              type="email"
-              placeholder="이메일"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (emailError) setEmailError(''); // 입력 시 에러 초기화
-              }}
-              disabled={isEmailVerified}
-              required
-              style={{
-                flex: 1,
-                padding: '16px',
-                border: '1px solid #d1d5db',
-                borderRadius: '12px',
-                fontSize: '16px',
-                backgroundColor: isEmailVerified ? '#f9fafb' : '#ffffff',
-                outline: 'none',
-                transition: 'border-color 0.2s, box-shadow 0.2s'
-              }}
-              onFocus={(e) => {
-                if (!isEmailVerified) {
-                  (e.target as HTMLElement).style.borderColor = '#2563eb';
-                  (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
-                }
-              }}
-              onBlur={(e) => {
-                (e.target as HTMLElement).style.borderColor = '#d1d5db';
-                (e.target as HTMLElement).style.boxShadow = 'none';
-              }}
-            />
-            <button
-              type="button"
-              onClick={handleEmailVerification}
-              disabled={isEmailVerified || !email}
-              style={{
-                padding: '16px 20px',
-                fontSize: '14px',
-                fontWeight: '600',
-                color: 'white',
-                backgroundColor: isEmailVerified ? '#10b981' : '#6366f1',
-                border: 'none',
-                borderRadius: '12px',
-                cursor: isEmailVerified || !email ? 'not-allowed' : 'pointer',
-                opacity: isEmailVerified || !email ? 0.6 : 1,
-                transition: 'background-color 0.2s'
-              }}
-              onMouseOver={(e) => {
-                if (!isEmailVerified && email) {
-                  (e.target as HTMLElement).style.backgroundColor = '#5855eb';
-                }
-              }}
-              onMouseOut={(e) => {
-                if (!isEmailVerified && email) {
-                  (e.target as HTMLElement).style.backgroundColor = '#6366f1';
-                }
-              }}
-            >
-              {isEmailVerified ? '인증 완료' : '이메일 인증'}
-            </button>
-          </div>
-
-          {/* 이메일 에러 메시지 */}
-          {emailError && (
-            <div style={{
-              fontSize: '12px',
-              color: '#dc2626',
-              marginTop: '4px',
-              marginLeft: '4px'
-            }}>
-              {emailError}
-            </div>
-          )}
-
-          {showVerificationInput && !isEmailVerified && (
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <input
-                type="text"
-                placeholder="인증 코드 입력"
-                value={verificationCode}
-                onChange={(e) => setVerificationCode(e.target.value)}
-                required
-                style={{
-                  flex: 1,
-                  padding: '16px',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '12px',
-                  fontSize: '16px',
-                  backgroundColor: '#ffffff',
-                  outline: 'none',
-                  transition: 'border-color 0.2s, box-shadow 0.2s'
-                }}
-                onFocus={(e) => {
-                  (e.target as HTMLElement).style.borderColor = '#2563eb';
-                  (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
-                }}
-                onBlur={(e) => {
-                  (e.target as HTMLElement).style.borderColor = '#d1d5db';
-                  (e.target as HTMLElement).style.boxShadow = 'none';
-                }}
-              />
-              <button
-                type="button"
-                onClick={handleCodeVerification}
-                style={{
-                  padding: '16px 20px',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  color: 'white',
-                  backgroundColor: '#10b981',
-                  border: 'none',
-                  borderRadius: '12px',
-                  cursor: 'pointer',
-                  transition: 'background-color 0.2s'
-                }}
-                onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#059669'}
-                onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#10b981'}
-              >
-                인증
-              </button>
             </div>
           )}
 
@@ -1005,8 +994,22 @@ const Signup = () => {
             <option value="" disabled>성별 선택</option>
             <option value="MALE">남성</option>
             <option value="FEMALE">여성</option>
-            <option value="OTHER">기타</option>
+            <option value="OTHER">선택 안함</option>
           </select>
+
+          {error && (
+            <div style={{
+              padding: '12px',
+              backgroundColor: '#fef2f2',
+              border: '1px solid #fecaca',
+              borderRadius: '8px',
+              color: '#dc2626',
+              fontSize: '14px',
+              textAlign: 'center'
+            }}>
+              {error}
+            </div>
+          )}
 
           <button
             type="submit"
