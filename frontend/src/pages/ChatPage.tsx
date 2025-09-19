@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import useAuthStore from '../stores/authStore';
 import ClothingRecommendationModal from '../components/ClothingRecommendationModal';
+import api from '../utils/api';
 
 interface ChatMessage {
   id: string;
@@ -37,6 +38,7 @@ function ChatPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [recommendations, setRecommendations] = useState<ClothingRecommendation[]>([]);
+  const [sessionId, setSessionId] = useState<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { user } = useAuthStore();
 
@@ -45,6 +47,29 @@ function ChatPage() {
   };
 
   useEffect(scrollToBottom, [messages]);
+
+  // 페이지 로드 시 채팅 세션 생성
+  useEffect(() => {
+    const createChatSession = async () => {
+      if (!user) return;
+
+      try {
+        const response = await api.post('/api/chat-sessions');
+        if (response.data && response.data.chatSessionId) {
+          setSessionId(response.data.chatSessionId);
+          console.log('채팅 세션 생성 완료:', response.data.chatSessionId);
+        } else {
+          console.error('채팅 세션 ID를 받지 못했습니다:', response.data);
+        }
+      } catch (error) {
+        console.error('채팅 세션 생성 실패:', error);
+        // 채팅 세션 생성 실패 시 사용자에게 알림
+        alert('채팅 세션을 생성할 수 없습니다. 페이지를 새로고침해주세요.');
+      }
+    };
+
+    createChatSession();
+  }, [user]);
 
   const extractRecommendationsFromMessage = (message: string): ClothingRecommendation[] | null => {
     try {
@@ -168,6 +193,10 @@ function ChatPage() {
       alert('로그인이 필요합니다.');
       return;
     }
+    if (!sessionId) {
+      alert('채팅 세션이 아직 생성되지 않았습니다. 잠시 후 다시 시도해주세요.');
+      return;
+    }
 
     const userMessage: ChatMessage = {
       id: Date.now().toString(),
@@ -193,13 +222,17 @@ function ChatPage() {
 
     try {
       // Spring Boot를 통해 AI 서버에 요청
+      // 스트리밍을 위해 fetch 사용, Authorization 헤더는 localStorage에서 직접 가져옴
+      const token = localStorage.getItem('accessToken');
       const response = await fetch('/api/ai/request', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(token && { Authorization: `Bearer ${token}` }),
         },
         body: JSON.stringify({
-          user_name: user.name,
+          userId: user.userId,  // 백엔드 DTO에서 필수 필드
+          sessionId: sessionId,  // 백엔드에서 요구하는 필드
           message: currentInput,
         }),
       });
@@ -208,76 +241,52 @@ function ChatPage() {
         throw new Error('Network response was not ok');
       }
 
-      const reader = response.body?.getReader();
-      const decoder = new TextDecoder();
+      // 일반 JSON 응답 처리 (SSE 대신)
+      const result = await response.json();
+      console.log('AI 응답:', result);
 
-      if (!reader) {
-        throw new Error('Response body is not readable');
+      if (result.error) {
+        throw new Error(result.error);
       }
 
-      let buffer = '';
-      let fullMessage = '';
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            try {
-              const data = JSON.parse(line.slice(6));
-
-              if (data.error) {
-                throw new Error(data.error);
-              }
-
-              if (data.content) {
-                fullMessage += data.content;
-                // 메시지 업데이트
-                setMessages(prev =>
-                  prev.map(msg =>
-                    msg.id === aiMessageId
-                      ? { ...msg, message: fullMessage }
-                      : msg
-                  )
-                );
-              }
-
-              if (data.done) {
-                // 스트리밍 완료 후 최종 HTML 처리
-                const processedMessage = fullMessage
-                  // 1. 먼저 완전한 ** 패턴들을 임시로 마킹
-                  .replace(/\*\*([^*\n]+)\*\*/g, '||BOLD_START||$1||BOLD_END||')
-
-                  // 2. 남은 고립된 ** 모두 제거
-                  .replace(/\*\*/g, '')
-
-                  // 3. 특정 패턴들 추가 볼드 처리
-                  .replace(/(사용자 선호도|구성 아이템|스타일링 팁|TPO 적합성|피드백 안내):/g, '<strong>$1:</strong>')
-                  .replace(/(TPO 기반 맞춤 추천|추천 코디)/g, '<strong>$1</strong>')
-
-                  // 4. 임시 마킹을 실제 HTML로 변환
-                  .replace(/\|\|BOLD_START\|\|(.*?)\|\|BOLD_END\|\|/g, '<strong>$1</strong>');
-
-                setMessages(prev =>
-                  prev.map(msg =>
-                    msg.id === aiMessageId
-                      ? { ...msg, message: processedMessage }
-                      : msg
-                  )
-                );
-                setIsLoading(false);
-              }
-            } catch (parseError) {
-              console.error('Error parsing SSE data:', parseError);
-            }
-          }
-        }
+      // fullResponse 또는 message에서 텍스트 추출
+      let aiResponseText = '';
+      if (result.fullResponse) {
+        aiResponseText = result.fullResponse;
+      } else if (result.recommendationData?.full_response) {
+        aiResponseText = result.recommendationData.full_response;
+      } else if (result.recommendationData?.raw_response) {
+        aiResponseText = result.recommendationData.raw_response;
+      } else if (result.message) {
+        aiResponseText = result.message;
+      } else {
+        aiResponseText = 'AI 응답을 받았지만 표시할 내용이 없습니다.';
       }
+
+      // HTML 처리
+      const processedMessage = aiResponseText
+        // 1. 먼저 완전한 ** 패턴들을 임시로 마킹
+        .replace(/\*\*([^*\n]+)\*\*/g, '||BOLD_START||$1||BOLD_END||')
+
+        // 2. 남은 고립된 ** 모두 제거
+        .replace(/\*\*/g, '')
+
+        // 3. 특정 패턴들 추가 볼드 처리
+        .replace(/(사용자 선호도|구성 아이템|스타일링 팁|TPO 적합성|피드백 안내):/g, '<strong>$1:</strong>')
+        .replace(/(TPO 기반 맞춤 추천|추천 코디)/g, '<strong>$1</strong>')
+
+        // 4. 임시 마킹을 실제 HTML로 변환
+        .replace(/\|\|BOLD_START\|\|(.*?)\|\|BOLD_END\|\|/g, '<strong>$1</strong>');
+
+      // AI 메시지 업데이트
+      setMessages(prev =>
+        prev.map(msg =>
+          msg.id === aiMessageId
+            ? { ...msg, message: processedMessage }
+            : msg
+        )
+      );
+      setIsLoading(false);
     } catch (error) {
       console.error('Error sending message:', error);
       // 에러 발생 시 AI 메시지 업데이트
@@ -304,13 +313,8 @@ function ChatPage() {
     if (!user?.name) return;
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_AI_SERVER_URL}/user/${user.name}/history`, {
-        method: 'DELETE'
-      });
-
-      if (response.ok) {
-        setMessages([]);
-      }
+      await api.delete(`${import.meta.env.VITE_AI_SERVER_URL}/user/${user.name}/history`);
+      setMessages([]);
     } catch (error) {
       console.error('대화 초기화 실패:', error);
     }
