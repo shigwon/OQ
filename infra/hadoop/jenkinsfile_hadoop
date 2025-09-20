@@ -1,0 +1,88 @@
+pipeline {
+  agent { label 'python-agent' }
+
+  // ▶ 빌드 시 브랜치 입력(기본 develop)
+  parameters {
+    string(name: 'BRANCH', defaultValue: 'develop', description: 'Git branch to build')
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        // 파라미터로 받은 브랜치 사용
+        git url: 'https://lab.ssafy.com/s13-bigdata-dist-sub1/S13P21C202.git',
+            branch: "${params.BRANCH}",
+            credentialsId: 'Gitlab_username_with_password'
+      }
+    }
+
+    stage('Build & Push Image') {
+      steps {
+        withCredentials([usernamePassword(
+          credentialsId: 'dockerhub_creds',
+          usernameVariable: 'DOCKER_USER',
+          passwordVariable: 'DOCKER_PASS'
+        )]) {
+          sh '''
+            #!/usr/bin/env bash
+
+            # 커밋 SHA 및 브랜치명(도커 태그 안전하게 치환)
+            COMMIT_SHA=$(git rev-parse --short HEAD)
+            RAW_BRANCH="${BRANCH:-develop}"
+            SAFE_BRANCH=$(echo "$RAW_BRANCH" | tr '/@' '-' | tr -cd '[:alnum:]._-')  # /,@ 제거/치환
+
+            # 이미지 태그: repo:브랜치-빌드번호-커밋
+            IMAGE="crew8264/oq-python:${SAFE_BRANCH}-${BUILD_NUMBER}-${COMMIT_SHA}"
+
+            echo "== Docker login =="
+            echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+
+            echo "== Build image =="
+            docker build -t "$IMAGE" ./bigdata_service
+
+            echo "== Push image =="
+            docker push "$IMAGE"
+
+            # 선택: latest는 main/master일 때만 붙이고 싶다면 조건 처리
+            if [ "$RAW_BRANCH" = "main" ] || [ "$RAW_BRANCH" = "master" ]; then
+              echo "== Tag & push :latest =="
+              docker tag "$IMAGE" crew8264/oq-python:latest
+              docker push crew8264/oq-python:latest
+            fi
+
+            echo "Built & pushed: $IMAGE"
+          '''
+        }
+      }
+    }
+
+    stage('Deploy') {
+      steps {
+        sshagent(['ec2_pemkey']) {
+          withCredentials([usernamePassword(
+            credentialsId: 'dockerhub_creds',
+            usernameVariable: 'DOCKER_USER',
+            passwordVariable: 'DOCKER_PASS'
+          )]) {
+            sh '''
+          #!/usr/bin/env bash
+
+          # Checkout된 워크스페이스에서 다시 동일 태그 계산
+          COMMIT_SHA=$(git rev-parse --short HEAD)
+          RAW_BRANCH="${BRANCH:-develop}"
+          SAFE_BRANCH=$(echo "$RAW_BRANCH" | tr '/@' '-' | tr -cd '[:alnum:]._-')
+          IMAGE="crew8264/oq-python:${SAFE_BRANCH}-${BUILD_NUMBER}-${COMMIT_SHA}"
+
+          ssh -o StrictHostKeyChecking=no ubuntu@j13c202a.p.ssafy.io "
+            echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin
+            docker pull $IMAGE
+            docker rm -f oq-python || true
+            docker run -d --name oq-python -p 8000:8000 $IMAGE
+          "
+        '''
+          }
+        }
+      }
+    }
+  }
+}
