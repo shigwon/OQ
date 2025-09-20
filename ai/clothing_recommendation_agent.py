@@ -80,6 +80,9 @@ class ClothingRecommendationAgent:
         # 대화 히스토리 로드
         self._load_conversation_history()
 
+        # 사용자 스타일 선호도 및 전체 스타일 정보 로드
+        self._load_style_information()
+
     def clean_text_for_encoding(self, text: str) -> str:
         """cp949 인코딩 에러를 방지하기 위해 텍스트를 정제"""
         import re
@@ -217,6 +220,80 @@ class ClothingRecommendationAgent:
             print(f"대화 히스토리 로드 실패: {e}")
             self.conversation_history = []
 
+    def _load_style_information(self):
+        """사용자 스타일 선호도 및 전체 스타일 정보 로드"""
+        try:
+            if not self.user_info or not self.user_info.get('user_id'):
+                return
+
+            user_id = self.user_info['user_id']
+
+            # 사용자의 스타일 선호도 로드
+            self.user_style_preferences = self.db.get_user_style_preferences(user_id)
+            print(f"사용자 스타일 선호도 로드 완료: {len(self.user_style_preferences)}개")
+
+            # 모든 스타일 카테고리 정보 로드 (AI 학습용)
+            self.all_style_categories = self.db.get_all_style_categories()
+            print(f"전체 스타일 카테고리 정보 로드 완료: {len(self.all_style_categories)}개")
+
+            # 스타일 정보를 텍스트로 정리 (AI가 이해하기 쉽도록)
+            self.style_knowledge = self._format_style_knowledge()
+
+        except Exception as e:
+            print(f"스타일 정보 로드 실패: {e}")
+            self.user_style_preferences = []
+            self.all_style_categories = []
+            self.style_knowledge = ""
+
+    def _format_style_knowledge(self) -> str:
+        """스타일 정보를 AI가 이해하기 쉬운 텍스트 형태로 포맷"""
+        try:
+            knowledge_parts = []
+
+            # 사용자 스타일 선호도
+            if self.user_style_preferences:
+                knowledge_parts.append("**사용자 선호 스타일:**")
+                for style in self.user_style_preferences:
+                    knowledge_parts.append(f"- {style['display_name']} ({style['category_name']}): {style['description']}")
+
+            # 전체 스타일 카테고리 정보
+            knowledge_parts.append("\n**전체 스타일 카테고리 정보:**")
+            for style in self.all_style_categories:
+                knowledge_parts.append(f"- {style['display_name']} ({style['category_name']}): {style['description']}")
+
+            return "\n".join(knowledge_parts)
+
+        except Exception as e:
+            print(f"스타일 지식 포맷팅 실패: {e}")
+            return ""
+
+    def _get_user_preferred_style(self) -> str:
+        """사용자의 선호 스타일을 데이터베이스에서 가져와서 적절한 형태로 변환"""
+        try:
+            if not hasattr(self, 'user_style_preferences') or not self.user_style_preferences:
+                return None
+
+            # 첫 번째 선호 스타일 사용 (여러 개인 경우 확장 가능)
+            preferred_style = self.user_style_preferences[0]
+            category_name = preferred_style['category_name'].lower()
+
+            # 데이터베이스 스타일을 기존 시스템 형식으로 매핑
+            style_mapping = {
+                'formal': '포멀',
+                'casual': '캐주얼',
+                'street': '스트릿',
+                'minimal': '미니멀',
+                'modern': '모던',
+                'sporty': '스포티',
+                'outdoor': '아웃도어'
+            }
+
+            return style_mapping.get(category_name, '캐주얼')
+
+        except Exception as e:
+            print(f"사용자 선호 스타일 조회 실패: {e}")
+            return None
+
     def save_message_to_db(self, user_message: str, ai_response: str):
         """대화 메시지를 데이터베이스에 저장"""
         try:
@@ -245,8 +322,9 @@ class ClothingRecommendationAgent:
         recent_messages = self.conversation_history[-5:] if len(self.conversation_history) > 5 else self.conversation_history
 
         for msg in recent_messages:
-            role = "사용자" if msg['role'] == 'user' else "AI"
-            context_parts.append(f"{role}: {msg['content']}")
+            role = "사용자" if msg.get('role') == 'user' else "AI"
+            content = msg.get('content', '')
+            context_parts.append(f"{role}: {content}")
 
         return "\n".join(context_parts)
 
@@ -412,15 +490,21 @@ class ClothingRecommendationAgent:
             if last_user_message and len(user_message) > 3 and user_message in last_user_message:
                 is_repeated_request = True
 
-        # 이전에 AI가 이미 정보를 요청했는지 확인
-        previous_ai_asked = False
+        # 이전에 AI가 이미 몇 번 정보를 요청했는지 확인
+        ai_question_count = 0
         if recent_history:
-            last_few_messages = recent_history[-3:]  # 최근 3개 메시지 확인
-            for msg in last_few_messages:
-                content = msg.get('message_content', '')
-                if any(phrase in content for phrase in ["추가 정보", "더 자세히", "알려주세요", "선호하는", "스타일"]):
-                    previous_ai_asked = True
-                    break
+            for msg in recent_history:
+                if msg.get('sender_type') == 'AI':
+                    content = msg.get('message_content', '')
+                    if any(phrase in content for phrase in ["TPO 정보가 필요해요", "정보가 뭔가요", "알려주세요", "어디에서", "언제", "상황"]):
+                        ai_question_count += 1
+
+        previous_ai_asked = ai_question_count >= 1
+        multiple_ai_questions = ai_question_count >= 2
+
+        # 이전에 수집된 TPO 정보 확인
+        accumulated_tpo = state.get("accumulated_tpo", {})
+        collected_tpo_count = sum(1 for value in accumulated_tpo.values() if value and value != "null")
 
         prompt = f"""
         사용자의 메시지와 이전 대화를 종합하여 TPO(Time, Place, Occasion) 분석 후 추천 단계를 결정하세요.
@@ -428,43 +512,62 @@ class ClothingRecommendationAgent:
         {history_context}
         현재 사용자 메시지: {user_message}
 
+        **이미 수집된 TPO 정보 ({collected_tpo_count}/3개):**
+        - Time: {accumulated_tpo.get('time', '없음')}
+        - Place: {accumulated_tpo.get('place', '없음')}
+        - Occasion: {accumulated_tpo.get('occasion', '없음')}
+
         **대화 맥락 분석:**
         - 사용자가 바로 추천을 원하는가: {wants_immediate}
-        - 이전에 AI가 정보를 요청했는가: {previous_ai_asked}
+        - AI가 정보를 요청한 횟수: {ai_question_count}번
+        - AI가 2번 이상 질문했는가: {multiple_ai_questions}
         - 동일한 요청 반복인가: {is_repeated_request}
 
         **TPO 우선순위 분석 기준:**
-        1. Time(시간): 언제 입을지 - 아침, 점심, 저녁, 밤, 하루종일, 평일, 주말 등
-        2. Place(장소): 어디서 입을지 - 회사, 학교, 집, 카페, 레스토랑, 쇼핑몰, 야외, 실내 등
-        3. Occasion(상황/목적): 무엇을 할 때 입을지 - 데이트, 미팅, 파티, 운동, 쇼핑, 식사 등
+        1. Time(시간): 언제 입을지 - 새벽, 아침, 오전, 점심, 점심시간, 오후, 저녁, 밤, 심야, 하루종일, 평일, 주말, 내일, 오늘, 이따, 나중에 등
+        2. Place(장소): 어디서 입을지 - 회사, 학교, 집, 집근처, 카페, 레스토랑, 쇼핑몰, 야외, 실내, 공원, 거리 등
+        3. Occasion(상황/목적): 무엇을 할 때 입을지 - 데이트, 미팅, 파티, 운동, 쇼핑, 식사, 친구만남, 모임 등
 
-        **처리 방법 (우선순위 순):**
-        1. **IMMEDIATE RESPONSE 조건 (바로 추천 진행)**:
-           - 사용자가 명시적으로 바로 추천을 요청하거나
-           - 이전에 이미 AI가 정보를 요청했거나
-           - 동일한 요청을 반복하는 경우
-           -> 모든 flag를 false로 설정
-        2. **TPO 정보가 부족한 경우**: needs_clarification = true
-        3. **TPO는 충족되지만 첫 요청인 경우**: needs_confirmation = true
+        **시간 인식 강화:**
+        - "점심", "점심시간", "점심때" → time: "점심"
+        - "아침", "오전", "모닝" → time: "아침"
+        - "저녁", "밤", "나이트" → time: "저녁"
+        - "오후", "애프터눈" → time: "오후"
+        - "내일", "이따", "나중에" → time: "하루종일" (구체적 시간 불명시)
+
+        **⚠️ 중요: 반드시 다음 우선순위 규칙을 따라야 합니다:**
+
+        **1순위 - 즉시 추천 진행 (needs_clarification: false, needs_confirmation: false):**
+        - 수집된 TPO가 2개 이상인 경우 (현재: {collected_tpo_count}개)
+        - AI가 이미 2번 이상 질문한 경우 (현재: {ai_question_count}번)
+        - 사용자가 바로 추천을 요청하는 경우
+
+        **2순위 - 정보 수집 (needs_clarification: true):**
+        - 수집된 TPO가 1개 이하이고 AI 질문이 2번 미만인 경우만
+
+        ❗ 현재 상황: TPO {collected_tpo_count}개 수집됨, AI {ai_question_count}번 질문함
+        → {collected_tpo_count >= 2 or ai_question_count >= 2}이면 무조건 추천 진행!
         
         JSON 형식으로 응답하세요:
         {{
             "needs_clarification": true/false,
             "needs_confirmation": true/false,
             "identified_tpo": {{
-                "time": "추출된 시간 정보 또는 null",
-                "place": "추출된 장소 정보 또는 null",
-                "occasion": "추출된 상황 정보 또는 null"
+                "time": "현재 메시지에서 새로 추출된 시간 정보 또는 null",
+                "place": "현재 메시지에서 새로 추출된 장소 정보 또는 null",
+                "occasion": "현재 메시지에서 새로 추출된 상황 정보 또는 null"
             }},
-            "missing_tpo": ["부족한 TPO 요소들"],
-            "clarification_questions": ["TPO 기반 질문 1-2개"],
+            "missing_tpo": ["아직 부족한 TPO 요소들 (이미 수집된 정보 제외)"],
+            "clarification_questions": ["부족한 TPO 요소만 묻는 질문 1-2개"],
             "confirmation_message": "TPO 충족시 확인 메시지"
         }}
-        
-        예시:
-        - "옷 추천해줘" → needs_clarification: true (TPO 없음)
-        - "내일 저녁 레스토랑 데이트" → needs_confirmation: true (TPO 충족, 확인 필요)
-        - "추천해줘" (이미 확인된 상황) → 둘 다 false (바로 진행)
+
+        **필수 예시 (반드시 따라야 함):**
+        - TPO 0개, AI 0번 질문 → needs_clarification: true
+        - TPO 1개, AI 1번 질문 → needs_clarification: true
+        - TPO 2개 (place + occasion) → needs_clarification: false, needs_confirmation: false
+        - TPO 1개, AI 2번 질문 → needs_clarification: false, needs_confirmation: false
+        - TPO 3개 → needs_clarification: false, needs_confirmation: false
         """
         
         try:
@@ -484,12 +587,29 @@ class ClothingRecommendationAgent:
                 response_text = response_text[3:-3].strip()
             
             ambiguity_check = json.loads(response_text)
-            state["needs_clarification"] = ambiguity_check["needs_clarification"]
-            state["needs_confirmation"] = ambiguity_check.get("needs_confirmation", False)
+
+            # 강제로 조건 확인 (AI 응답에 상관없이)
+            if collected_tpo_count >= 2 or ai_question_count >= 2:
+                print(f"🔧 강제 추천 진행: TPO {collected_tpo_count}개, AI 질문 {ai_question_count}번")
+                state["needs_clarification"] = False
+                state["needs_confirmation"] = False
+            else:
+                state["needs_clarification"] = ambiguity_check["needs_clarification"]
+                state["needs_confirmation"] = ambiguity_check.get("needs_confirmation", False)
+
             state["clarification_questions"] = ambiguity_check.get("clarification_questions", [])
             state["confirmation_message"] = ambiguity_check.get("confirmation_message", "")
             state["identified_tpo"] = ambiguity_check.get("identified_tpo", {})
             state["missing_tpo"] = ambiguity_check.get("missing_tpo", [])
+
+            # TPO 정보를 누적으로 저장
+            new_tpo = ambiguity_check.get("identified_tpo", {})
+            for key, value in new_tpo.items():
+                if value and value != "null":
+                    accumulated_tpo[key] = value
+
+            state["accumulated_tpo"] = accumulated_tpo
+            print(f"누적된 TPO 정보: {accumulated_tpo}")
             
         except Exception as e:
             print(f"모호성 검사 오류: {e}")
@@ -943,8 +1063,17 @@ class ClothingRecommendationAgent:
             
             analysis_result = json.loads(response_text)
             
-            # TPO 분석 결과 저장
-            state["tpo_analysis"] = analysis_result.get("tpo_analysis", {})
+            # TPO 분석 결과와 누적된 정보 병합
+            analyzed_tpo = analysis_result.get("tpo_analysis", {})
+            accumulated_tpo = state.get("accumulated_tpo", {})
+
+            # 누적된 TPO 정보를 우선 사용하고, 없는 경우에만 분석 결과 사용
+            merged_tpo = {}
+            for key in ["time", "place", "occasion"]:
+                merged_tpo[key] = accumulated_tpo.get(key) or analyzed_tpo.get(key, "정보없음")
+
+            state["tpo_analysis"] = merged_tpo
+            print(f"최종 TPO 분석 결과: {merged_tpo}")
             state["weather_requirements"] = analysis_result.get("weather_requirements", {})
             state["user_preferences"] = analysis_result.get("user_preferences", {})
             state["body_info"] = analysis_result.get("body_info", {})
@@ -978,7 +1107,7 @@ class ClothingRecommendationAgent:
                 "gender": "무관",
                 "budget": "중간",
                 "colors": ["블랙", "화이트"],
-                "style_preference": "캐주얼",
+                "style_preference": self._get_user_preferred_style() or "캐주얼",
                 "age_group": "20대",
                 "occasion": "캐주얼",
                 "season": "현재"
@@ -1094,9 +1223,12 @@ class ClothingRecommendationAgent:
         preferences = state.get("user_preferences", {})
         
         occasion = tpo_analysis.get("occasion", "캐주얼")
-        place = tpo_analysis.get("place", "실내") 
+        place = tpo_analysis.get("place", "실내")
         time = tpo_analysis.get("time", "하루종일")
-        style_pref = preferences.get("style_preference", "캐주얼")
+
+        # 데이터베이스의 사용자 스타일 선호도 우선 사용
+        db_style_pref = self._get_user_preferred_style()
+        style_pref = db_style_pref or preferences.get("style_preference", "포멀")
         gender = preferences.get("gender", "무관")
         
         # 스타일 데이터베이스 - 각 스타일별 특징과 5-8개 조합
@@ -1125,10 +1257,12 @@ class ClothingRecommendationAgent:
         
         # 데이트/만남
         elif occasion in ["데이트", "소개팅", "만남"]:
-            if style_pref == "미니멀":
+            if style_pref == "포멀":
+                return "데이트_포멀"
+            elif style_pref == "미니멀":
                 return "데이트_미니멀"
             elif style_pref in ["트렌디", "모던"]:
-                return "데이트_트렌디" 
+                return "데이트_트렌디"
             else:
                 return "데이트_클래식"
         
@@ -1147,10 +1281,14 @@ class ClothingRecommendationAgent:
             else:
                 return "외출_트렌디"
         
-        # 기본 캐주얼
+        # 기본 캐주얼 및 기타 스타일
         else:
             if style_pref == "미니멀":
-                return "캐주얼_미니멀"
+                return "미니멀_기본"
+            elif style_pref == "포멀":
+                return "포멀_기본"
+            elif style_pref == "스트릿":
+                return "스트릿_기본"
             elif style_pref in ["클래식", "댄디"]:
                 return "캐주얼_클래식"
             else:
@@ -1183,16 +1321,20 @@ class ClothingRecommendationAgent:
                     "린넨 셔츠 + 베이지 치노 + 라이트 블레이저 + 로퍼"
                 ]
             },
-            "데이트_미니멀": {
-                "category": "미니멀 데이트룩",
-                "features": "깔끔하고 세련된 미니멀 스타일. 과하지 않으면서 세심한 디테일이 돋보임",
+            "미니멀_기본": {
+                "category": "미니멀",
+                "features": "단순함과 절제를 강조하며 불필요한 색과 디테일을 배제한 스타일. 모노톤, 무채색, 톤온톤의 간결한 실루엣이 특징. 대표적인 브랜드로는 COS가 있으며 고급소재를 사용. 핏은 레귤러 또는 세미 오버핏",
                 "combinations": [
-                    "화이트 셔츠 + 블랙 슬랙스 + 미니멀 스니커즈 + 심플 워치",
-                    "베이지 니트 + 네이비 진 + 화이트 스니커즈 + 레더 백",
-                    "그레이 후드티 + 블랙 진 + 화이트 스니커즈 + 캡",
-                    "화이트 티셔츠 + 카키 팬츠 + 브라운 로퍼 + 크로스백",
-                    "네이비 셔츠 + 베이지 치노 + 화이트 스니커즈 + 미니멀 가방",
-                    "올화이트 룩 + 데님 자켓 + 화이트 스니커즈 + 실버 액세서리"
+                    "셔츠 + 슬랙스",
+                    "셔츠 + 청바지",
+                    "가디건 + 슬랙스",
+                    "가디건 + 청바지",
+                    "가디건 + 면바지",
+                    "니트 + 면바지",
+                    "니트 + 슬랙스",
+                    "자켓 + 면바지",
+                    "자켓 + 슬랙스",
+                    "자켓 + 청바지"
                 ]
             },
             "데이트_트렌디": {
@@ -1217,6 +1359,14 @@ class ClothingRecommendationAgent:
                     "트렌치 코트 + 니트 + 진 + 첼시 부츠",
                     "피코트 + 셔츠 + 치노 + 로퍼",
                     "스웨터 + 셔츠 + 코듀로이 팬츠 + 브로그 슈즈"
+                ]
+            },
+            "포멀_기본": {
+                "category": "포멀",
+                "features": "격식 있고 단정한 느낌으로 직장, 행사, 통상적으로 격식을 차려야하는 상황에 적합한 스타일. 수트, 셔츠, 구두, 타이 등 포멀을 나타내는 구조적 아이템이 중심이 됩니다. 레귤러하고 딱 맞는 핏과 카라 디테일이 중요하며 딥 네이비, 블랙, 그레이, 화이트, 딥 브라운 컬러를 주로 사용",
+                "combinations": [
+                    "수트 + 슬랙스 + 로퍼",
+                    "블레이저 + 슬랙스 + 구두"
                 ]
             },
             "파티_글래머": {
@@ -1267,16 +1417,21 @@ class ClothingRecommendationAgent:
                     "레이어드 탑 + 플리츠 스커트 + 마틴 부츠 + 체크 재킷"
                 ]
             },
-            "캐주얼_미니멀": {
-                "category": "캐주얼 미니멀",
-                "features": "일상생활에 최적화된 편안하고 깔끔한 베이직 스타일",
+            "캐주얼_기본": {
+                "category": "기본 캐주얼",
+                "features": "일상적이고 편안한 분위기, 가장 범용적으로 활용되는 스타일. 격식을 차리지 않는 차림으로 생활전반에 걸쳐 입기에 부담이 되지 않고 적절한 옷. 데님, 티셔츠, 후디, 스니커즈 등 활동성 중심이며 컬러는 밝거나 무난한 톤이 많습니다. 핏은 세미 오버핏, 오버핏이 특징",
                 "combinations": [
-                    "베이직 티셔츠 + 편안한 진 + 스니커즈 + 심플 가방",
-                    "단색 니트 + 치노 팬츠 + 로퍼 + 미니멀 워치",
-                    "면 셔츠 + 반바지 + 캔버스 신발 + 크로스백",
-                    "후드티 + 스웨트 팬츠 + 슬리퍼 + 백팩",
-                    "롱슬리브 + 레깅스 + 운동화 + 토트백",
-                    "가디건 + 티셔츠 + 스커트 + 플랫 슈즈"
+                    "체크셔츠 + 청바지",
+                    "체크셔츠 + 면바지",
+                    "프린팅 티셔츠 + 청바지",
+                    "프린팅 티셔츠 + 면바지",
+                    "프린팅 티셔츠 + 스웻팬츠",
+                    "후디 + 청바지",
+                    "후디 + 면바지",
+                    "후디 + 스웻팬츠",
+                    "맨투맨 + 청바지",
+                    "맨투맨 + 면바지",
+                    "맨투맨 + 스웻팬츠"
                 ]
             },
             "캐주얼_클래식": {
@@ -1291,16 +1446,30 @@ class ClothingRecommendationAgent:
                     "린넨 셔츠 + 면 팬츠 + 에스파드류 + 스트로 햇"
                 ]
             },
-            "캐주얼_기본": {
-                "category": "기본 캐주얼",
-                "features": "누구나 편하게 입을 수 있는 무난하고 실용적인 일상복",
+            "데이트_포멀": {
+                "category": "포멀 데이트룩",
+                "features": "격식 있고 세련된 데이트 스타일. 품격과 우아함을 강조하는 정장 기반 룩",
                 "combinations": [
-                    "티셔츠 + 진 + 스니커즈 + 백팩",
-                    "후드티 + 트레이닝 팬츠 + 운동화 + 크로스백",
-                    "맨투맨 + 치노 팬츠 + 캔버스 신발 + 숄더백",
-                    "셔츠 + 카고 팬츠 + 워커 + 메신저백",
-                    "니트 + 코듀로이 팬츠 + 부츠 + 토트백",
-                    "블라우스 + 스커트 + 플랫 슈즈 + 핸드백"
+                    "네이비 블레이저 + 화이트 셔츠 + 그레이 슬랙스",
+                    "차콜 수트 + 라이트 블루 셔츠 + 네이비 타이",
+                    "더블브레스트 블레이저 + 화이트 셔츠 + 네이비 치노",
+                    "블랙 터틀넥 + 그레이 블레이저 + 블랙 슬랙스",
+                    "화이트 셔츠 + 베스트 + 네이비 팬츠",
+                    "캐시미어 니트 + 울 코트 + 블랙 슬랙스"
+                ]
+            },
+            "스트릿_기본": {
+                "category": "스트릿",
+                "features": "힙합, 스케이트와 같은 개성이 강한 스타일. 오버사이즈, 그래픽, 로고 플레이, 카고 디테일, 워싱 등 스트릿한 디테일이 들어가는 것이 특징. 와이드한 핏이 큰 특징이며 모자나 가방을 빈티지하게 가져가는 추세. 밀리터리 패턴도 자주 활용",
+                "combinations": [
+                    "티셔츠 + 반바지",
+                    "티셔츠 + 청바지",
+                    "티셔츠 + 면바지(카고디테일)",
+                    "바람막이 + 나일론 팬츠",
+                    "바람막이 + 반바지",
+                    "후디 + 청바지",
+                    "후디 + 면바지(카고디테일)",
+                    "후디 + 반바지"
                 ]
             }
         }
@@ -1353,22 +1522,27 @@ class ClothingRecommendationAgent:
         
         **사용자 정보:**
         {json.dumps(preferences, ensure_ascii=False, indent=2)}
-        
+
         **체형별 스타일 팁:**
         {body_style_tips}
-        
+
+        **스타일 정보 (데이터베이스 기반):**
+        {getattr(self, 'style_knowledge', '스타일 정보 없음')}
+
         {feedback_context}
         
         **추천 지침:**
-        1. 위의 대중적 조합들을 참고하되, TPO와 날씨에 맞게 조정
-        2. 체형별 스타일 팁을 반드시 포함
-        3. 모호한 단어는 대중적으로 해석
-        4. 각 추천마다 구체적인 이유 설명
-        5. 피드백이 있다면 반드시 반영하여 개선된 추천 제공
-        6. 상의와 하의만 추천 (신발, 아우터 제외)
-        7. 가격이나 브랜드 정보는 포함하지 않음
+        1. 사용자의 선호 스타일을 최우선으로 고려하여 추천
+        2. 위의 대중적 조합들을 참고하되, TPO와 날씨에 맞게 조정
+        3. 체형별 스타일 팁을 반드시 포함
+        4. 데이터베이스의 스타일 정보를 활용하여 정확한 스타일 특징 반영
+        5. 모호한 단어는 대중적으로 해석
+        6. 각 추천마다 구체적인 이유 설명
+        7. 피드백이 있다면 반드시 반영하여 개선된 추천 제공
+        8. 상의와 하의만 추천 (신발, 아우터 제외)
+        9. 가격이나 브랜드 정보는 포함하지 않음
         
-        다음 JSON 형식으로 3-5가지 추천 코디를 제공하세요:
+        다음 JSON 형식으로 정확히 3가지 추천 코디를 제공하세요:
         {{
             "recommendations": [
                 {{
@@ -1413,16 +1587,38 @@ class ClothingRecommendationAgent:
             print(f"추천 생성 오류: {e}")
             # 기본 추천 생성시에도 체형 팁 포함
             body_tips = self._get_body_style_tips(state.get("body_info", {}))
-            state["recommendations"] = [{
-                "title": "기본 캐주얼 룩",
-                "description": "편안하고 무난한 일상 코디",
-                "items": [
-                    {"category": "상의", "item": "흰색 티셔츠", "color": "화이트", "material": "면"},
-                    {"category": "하의", "item": "청바지", "color": "네이비", "material": "데님"}
-                ],
-                "styling_tips": f"심플하고 깔끔한 매치. {body_tips}",
-                "tpo_reason": "기본적인 캐주얼 상황에 적합"
-            }]
+            state["recommendations"] = [
+                {
+                    "title": "기본 캐주얼 룩",
+                    "description": "편안하고 무난한 일상 코디",
+                    "items": [
+                        {"category": "상의", "item": "흰색 티셔츠", "color": "화이트", "material": "면"},
+                        {"category": "하의", "item": "청바지", "color": "네이비", "material": "데님"}
+                    ],
+                    "styling_tips": f"심플하고 깔끔한 매치. {body_tips}",
+                    "tpo_reason": "기본적인 캐주얼 상황에 적합"
+                },
+                {
+                    "title": "깔끔한 비즈니스 캐주얼",
+                    "description": "정돈된 느낌의 세미 포멀 코디",
+                    "items": [
+                        {"category": "상의", "item": "화이트 셔츠", "color": "화이트", "material": "면"},
+                        {"category": "하의", "item": "네이비 슬랙스", "color": "네이비", "material": "폴리에스터"}
+                    ],
+                    "styling_tips": f"깔끔하고 세련된 스타일. {body_tips}",
+                    "tpo_reason": "다양한 상황에서 무난하게 착용 가능"
+                },
+                {
+                    "title": "모던 스마트 룩",
+                    "description": "세련되고 현대적인 느낌의 코디",
+                    "items": [
+                        {"category": "상의", "item": "블랙 니트", "color": "블랙", "material": "울"},
+                        {"category": "하의", "item": "그레이 치노", "color": "그레이", "material": "면"}
+                    ],
+                    "styling_tips": f"트렌디하면서도 편안한 매치. {body_tips}",
+                    "tpo_reason": "모던하고 스타일리시한 느낌"
+                }
+            ]
         
         return state
     
@@ -1520,7 +1716,7 @@ class ClothingRecommendationAgent:
 - Occasion (상황): {tpo_analysis.get('occasion', 'N/A')}
 
 **사용자 선호도:**
-- 스타일: {preferences.get('style_preference', 'N/A')}
+- 스타일: {self._get_user_preferred_style() or preferences.get('style_preference', 'N/A')}
 - 예산: {preferences.get('budget', 'N/A')}
 - 선호 색상: {', '.join(preferences.get('colors', []))}
 
@@ -1580,6 +1776,7 @@ class ClothingRecommendationAgent:
             "clarification_questions": [],
             # TPO 관련 필드 초기화
             "tpo_analysis": {},
+            "accumulated_tpo": {},  # 누적된 TPO 정보
             "weather_requirements": {},
             "body_info": {},
             "style_features": "",

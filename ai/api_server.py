@@ -470,8 +470,14 @@ def parse_agent_response(response: str) -> Dict[str, Any]:
         "user_preferences": None,
         "requires_selection": False,
         "requires_clarification": False,
-        "flag": flag  # 0: 추가 질문 필요, 1: 최종 추천 완료
+        "flag": flag,  # 0: 추가 질문 필요, 1: 최종 추천 완료
+        "outfits": []  # 3개의 추천 아이템 세트
     }
+
+    # 아이템 세트 추출 (flag와 상관없이 추천이 있으면 추출)
+    outfits = extract_outfit_recommendations(response)
+    parsed["outfits"] = outfits
+    print(f"파싱된 outfits 수: {len(outfits)}")  # 디버깅용
 
     # 포맷팅된 응답 반환
     parsed["type"] = "raw_text"
@@ -531,6 +537,10 @@ def format_ai_response(response: str) -> str:
 
     print(f"Original response: {response[:100]}...")  # 디버깅용
 
+    # 가격 관련 정보 제거
+    response = re.sub(r'\s*-\s*가격[^-\n]*', '', response)
+    response = re.sub(r'가격\s*미정', '', response)
+
     # TPO 응답의 특수한 패턴을 처리
     # "필요해요! 1." -> "필요해요!\n1."로 변경
     response = re.sub(r'(필요해요!)\s*(\d+\.)', r'\1\n\2', response)
@@ -575,6 +585,84 @@ def format_ai_response(response: str) -> str:
     print(f"Formatted response: {response[:100]}...")  # 디버깅용
 
     return response
+
+def extract_outfit_recommendations(response: str) -> List[Dict[str, Any]]:
+    """AI 응답에서 3개의 추천 아이템 세트 추출"""
+    import re
+
+    outfits = []
+
+    try:
+        # "1. 블레이저..." 패턴 찾기
+        outfit_pattern = r'\*?\*?(\d+)\.\s*([^\n]+)'
+        title_matches = re.findall(outfit_pattern, response)
+
+        print(f"제목 매치: {title_matches}")  # 디버깅용
+
+        # 각 코디에 대한 전체 내용 추출
+        sections = re.split(r'\*?\*?\d+\.\s*[^\n]+', response)
+
+        print(f"섹션 수: {len(sections)}")  # 디버깅용
+
+        for i, (outfit_num, title) in enumerate(title_matches[:3]):  # 최대 3개만
+            # 해당 섹션의 내용 가져오기 (인덱스 조정 필요)
+            content = sections[i + 1] if i + 1 < len(sections) else ""
+            outfit = {
+                "outfit_id": int(outfit_num),
+                "title": title.strip(),
+                "top": "",
+                "bottom": "",
+                "description": content.strip()
+            }
+
+            # 상의/하의 정보 추출 (가격 정보는 제외)
+            # "상의:" 또는 "- 상의:" 패턴 찾기
+            top_pattern = r'[-•]\s*상의:?\s*([^-\n\r]+?)(?:\s*-\s*가격.*?$|\s*$)'
+            top_match = re.search(top_pattern, content, re.IGNORECASE | re.MULTILINE)
+            if top_match:
+                top_text = top_match.group(1).strip()
+                # 가격 관련 정보 제거
+                top_text = re.sub(r'\s*-\s*가격.*', '', top_text)
+                outfit["top"] = top_text
+
+            # "하의:" 또는 "- 하의:" 패턴 찾기
+            bottom_pattern = r'[-•]\s*하의:?\s*([^-\n\r]+?)(?:\s*-\s*가격.*?$|\s*$)'
+            bottom_match = re.search(bottom_pattern, content, re.IGNORECASE | re.MULTILINE)
+            if bottom_match:
+                bottom_text = bottom_match.group(1).strip()
+                # 가격 관련 정보 제거
+                bottom_text = re.sub(r'\s*-\s*가격.*', '', bottom_text)
+                outfit["bottom"] = bottom_text
+
+            # 아이템이 하나라도 있거나 제목이 있으면 추가
+            if outfit["top"] or outfit["bottom"] or outfit["title"]:
+                outfits.append(outfit)
+                print(f"추가된 outfit: {outfit}")  # 디버깅용
+
+        # 3개가 안 되면 기본 구조로 채우기
+        while len(outfits) < 3:
+            outfit_num = len(outfits) + 1
+            outfits.append({
+                "outfit_id": outfit_num,
+                "title": f"추천 코디 {outfit_num}",
+                "top": f"추천 상의 {outfit_num}",
+                "bottom": f"추천 하의 {outfit_num}",
+                "description": f"코디 {outfit_num} 설명"
+            })
+
+    except Exception as e:
+        print(f"추천 아이템 추출 중 오류: {e}")
+        # 기본 3개 세트 반환
+        for i in range(3):
+            outfits.append({
+                "outfit_id": i + 1,
+                "title": f"추천 코디 {i + 1}",
+                "top": f"추천 상의 {i + 1}",
+                "bottom": f"추천 하의 {i + 1}",
+                "description": f"코디 {i + 1} 설명"
+            })
+
+    return outfits
 
 def check_database_connection() -> bool:
     """데이터베이스 연결 상태 확인"""

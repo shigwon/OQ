@@ -62,10 +62,14 @@ public class AiController {
         try {
             // DTO를 Map으로 변환하여 기존 서비스 호출
             Map<String, Object> requestBody = convertToMap(requestDto, user);
+            log.info("AI 서버로 전송할 요청 데이터: {}", requestBody);
+
             Map<String, Object> response = aiService.forwardRequest(requestBody);
+            log.info("AI 서버 응답 받음: {}", response);
 
             // 응답을 DTO로 변환
             AiResponseDto responseDto = convertToResponseDto(response);
+            log.info("변환된 응답 DTO: {}", responseDto);
 
             return ResponseEntity.ok(responseDto);
         } catch (Exception e) {
@@ -122,6 +126,9 @@ public class AiController {
             }
             if (data.containsKey("session_id")) {
                 builder.sessionId((String) data.get("session_id"));
+            }
+            if (data.containsKey("outfits")) {
+                log.info("AI 응답에서 추천 아이템 세트 발견: {}", data.get("outfits"));
             }
 
             builder.recommendationData(data);
