@@ -5,9 +5,9 @@ COPY build.gradle settings.gradle ./
 COPY gradle ./gradle
 COPY gradlew ./
 RUN chmod +x ./gradlew
-RUN ./gradlew dependencies --no-daemon
+RUN ./gradlew dependencies
 COPY src ./src
-RUN ./gradlew build -x test --no-daemon
+RUN ./gradlew build -x test
 
 # Runtime stage
 FROM openjdk:17-jdk-slim
