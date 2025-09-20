@@ -15,7 +15,6 @@ if sys.platform.startswith('win'):
 
 import mysql.connector
 from mysql.connector import Error
-import json
 from typing import Dict, List, Optional
 from dotenv import load_dotenv
 
@@ -23,11 +22,12 @@ load_dotenv()
 
 class DatabaseManager:
     def __init__(self):
+        # .env 파일에서 DB 설정 읽기
         self.host = os.getenv('DB_HOST', 'localhost')
-        self.port = 3306
-        self.database = 'oq_db'
-        self.user = 'ssafy'
-        self.password = 'ssafy'
+        self.port = int(os.getenv('DB_PORT', '3307'))
+        self.database = os.getenv('DB_NAME', 'oq_db')
+        self.user = os.getenv('DB_USERNAME', 'ssafy')
+        self.password = os.getenv('DB_PASSWORD', 'ssafy')
         self.connection = None
 
     def connect(self):
@@ -234,6 +234,29 @@ class DatabaseManager:
         except Exception as e:
             print(f"채팅 세션 생성/조회 실패: {e}")
             return None
+
+    def get_all_style_categories(self) -> List[Dict]:
+        """모든 스타일 카테고리 조회"""
+        query = """
+            SELECT style_category_id, category_name, display_name, description
+            FROM style_categories
+            WHERE is_active = 1
+            ORDER BY category_name
+        """
+        result = self.execute_query(query)
+        return result or []
+
+    def get_user_style_preferences(self, user_id: int) -> List[Dict]:
+        """사용자 스타일 선호도 조회"""
+        query = """
+            SELECT sc.style_category_id, sc.category_name, sc.display_name, sc.description
+            FROM user_style_preferences usp
+            JOIN style_categories sc ON usp.style_category_id = sc.style_category_id
+            WHERE usp.user_id = %s AND sc.is_active = 1
+            ORDER BY sc.category_name
+        """
+        result = self.execute_query(query, (user_id,))
+        return result or []
 
 def test_database_connection():
     """데이터베이스 연결 및 사용자 조회 테스트"""
