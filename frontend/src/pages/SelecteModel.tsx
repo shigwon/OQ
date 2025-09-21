@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
 
 /**
  * SelectModel 페이지 컴포넌트
@@ -9,6 +10,7 @@ const SelectModel = () => {
   // 파일 업로드를 위한 ref
   const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+  const BASE_URL = import.meta.env.VITE_API_BASE_URL;
   
   // 상태 관리
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -25,13 +27,36 @@ const SelectModel = () => {
   };
   
   // 파일 선택 핸들러
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
       setSelectedFile(file);
       setUseModelPhoto(false); // 내 사진 사용 시 모델 사진 사용 해제
-      console.log('선택된 파일:', file.name);
-      // TODO: 추후 DB 연동 시 파일을 서버로 업로드하고 저장된 경로를 변수에 저장
+      console.log("선택된 파일:", file.name);
+
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const token = localStorage.getItem("accessToken"); // JWT 토큰 가져오기
+
+        const res = await axios.post(
+          `${BASE_URL}/api/images/model-image`,
+          formData,
+          {
+            headers: {
+              "Content-Type": "multipart/form-data",
+              Authorization: token ? `Bearer ${token}` : "",
+            },
+          }
+        );
+
+        console.log("업로드 성공:", res.data);
+        // TODO: res.data.imageUrl 등을 상태에 저장하거나 DB에 반영
+      } catch (err: any) {
+        console.error("업로드 실패:", err);
+        alert("이미지 업로드에 실패했습니다. 다시 시도해주세요.");
+      }
     }
   };
   
@@ -41,12 +66,35 @@ const SelectModel = () => {
   };
 
   // 모달 확인 핸들러
-  const handleConfirmModel = () => {
+  const handleConfirmModel = async () => {
     setUseModelPhoto(true);
-    setSelectedFile(null); // 모델 사용 시 내 사진 해제
+    setSelectedFile(null); // 내 사진 해제
     setShowModal(false);
-    console.log('모델 사진 사용:', true);
-    // TODO: 추후 DB 연동 시 useModelPhoto 상태를 서버에 저장
+    console.log("모델 사진 사용:", true);
+
+    try {
+      const token = localStorage.getItem("accessToken");
+
+      // 👉 TODO: 실제 UI에서 성별 선택값을 받아와야 함
+      const gender = "Male"; // 또는 "Female"
+
+      const res = await axios.post(
+        `${BASE_URL}/api/images/model-choice`,
+        { gender },
+        {
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: token ? `Bearer ${token}` : "",
+          },
+        }
+      );
+
+      console.log("모델 사용 저장 성공:", res.data);
+      // TODO: res.data.status === 'ok' 같은 값으로 상태 업데이트 가능
+    } catch (err: any) {
+      console.error("모델 사용 저장 실패:", err);
+      alert("모델 사용 설정에 실패했습니다. 다시 시도해주세요.");
+    }
   };
 
   // 모달 취소 핸들러
@@ -86,6 +134,7 @@ const SelectModel = () => {
   const handleDressUpClick = () => {
     navigate('/main');
   };
+
   return (
     <div className="min-h-screen p-5">
       <div className="bg-white min-h-screen rounded-2xl drop-shadow-2xl mx-auto p-8 w-full max-w-6xl flex flex-col justify-center items-center">
