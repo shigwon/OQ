@@ -50,6 +50,16 @@
     color: hsl(var(--foreground));
     font-feature-settings: "rlig" 1, "calt" 1;
   }
+
+  /* Input fields should have proper text color */
+  input, textarea, select {
+    color: rgb(17, 24, 39);
+  }
+
+  .dark input, .dark textarea, .dark select {
+    color: rgb(243, 244, 246);
+    background-color: rgb(31, 41, 55);
+  }
 }
 
 html {
@@ -98,7 +108,7 @@ body {
 
   /* 입력 필드 스타일 */
   .input-field {
-    @apply w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent transition-all duration-200;
+    @apply w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent transition-all duration-200;
   }
 
   /* 네비게이션 바 */
