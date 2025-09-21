@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import useAuthStore from '../stores/authStore';
-import ClothingRecommendationModal from '../components/ClothingRecommendationModal';
+import ClothingRecommendationModal from '../components/ChatPage/ClothingRecommendationModal';
 import api from '../utils/api';
 
 interface ChatMessage {
@@ -74,61 +74,49 @@ function ChatPage() {
 
   const extractRecommendationsFromMessage = (message: string): ClothingRecommendation[] | null => {
     try {
-      if (message.includes('추천 코디') || message.includes('구성 아이템')) {
-        const recommendations: ClothingRecommendation[] = [];
+      // ✅ 불필요한 태그와 구분선 제거
+      let cleanMessage = message
+        .replace(/<\/?strong>/g, '')  // <strong> 태그 제거
+        .replace(/---/g, '')          // --- 구분선 제거
+        .trim();
 
-        // 숫자로 시작하는 섹션들을 찾기
-        const numberSections = message.split(/(?=\d+\.\s+[^\n]+)/);
+      const sections = cleanMessage.split(/(?=\d+\.\s+)/g).map(s => s.trim()).filter(Boolean);
+      if (sections.length === 0) return null;
 
-        for (let i = 1; i < numberSections.length; i++) {
-          const section = numberSections[i];
+      const recommendations: ClothingRecommendation[] = [];
 
-          // 제목 추출 (숫자. 제목 형태)
-          const titleMatch = section.match(/^\d+\.\s+([^\n]+)/);
-          const title = titleMatch ? titleMatch[1].trim() : `추천 ${i}`;
+      sections.forEach((section, idx) => {
+        const titleMatch = section.match(/^\d+\.\s+([^\n]+)/);
+        const title = titleMatch ? titleMatch[1].trim() : `추천 ${idx + 1}`;
 
-          // 설명 추출 (제목 다음 줄)
-          const lines = section.split('\n').filter(line => line.trim());
-          const description = lines.length > 1 ? lines[1].trim() : '';
+        const lines = section.split("\n").map(l => l.trim()).filter(Boolean);
+        const description = lines.length > 1 ? lines[1] : "";
 
-          // 아이템 추출
-          const items: ClothingItem[] = [];
-          const itemMatches = section.matchAll(/• ([^:]+):\s*([^(]+)\s*\(([^,]+),\s*([^)]+)\)/g);
-
-          for (const match of itemMatches) {
-            items.push({
-              category: match[1].trim(),
-              item: match[2].trim(),
-              color: match[3].trim(),
-              material: match[4].trim()
-            });
-          }
-
-          // 스타일링 팁 추출
-          const stylingTipsMatch = section.match(/스타일링 팁[:\s]*([^\n*]+)/);
-          const styling_tips = stylingTipsMatch ? stylingTipsMatch[1].trim() : '';
-
-          // TPO 적합성 추출
-          const tpoReasonMatch = section.match(/TPO 적합성[:\s]*([^\n*]+)/);
-          const tpo_reason = tpoReasonMatch ? tpoReasonMatch[1].trim() : '';
-
-          if (items.length > 0) {
-            recommendations.push({
-              title,
-              description,
-              items,
-              styling_tips,
-              tpo_reason
-            });
-          }
+        const items: ClothingItem[] = [];
+        const itemMatches = [...section.matchAll(/-\s*([^:]+):\s*([^(]+)\(([^,]+),\s*([^)]+)\)/g)];
+        for (const match of itemMatches) {
+          items.push({
+            category: match[1].trim(),
+            item: match[2].trim(),
+            color: match[3].trim(),
+            material: match[4].trim(),
+          });
         }
 
-        console.log('파싱된 추천 정보:', recommendations);
-        return recommendations.length > 0 ? recommendations : null;
-      }
-      return null;
+        const stylingTipsMatch = section.match(/스타일링 팁[:\s]*([\s\S]*?)(?=TPO|$)/);
+        const styling_tips = stylingTipsMatch ? stylingTipsMatch[1].trim() : "";
+
+        const tpoReasonMatch = section.match(/TPO 적합성[:\s]*([\s\S]*)/);
+        const tpo_reason = tpoReasonMatch ? tpoReasonMatch[1].trim() : "";
+
+        if (items.length > 0) {
+          recommendations.push({ title, description, items, styling_tips, tpo_reason });
+        }
+      });
+
+      return recommendations.length > 0 ? recommendations : null;
     } catch (error) {
-      console.error('추천 정보 추출 실패:', error);
+      console.error("추천 파싱 실패:", error);
       return null;
     }
   };
@@ -164,23 +152,33 @@ function ChatPage() {
       const testRecommendations: ClothingRecommendation[] = [
         {
           title: "테스트 추천 1",
-          description: "테스트용 추천입니다",
+          description: "첫 번째 추천",
           items: [
-            {
-              category: "상의",
-              item: "화이트 셔츠",
-              color: "화이트",
-              material: "면"
-            },
-            {
-              category: "하의",
-              item: "네이비 슬랙스",
-              color: "네이비",
-              material: "울"
-            }
+            { category: "상의", item: "화이트 셔츠", color: "화이트", material: "면" },
+            { category: "하의", item: "네이비 슬랙스", color: "네이비", material: "울" }
           ],
           styling_tips: "깔끔하고 단정한 스타일",
           tpo_reason: "비즈니스 상황에 적합"
+        },
+        {
+          title: "테스트 추천 2",
+          description: "두 번째 추천",
+          items: [
+            { category: "상의", item: "블랙 후드티", color: "블랙", material: "먄" },
+            { category: "하의", item: "네이비 진", color: "네이비", material: "진" }
+          ],
+          styling_tips: "겨울에 따뜻하고 세련됨",
+          tpo_reason: "격식 있는 자리"
+        },
+        {
+          title: "테스트 추천 3",
+          description: "세 번째 추천",
+          items: [
+            { category: "상의", item: "니트", color: "그레이", material: "울" },
+            { category: "하의", item: "청바지", color: "블루", material: "데님" }
+          ],
+          styling_tips: "캐주얼하고 편안함",
+          tpo_reason: "주말 나들이"
         }
       ];
       setRecommendations(testRecommendations);
@@ -245,6 +243,7 @@ function ChatPage() {
       // 일반 JSON 응답 처리 (SSE 대신)
       const result = await response.json();
       console.log('AI 응답:', result);
+      console.log(result.recommendationData.full_response);
 
       if (result.error) {
         throw new Error(result.error);
@@ -260,8 +259,12 @@ function ChatPage() {
         aiResponseText = result.recommendationData.raw_response;
       } else if (result.message) {
         aiResponseText = result.message;
-      } else {
-        aiResponseText = 'AI 응답을 받았지만 표시할 내용이 없습니다.';
+      } 
+
+      const parsedRecommendations = extractRecommendationsFromMessage(aiResponseText);
+      if (parsedRecommendations) {
+        setRecommendations(parsedRecommendations);
+        setIsModalOpen(true);
       }
 
       // HTML 처리
@@ -278,7 +281,7 @@ function ChatPage() {
 
         // 4. 임시 마킹을 실제 HTML로 변환
         .replace(/\|\|BOLD_START\|\|(.*?)\|\|BOLD_END\|\|/g, '<strong>$1</strong>');
-
+        
       // AI 메시지 업데이트
       setMessages(prev =>
         prev.map(msg =>
