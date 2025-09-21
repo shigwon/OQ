@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import useAuthStore from '../stores/authStore';
 import { useNavigate } from 'react-router-dom';
-import OQ_Logo from '../assets/logos/OQ_Logo_2.png'
+import OQ_Logo from '../assets/logos/OQ_Logo_2.png';
+import LoginImage from '../assets/source/로그인이미지.png';
 
 /** ✅ 한국 주소 데이터 */
 const KOREA_ADDRESSES = {
@@ -389,72 +390,62 @@ const Signup = () => {
   /** 렌더링 */
   return (
     <div style={{
-      minHeight: '100vh',
-      backgroundColor: '#f3f4f6',
-      padding: '16px',
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+      height: '100vh',
+      backgroundColor: '#ffffff',
+      display: 'flex',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      overflow: 'hidden'
     }}>
-      {/* 헤더 */}
+      {/* 왼쪽 영역 (50%) */}
       <div style={{
+        width: '50%',
         display: 'flex',
+        justifyContent: 'center',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '16px 0',
-        marginBottom: '24px'
+        padding: '20px'
       }}>
-        <button
-          onClick={() => navigate(-1)}
-          style={{
-            width: '40px',
-            height: '40px',
+        {/* 회원가입 카드 */}
+        <div style={{
+          width: '100%',
+          maxWidth: '400px',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          alignItems: 'center',
+          padding: '30px 25px',
+          backgroundColor: '#ffffff',
+          borderRadius: '20px',
+          boxShadow: '0 3px 15px rgba(0, 0, 0, 0.1)',
+          maxHeight: '90vh',
+          overflowY: 'auto'
+        }}>
+        {/* 로고 영역 */}
+        <div style={{ textAlign: 'center', marginBottom: '30px', flexShrink: 0 }}>
+          <div style={{
+            width: '80px',
+            height: '60px',
+            background: '#ffffff',
+            borderRadius: '12px',
+            margin: '0 auto 15px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: 'white',
-            border: 'none',
-            cursor: 'pointer',
-            borderRadius: '12px',
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)'
-          }}
-          onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
-          onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'white'}
-        >
-          <svg style={{ width: '24px', height: '24px' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-          </svg>
-        </button>
-        <h1 style={{ fontSize: '20px', fontWeight: '600', margin: 0, color: '#111827' }}>회원가입</h1>
-        <div style={{ width: '40px' }}></div>
-      </div>
-
-      <div style={{
-        maxWidth: '400px',
-        margin: '0 auto',
-        backgroundColor: 'white',
-        borderRadius: '16px',
-        padding: '32px',
-        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.1)'
-      }}>
-        {/* 로고 영역 */}
-        <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-          <div style={{
-            width: '100px',
-            height: '50px',
-            // background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
-            background: '#fffff',
-            borderRadius: '20px',
-            margin: '0 auto 16px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)'
           }}>
-            {/* <span style={{ color: 'white', fontSize: '28px', fontWeight: 'bold' }}>F</span> */}
-            <img src={OQ_Logo}/>
+            <img src={OQ_Logo} alt="OQ Logo" style={{ width: '55px', height: '40px' }} />
           </div>
-          <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: '#111827', margin: 0 }}>Fashion Curation</h2>
+          
+          <p style={{ 
+            color: '#6b7280', 
+            fontSize: '14px',
+            margin: 0,
+            fontWeight: '500'
+          }}>
+            Join Our Fashion Curation Service! :)
+          </p>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%', flex: 1 }}>
           {/* 이메일 + 인증 버튼 */}
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
             <input
@@ -469,10 +460,10 @@ const Signup = () => {
               required
               style={{
                 flex: 1,
-                padding: '16px',
-                border: '1px solid #d1d5db',
-                borderRadius: '12px',
-                fontSize: '16px',
+                padding: '12px 16px',
+                border: '2px solid #e5e7eb',
+                borderRadius: '10px',
+                fontSize: '14px',
                 backgroundColor: isEmailVerified ? '#f9fafb' : '#ffffff',
                 outline: 'none',
                 transition: 'border-color 0.2s, box-shadow 0.2s'
@@ -493,25 +484,25 @@ const Signup = () => {
               onClick={handleEmailVerification}
               disabled={isEmailVerified || !email}
               style={{
-                padding: '16px 20px',
-                fontSize: '14px',
+                padding: '12px 16px',
+                fontSize: '12px',
                 fontWeight: '600',
                 color: 'white',
-                backgroundColor: isEmailVerified ? '#10b981' : '#6366f1',
+                backgroundColor: isEmailVerified ? '#10b981' : '#1f2937',
                 border: 'none',
-                borderRadius: '12px',
+                borderRadius: '10px',
                 cursor: isEmailVerified || !email ? 'not-allowed' : 'pointer',
                 opacity: isEmailVerified || !email ? 0.6 : 1,
                 transition: 'background-color 0.2s'
               }}
               onMouseOver={(e) => {
                 if (!isEmailVerified && email) {
-                  (e.target as HTMLElement).style.backgroundColor = '#5855eb';
+                  (e.target as HTMLElement).style.backgroundColor = '#111827';
                 }
               }}
               onMouseOut={(e) => {
                 if (!isEmailVerified && email) {
-                  (e.target as HTMLElement).style.backgroundColor = '#6366f1';
+                  (e.target as HTMLElement).style.backgroundColor = '#1f2937';
                 }
               }}
             >
@@ -541,8 +532,8 @@ const Signup = () => {
                 required
                 style={{
                   flex: 1,
-                  padding: '16px',
-                  border: '1px solid #d1d5db',
+                  padding: '16px 20px',
+                  border: '2px solid #e5e7eb',
                   borderRadius: '12px',
                   fontSize: '16px',
                   backgroundColor: '#ffffff',
@@ -562,13 +553,13 @@ const Signup = () => {
                 type="button"
                 onClick={handleCodeVerification}
                 style={{
-                  padding: '16px 20px',
-                  fontSize: '14px',
+                  padding: '12px 16px',
+                  fontSize: '12px',
                   fontWeight: '600',
                   color: 'white',
                   backgroundColor: '#10b981',
                   border: 'none',
-                  borderRadius: '12px',
+                  borderRadius: '10px',
                   cursor: 'pointer',
                   transition: 'background-color 0.2s'
                 }}
@@ -588,10 +579,10 @@ const Signup = () => {
             required
             style={{
               width: '100%',
-              padding: '16px',
-              border: '1px solid #d1d5db',
-              borderRadius: '12px',
-              fontSize: '16px',
+              padding: '12px 16px',
+              border: '2px solid #e5e7eb',
+              borderRadius: '10px',
+              fontSize: '14px',
               backgroundColor: '#ffffff',
               outline: 'none',
               transition: 'border-color 0.2s, box-shadow 0.2s'
@@ -624,10 +615,10 @@ const Signup = () => {
             required
             style={{
               width: '100%',
-              padding: '16px',
-              border: '1px solid #d1d5db',
-              borderRadius: '12px',
-              fontSize: '16px',
+              padding: '12px 16px',
+              border: '2px solid #e5e7eb',
+              borderRadius: '10px',
+              fontSize: '14px',
               backgroundColor: '#ffffff',
               outline: 'none',
               transition: 'border-color 0.2s, box-shadow 0.2s'
@@ -712,10 +703,10 @@ const Signup = () => {
             required
             style={{
               width: '100%',
-              padding: '16px',
-              border: '1px solid #d1d5db',
-              borderRadius: '12px',
-              fontSize: '16px',
+              padding: '12px 16px',
+              border: '2px solid #e5e7eb',
+              borderRadius: '10px',
+              fontSize: '14px',
               backgroundColor: '#ffffff',
               outline: 'none',
               transition: 'border-color 0.2s, box-shadow 0.2s'
@@ -741,10 +732,10 @@ const Signup = () => {
             required
             style={{
               width: '100%',
-              padding: '16px',
-              border: '1px solid #d1d5db',
-              borderRadius: '12px',
-              fontSize: '16px',
+              padding: '12px 16px',
+              border: '2px solid #e5e7eb',
+              borderRadius: '10px',
+              fontSize: '14px',
               backgroundColor: '#ffffff',
               outline: 'none',
               transition: 'border-color 0.2s, box-shadow 0.2s'
@@ -779,10 +770,10 @@ const Signup = () => {
             required
             style={{
               width: '100%',
-              padding: '16px',
-              border: '1px solid #d1d5db',
-              borderRadius: '12px',
-              fontSize: '16px',
+              padding: '12px 16px',
+              border: '2px solid #e5e7eb',
+              borderRadius: '10px',
+              fontSize: '14px',
               backgroundColor: '#ffffff',
               outline: 'none',
               transition: 'border-color 0.2s, box-shadow 0.2s'
@@ -814,10 +805,10 @@ const Signup = () => {
             required
             style={{
               width: '100%',
-              padding: '16px',
-              border: '1px solid #d1d5db',
-              borderRadius: '12px',
-              fontSize: '16px',
+              padding: '12px 16px',
+              border: '2px solid #e5e7eb',
+              borderRadius: '10px',
+              fontSize: '14px',
               backgroundColor: '#ffffff',
               outline: 'none',
               transition: 'border-color 0.2s, box-shadow 0.2s'
@@ -853,10 +844,10 @@ const Signup = () => {
             required
             style={{
               width: '100%',
-              padding: '16px',
-              border: '1px solid #d1d5db',
-              borderRadius: '12px',
-              fontSize: '16px',
+              padding: '12px 16px',
+              border: '2px solid #e5e7eb',
+              borderRadius: '10px',
+              fontSize: '14px',
               backgroundColor: '#ffffff',
               outline: 'none',
               transition: 'border-color 0.2s, box-shadow 0.2s'
@@ -881,10 +872,10 @@ const Signup = () => {
             required
             style={{
               width: '100%',
-              padding: '16px',
-              border: '1px solid #d1d5db',
-              borderRadius: '12px',
-              fontSize: '16px',
+              padding: '12px 16px',
+              border: '2px solid #e5e7eb',
+              borderRadius: '10px',
+              fontSize: '14px',
               backgroundColor: '#ffffff',
               outline: 'none',
               color: selectedCity ? '#111827' : '#6b7280',
@@ -913,8 +904,8 @@ const Signup = () => {
               required
               style={{
                 width: '100%',
-                padding: '16px',
-                border: '1px solid #d1d5db',
+                padding: '16px 20px',
+                border: '2px solid #e5e7eb',
                 borderRadius: '12px',
                 fontSize: '16px',
                 backgroundColor: '#ffffff',
@@ -947,8 +938,8 @@ const Signup = () => {
               onChange={(e) => setDetailAddress(e.target.value)}
               style={{
                 width: '100%',
-                padding: '16px',
-                border: '1px solid #d1d5db',
+                padding: '16px 20px',
+                border: '2px solid #e5e7eb',
                 borderRadius: '12px',
                 fontSize: '16px',
                 backgroundColor: '#ffffff',
@@ -973,10 +964,10 @@ const Signup = () => {
             required
             style={{
               width: '100%',
-              padding: '16px',
-              border: '1px solid #d1d5db',
-              borderRadius: '12px',
-              fontSize: '16px',
+              padding: '12px 16px',
+              border: '2px solid #e5e7eb',
+              borderRadius: '10px',
+              fontSize: '14px',
               backgroundColor: '#ffffff',
               outline: 'none',
               color: gender ? '#111827' : '#6b7280',
@@ -1016,43 +1007,48 @@ const Signup = () => {
             disabled={isSubmitting}
             style={{
               width: '100%',
-              padding: '16px',
-              fontSize: '16px',
+              padding: '12px',
+              fontSize: '14px',
               fontWeight: '600',
-              borderRadius: '12px',
+              borderRadius: '10px',
               border: 'none',
               color: 'white',
-              backgroundColor: isSubmitting ? '#9ca3af' : '#2563eb',
+              backgroundColor: isSubmitting ? '#9ca3af' : '#1f2937',
               cursor: isSubmitting ? 'not-allowed' : 'pointer',
               transition: 'background-color 0.2s, transform 0.2s',
               marginTop: '8px'
             }}
             onMouseOver={(e) => {
               if (!isSubmitting) {
-                (e.target as HTMLElement).style.backgroundColor = '#1d4ed8';
+                (e.target as HTMLElement).style.backgroundColor = '#111827';
                 (e.target as HTMLElement).style.transform = 'translateY(-1px)';
               }
             }}
             onMouseOut={(e) => {
               if (!isSubmitting) {
-                (e.target as HTMLElement).style.backgroundColor = '#2563eb';
+                (e.target as HTMLElement).style.backgroundColor = '#1f2937';
                 (e.target as HTMLElement).style.transform = 'translateY(0)';
               }
             }}
           >
-            {isSubmitting ? '회원가입 중...' : '회원가입'}
+            {isSubmitting ? '회원가입 중...' : 'Sign up'}
           </button>
         </form>
 
         {/* 로그인 링크 */}
-        <div style={{ textAlign: 'center', marginTop: '24px' }}>
-          <p style={{ color: '#6b7280', fontSize: '14px', margin: '0 0 8px 0' }}>
-            이미 계정이 있으신가요?
-          </p>
+        <div style={{ 
+          textAlign: 'center', 
+          marginTop: '20px',
+          width: '100%',
+          flexShrink: 0
+        }}>
+          <span style={{ color: '#6b7280', fontSize: '14px' }}>
+            이미 계정이 있으신가요?{' '}
+          </span>
           <button
             onClick={() => navigate('/login')}
             style={{
-              color: '#2563eb',
+              color: 'black',
               backgroundColor: 'transparent',
               border: 'none',
               cursor: 'pointer',
@@ -1067,6 +1063,35 @@ const Signup = () => {
             로그인하기
           </button>
         </div>
+        </div>
+      </div>
+
+      {/* 오른쪽 패션 큐레이션 섹션 */}
+      <div style={{
+        width: '50%',
+        backgroundImage: `url(${LoginImage})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+        position: 'relative',
+        height: '100vh',
+        borderRadius: '20px',
+        borderTopLeftRadius: '0',
+        borderBottomLeftRadius: '0',
+        marginLeft: '10px'
+      }}>
+        {/* 오버레이 */}
+        <div style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.3)',
+          borderRadius: '20px',
+          borderTopLeftRadius: '0',
+          borderBottomLeftRadius: '0'
+        }}></div>
       </div>
     </div>
   );

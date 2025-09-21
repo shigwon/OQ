@@ -1,14 +1,15 @@
 import {useEffect, useState} from 'react';
 import { useNavigate } from 'react-router-dom';
-import OQ_Logo from '../assets/logos/OQ_Logo_2.png'
+import OQ_Logo from '../assets/logos/OQ_Logo_2.png';
+import LoginImage from '../assets/source/로그인이미지.png';
 
 const LogInPage = () => {
-  const [loginId, setloginId] = useState("");
+  const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [rememberLoginId, setRememberLoginId] = useState(false);
   const [autoLogin, setAutoLogin] = useState(false);
   const [loginError, setLoginError] = useState('');
-  const BASE_URL = import.meta.env.VITE_API_BASE_URL
+  const BASE_URL = import.meta.env.VITE_API_BASE_URL;
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -16,7 +17,7 @@ const LogInPage = () => {
     const isAutoLoginEnabled = localStorage.getItem('autoLogin') === 'true';
 
     if (savedLoginId) {
-      setloginId(savedLoginId);
+      setLoginId(savedLoginId);
       setRememberLoginId(true);
     }
 
@@ -37,8 +38,6 @@ const LogInPage = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ loginId: savedLoginId, password: savedPassword })
       });
-
-      
 
       if (response.ok) {
         const data = await response.json();
@@ -66,7 +65,6 @@ const LogInPage = () => {
             body: JSON.stringify({loginId, password})
         });
 
-        
         if(!response.ok){
             const errorData = await response.json();
 
@@ -85,7 +83,6 @@ const LogInPage = () => {
 
         const data = await response.json();
         console.log('로그인 응답:', data);
-        
 
         // JWT 토큰을 localStorage에 저장
         if (data.accessToken) {
@@ -117,10 +114,6 @@ const LogInPage = () => {
         console.error('로그인 실패', err);
         setLoginError(err.message || '네트워크 오류가 발생했습니다. 다시 시도해주세요.');
     }
-
-
-    console.log("ID:", loginId, "PW:", password);
-    // 실제 로그인 API 연동 부분
   };
 
   return (
@@ -128,88 +121,68 @@ const LogInPage = () => {
       minHeight: '100vh',
       backgroundColor: '#ffffff',
       display: 'flex',
-      flexDirection: 'column',
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     }}>
-      {/* 모바일 헤더 */}
+      {/* 왼쪽 로그인 섹션 */}
       <div style={{
+        width: '50%',
         display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '16px 24px',
-        borderBottom: '1px solid #e5e7eb'
+        padding: '60px 80px'
       }}>
-        <button
-          onClick={() => navigate(-1)}
-          style={{
-            width: '40px',
-            height: '40px',
+        {/* 로고 영역 */}
+        <div style={{ textAlign: 'center', marginBottom: '60px' }}>
+          <div style={{
+            width: '120px',
+            height: '90px',
+            background: '#ffffff',
+            borderRadius: '20px',
+            margin: '0 auto 30px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: 'transparent',
-            border: 'none',
-            cursor: 'pointer',
-            borderRadius: '8px'
-          }}
-          onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f3f4f6'}
-          onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
-        >
-          <svg style={{ width: '24px', height: '24px' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-          </svg>
-        </button>
-        <h1 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>로그인</h1>
-        <div style={{ width: '40px' }}></div>
-      </div>
-
-      {/* 메인 콘텐츠 */}
-      <div style={{
-        flex: 1,
-        padding: '32px 24px',
-        maxWidth: '400px',
-        margin: '0 auto',
-        width: '100%'
-      }}>
-        {/* 로고 또는 브랜드 이미지 영역 */}
-        <div style={{ textAlign: 'center', marginBottom: '48px', marginTop: '32px' }}>
-          <div style={{
-            width: '130px',
-            height: '98px',
-            // background: 'linear-gradient(135deg, #1f2937, #374151)',
-            // background: '#c5b7a3',
-            background: '#fffff',
-            borderRadius: '24px',
-            margin: '0 auto 24px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
+            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.1)'
           }}>
-            {/* <span style={{ color: 'white', fontSize: '32px', fontWeight: 'bold' }}>F</span> */}
-            <img src={OQ_Logo}/>
+            <img src={OQ_Logo} alt="OQ Logo" style={{ width: '80px', height: '60px' }} />
           </div>
-          {/* <h2 style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '8px', color: '#111827' }}>Fashion Forward</h2> */}
-          {/* <p style={{ color: '#6b7280', margin: 0 }}>
-            당신만의 스타일을 찾아보세요
-          </p> */}
+          
+          <p style={{ 
+            color: '#6b7280', 
+            fontSize: '18px',
+            margin: 0,
+            fontWeight: '500'
+          }}>
+            Hellow! Enjoy Our Curation Service!! :)
+          </p>
         </div>
 
         {/* 로그인 폼 */}
-        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '24px', width: '100%', maxWidth: '400px' }}>
           <div>
+            <label style={{ 
+              display: 'block', 
+              marginBottom: '8px', 
+              fontSize: '14px', 
+              fontWeight: '600', 
+              color: '#374151' 
+            }}>
+              Email
+            </label>
             <input
               id="id"
               type="text"
               value={loginId}
               onChange={(e) => {
-                setloginId(e.target.value);
+                setLoginId(e.target.value);
                 if (loginError) setLoginError(''); // 입력 시 에러 초기화
               }}
-              placeholder="아이디를 입력하세요"
+              placeholder="Example@email.com"
               style={{
                 width: '100%',
-                padding: '16px',
-                border: '1px solid #d1d5db',
+                padding: '16px 20px',
+                border: '2px solid #e5e7eb',
                 borderRadius: '12px',
                 fontSize: '16px',
                 backgroundColor: '#ffffff',
@@ -221,13 +194,22 @@ const LogInPage = () => {
                 (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
               }}
               onBlur={(e) => {
-                (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                (e.target as HTMLElement).style.borderColor = '#e5e7eb';
                 (e.target as HTMLElement).style.boxShadow = 'none';
               }}
             />
           </div>
 
           <div>
+            <label style={{ 
+              display: 'block', 
+              marginBottom: '8px', 
+              fontSize: '14px', 
+              fontWeight: '600', 
+              color: '#374151' 
+            }}>
+              Password
+            </label>
             <input
               id="pw"
               type="password"
@@ -236,11 +218,11 @@ const LogInPage = () => {
                 setPassword(e.target.value);
                 if (loginError) setLoginError(''); // 입력 시 에러 초기화
               }}
-              placeholder="비밀번호를 입력하세요"
+              placeholder="At least 8 characters"
               style={{
                 width: '100%',
-                padding: '16px',
-                border: '1px solid #d1d5db',
+                padding: '16px 20px',
+                border: '2px solid #e5e7eb',
                 borderRadius: '12px',
                 fontSize: '16px',
                 backgroundColor: '#ffffff',
@@ -252,7 +234,7 @@ const LogInPage = () => {
                 (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
               }}
               onBlur={(e) => {
-                (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                (e.target as HTMLElement).style.borderColor = '#e5e7eb';
                 (e.target as HTMLElement).style.boxShadow = 'none';
               }}
             />
@@ -323,7 +305,7 @@ const LogInPage = () => {
             style={{
               width: '100%',
               padding: '16px',
-              backgroundColor: '#2563eb',
+              backgroundColor: '#1f2937',
               color: 'white',
               border: 'none',
               borderRadius: '12px',
@@ -333,93 +315,27 @@ const LogInPage = () => {
               transition: 'background-color 0.2s, transform 0.2s'
             }}
             onMouseOver={(e) => {
-              (e.target as HTMLElement).style.backgroundColor = '#1d4ed8';
+              (e.target as HTMLElement).style.backgroundColor = '#111827';
               (e.target as HTMLElement).style.transform = 'translateY(-1px)';
             }}
             onMouseOut={(e) => {
-              (e.target as HTMLElement).style.backgroundColor = '#2563eb';
+              (e.target as HTMLElement).style.backgroundColor = '#1f2937';
               (e.target as HTMLElement).style.transform = 'translateY(0)';
             }}
           >
-            로그인
+            Sign in
           </button>
         </form>
 
-        {/* 구분선 */}
-        <div style={{ position: 'relative', margin: '32px 0' }}>
-          <div style={{
-            position: 'absolute',
-            top: '50%',
-            left: 0,
-            right: 0,
-            height: '1px',
-            backgroundColor: '#e5e7eb'
-          }}></div>
-          <div style={{
-            position: 'relative',
-            display: 'flex',
-            justifyContent: 'center',
-            fontSize: '14px'
-          }}>
-            {/* <span style={{
-              padding: '0 16px',
-              backgroundColor: '#ffffff',
-              color: '#6b7280'
-            }}>또는</span> */}
-          </div>
-        </div>
-
-        {/* 소셜 로그인 버튼들 */}
-        {/* <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <button style={{
-            width: '100%',
-            padding: '16px 32px',
-            borderRadius: '12px',
-            border: '2px solid #e5e7eb',
-            fontWeight: '500',
-            transition: 'all 0.2s',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '12px',
-            backgroundColor: '#ffffff',
-            cursor: 'pointer'
-          }}
-          onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
-          onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#ffffff'}
-          >
-            <span style={{ fontSize: '24px' }}>🍎</span>
-            <span>Apple로 계속하기</span>
-          </button>
-          <button style={{
-            width: '100%',
-            padding: '16px 32px',
-            borderRadius: '12px',
-            border: '2px solid #e5e7eb',
-            fontWeight: '500',
-            transition: 'all 0.2s',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '12px',
-            backgroundColor: '#ffffff',
-            cursor: 'pointer'
-          }}
-          onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
-          onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#ffffff'}
-          >
-            <span style={{ fontSize: '24px' }}>📱</span>
-            <span>카카오로 계속하기</span>
-          </button>
-        </div> */}
-
         {/* 하단 링크들 */}
         <div style={{
-          marginTop: '48px',
+          marginTop: '40px',
           textAlign: 'center',
           display: 'flex',
           flexDirection: 'column',
-          gap: '12px'
+          gap: '16px',
+          width: '100%',
+          maxWidth: '400px'
         }}>
           <div style={{
             display: 'flex',
@@ -435,12 +351,13 @@ const LogInPage = () => {
                 backgroundColor: 'transparent',
                 border: 'none',
                 cursor: 'pointer',
-                transition: 'color 0.2s'
+                transition: 'color 0.2s',
+                fontSize: '14px'
               }}
               onMouseOver={(e) => (e.target as HTMLElement).style.color = '#111827'}
               onMouseOut={(e) => (e.target as HTMLElement).style.color = '#6b7280'}
             >
-              아이디 찾기
+              Forgot Password?
             </button>
             <span style={{ color: '#d1d5db' }}>|</span>
             <button
@@ -450,33 +367,66 @@ const LogInPage = () => {
                 backgroundColor: 'transparent',
                 border: 'none',
                 cursor: 'pointer',
-                transition: 'color 0.2s'
+                transition: 'color 0.2s',
+                fontSize: '14px'
               }}
               onMouseOver={(e) => (e.target as HTMLElement).style.color = '#111827'}
               onMouseOut={(e) => (e.target as HTMLElement).style.color = '#6b7280'}
             >
-              비밀번호 재설정
+              Forgot ID?
             </button>
           </div>
           <div>
+            <span style={{ color: '#6b7280', fontSize: '14px' }}>
+              Don't you have an account?{' '}
+            </span>
             <button
               onClick={() => navigate('/signup')}
               style={{
-                color: '#111827',
+                color: '#2563eb',
                 fontWeight: '600',
                 backgroundColor: 'transparent',
                 border: 'none',
                 cursor: 'pointer',
                 textDecoration: 'none',
-                transition: 'text-decoration 0.2s'
+                transition: 'text-decoration 0.2s',
+                fontSize: '14px'
               }}
               onMouseOver={(e) => (e.target as HTMLElement).style.textDecoration = 'underline'}
               onMouseOut={(e) => (e.target as HTMLElement).style.textDecoration = 'none'}
             >
-              회원가입
+              Sign up
             </button>
           </div>
         </div>
+      </div>
+
+      {/* 오른쪽 패션 큐레이션 섹션 */}
+      <div style={{
+        width: '48%',
+        backgroundImage: `url(${LoginImage})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+        position: 'relative',
+        minHeight: '100vh',
+        borderRadius: '24px',
+        borderTopLeftRadius: '24px',
+        borderBottomLeftRadius: '24px',
+        marginLeft: '10px'
+      }}>
+        {/* 오버레이 */}
+        <div style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.3)',
+          borderRadius: '24px',
+          borderTopLeftRadius: '24px',
+          borderBottomLeftRadius: '24px'
+        }}></div>
       </div>
     </div>
   );
