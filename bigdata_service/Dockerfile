@@ -1,10 +1,10 @@
 # Java 8과 Python이 모두 필요한 PySpark 환경을 위한 베이스 이미지
 FROM openjdk:8-jdk-slim
 
-# Python 3.10 및 필수 패키지 설치 (EC2와 동일한 버전)
+# Python 및 필수 패키지 설치 (EC2와 동일한 버전)
 RUN apt-get update && apt-get install -y \
-    python3.10 \
-    python3.10-dev \
+    python3 \
+    python3-dev \
     python3-pip \
     curl \
     wget \
