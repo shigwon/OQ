@@ -86,7 +86,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
       formData.append("person_image", personFile); 
       // 차후 props 넘어오면 재설정진행
       formData.append("top_garment", topFile);
-      if (bottom1) {
+      if (bottom1 && bottomFile) {
         formData.append("bottom_garment", bottomFile);
       }
       formData.append("resolution", "-1");
@@ -378,8 +378,11 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                         장바구니
                       </button>
                       {/* 🔥 TryOnModal 단순 호출 */}
-                      {showTryOnModal && (
-                        <TryOnModal onClose={() => setShowTryOnModal(false)} />
+                      {showTryOnModal && tryOnUrl && (
+                        <TryOnModal
+                          imageUrl={tryOnUrl}
+                          onClose={() => setShowTryOnModal(false)}
+                        />
                       )}
                     </div>
                   </div>
