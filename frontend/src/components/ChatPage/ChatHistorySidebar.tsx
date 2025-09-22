@@ -247,12 +247,12 @@ function ChatHistorySidebar({
       <div className="p-4">
         <div className={`flex items-center ${isExpanded ? 'gap-3' : 'justify-center'} p-2 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer`}>
           <div className="w-8 h-8 bg-gray-800 rounded-full flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
-            {user?.name?.charAt(0) || '지'}
+            {user?.nickName?.charAt(0) || '지'}
           </div>
           {isExpanded && (
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-gray-900 truncate">
-                {user?.name || '지원'}
+                {user?.nickName || '지원'}
               </p>
               <p className="text-xs text-gray-500 truncate">
                 {user?.email || 'user@example.com'}
