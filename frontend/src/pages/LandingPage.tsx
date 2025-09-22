@@ -1,270 +1,233 @@
-import { useEffect, useState } from 'react';
+import React from "react";
 import { useNavigate } from 'react-router-dom';
-import AI_Tolker from '../assets/logos/OQ_Logo_2.png';
+import chatgptImage202599104155 from '../assets/source/ChatGPT Image 2025년 9월 9일 오전 10_41_55.png';
+import hero1 from '../assets/source/hero-1.png';
+import image2 from '../assets/source/Image2.png';
+import image3 from '../assets/source/Image3.png';
+import image4 from '../assets/source/Image4.png';
+import image from '../assets/source/Image2.png';
+import image5 from '../assets/source/Image5.png';
+import rectangle2 from '../assets/source/Rectangle.png';
+import rectangle from '../assets/source/Rectangle.png';
 
-
-const LandingPage = () => {
+export const LandingPage = () => {
     const navigate = useNavigate();
-    const [currentSlide, setCurrentSlide] = useState(0);
-    const [isLoaded, setIsLoaded] = useState(false);
 
-    const slides = [
-      {
-        title: "당신만의 스타일을",
-        subtitle: "발견하세요",
-        description: "AI가 분석하는 개인 맞춤형 패션 추천",
-        image: "https://images.unsplash.com/photo-1558769132-cb1aea458c5e?w=800&h=1200&fit=crop",
-        colors: { primary: "#ec4899", secondary: "#a855f7" }
-      },
-      {
-        title: "AI가 추천하는",
-        subtitle: "퍼스널 스타일링",
-        description: "TPO 기반 스마트한 코디 제안",
-        image: "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800&h=1200&fit=crop",
-        colors: { primary: "#3b82f6", secondary: "#0d9488" }
-      },
-      {
-        title: "트렌드를 리드하는",
-        subtitle: "패션 큐레이션",
-        description: "최신 트렌드와 개인 취향의 완벽한 조화",
-        image: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&h=1200&fit=crop",
-        colors: { primary: "#f97316", secondary: "#dc2626" }
-      }
-    ];
+  return (
+    <div className="flex flex-col min-h-screen items-center relative bg-white">
+      <img
+        className="relative self-stretch w-full h-[750px] object-cover"
+        alt="Hero"
+        src={hero1}
+      />
 
-    useEffect(() => {
-      const timer = setInterval(() => {
-        setCurrentSlide((prev) => (prev + 1) % slides.length);
-      }, 4000);
-      return () => clearInterval(timer);
-    }, []);
+      <div className="flex-[0_0_auto] flex flex-col items-center justify-center relative self-stretch w-full">
+        <div className="pt-[120px] pb-10 px-16 flex items-center justify-center gap-16 relative self-stretch w-full flex-[0_0_auto]">
+          <div className="flex flex-col items-start justify-center gap-12 relative flex-1 self-stretch grow">
+            <div className="flex flex-col items-start gap-6 relative self-stretch w-full flex-[0_0_auto]">
+              <div className="relative flex items-center justify-center self-stretch mt-[-1.00px] [font-family:'Inter-Bold',Helvetica] font-bold text-black text-4xl tracking-[-0.72px] leading-[43.2px]">
+                A really compelling headline
+              </div>
 
-    useEffect(() => {
-      const timer = setTimeout(() => setIsLoaded(true), 100);
-      return () => clearTimeout(timer);
-    }, []);
-
-    const handleSignUpPage = () => {
-      navigate('/signup')
-    }
-    const handleLogInPage = () => {
-      navigate('/login')
-    }
-
-    return (
-      <div style={{
-        minHeight: '100vh',
-        backgroundColor: '#000000',
-        position: 'relative',
-        overflow: 'hidden',
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-      }}>
-        {/* 배경 이미지 슬라이드 */}
-        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-          {slides.map((slide, index) => (
-            <div
-              key={index}
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                opacity: index === currentSlide ? 1 : 0,
-                transition: 'opacity 1s ease-in-out'
-              }}
-            >
-              <img
-                src={slide.image}
-                alt=""
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'cover'
-                }}
-              />
-              <div style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                background: 'linear-gradient(to bottom, rgba(0,0,0,0.3), rgba(0,0,0,0.5), rgba(0,0,0,0.9))'
-              }}></div>
+              <p className="relative flex items-center justify-center self-stretch [font-family:'Inter-Medium',Helvetica] font-medium text-[#0000008c] text-lg tracking-[-0.09px] leading-[26.1px]">
+                Call out a feature, benefit, or value of your site, then link to
+                a page where people can learn more about it.
+              </p>
             </div>
-          ))}
+
+            <button 
+              className="all-[unset] box-border inline-flex items-center justify-center gap-2 px-4 py-3 relative flex-[0_0_auto] bg-black rounded-xl"
+              onClick={() => navigate('/signup')}
+            >
+              <div className="w-fit mt-[-1.00px] [font-family:'Inter-Medium',Helvetica] font-medium text-white text-lg text-center tracking-[-0.09px] leading-[26.1px] whitespace-nowrap relative flex items-center justify-center">
+                Call to action
+              </div>
+            </button>
+          </div>
+
+          <img
+            className="relative w-[544px] h-[432px] object-cover"
+            alt="Rectangle"
+            src={rectangle}
+          />
         </div>
 
-        {/* 콘텐츠 */}
-        <div style={{
-          position: 'relative',
-          zIndex: 10,
-          minHeight: '100vh',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          padding: '48px 24px'
-        }}>
-          {/* 상단 로고 */}
-          {/* 로고 필요시 width, height를 조정하면됨 */}
-          <div style={{ textAlign: 'center', paddingTop: '48px' }}>
-            <div style={{
-              width: '0px', 
-              height: '0px',
-              backgroundColor: 'rgba(255, 255, 255, 0.1)',
-              backdropFilter: 'blur(10px)',
-              borderRadius: '24px',
-              margin: '0 auto 24px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transform: isLoaded ? 'scale(1)' : 'scale(0.8)',
-              transition: 'transform 0.6s ease-out'
-            }}>
-              {/* <span style={{ color: 'white', fontSize: '28px', fontWeight: 'bold' }}>F</span> */}
-              <img src={AI_Tolker} />
-            </div>
-            {/* <img src={AI_Tolker} /> */}
-          </div>
+        <div className="pt-10 pb-[120px] px-16 flex items-center justify-center gap-16 relative self-stretch w-full flex-[0_0_auto]">
+          <img
+            className="relative flex-1 grow h-[432px] object-cover"
+            alt="Image"
+            src={image5}
+          />
 
-          {/* 중앙 타이틀 */}
-          <div style={{ textAlign: 'center', color: 'white' }}>
-            <div style={{ position: 'relative', height: '200px', marginBottom: '32px' }}>
-              {slides.map((slide, index) => (
-                <div
-                  key={index}
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    opacity: index === currentSlide ? 1 : 0,
-                    transform: index === currentSlide ? 'translateY(0)' : 'translateY(-20px)',
-                    transition: 'all 0.6s ease-out'
-                  }}
-                >
-                  <h1 style={{
-                    fontSize: '48px',
-                    fontWeight: 'bold',
-                    marginBottom: '8px',
-                    lineHeight: '1.1'
-                  }}>{slide.title}</h1>
-                  <h2 style={{
-                    fontSize: '36px',
-                    fontWeight: 'bold',
-                    background: `linear-gradient(135deg, ${slide.colors.primary}, ${slide.colors.secondary})`,
-                    WebkitBackgroundClip: 'text',
-                    WebkitTextFillColor: 'transparent',
-                    backgroundClip: 'text',
-                    marginBottom: '12px'
-                  }}>
-                    {slide.subtitle}
-                  </h2>
-                  <p style={{
-                    fontSize: '16px',
-                    color: 'rgba(255, 255, 255, 0.8)',
-                    margin: 0,
-                    fontWeight: '400'
-                  }}>
-                    {slide.description}
-                  </p>
-                </div>
-              ))}
+          <div className="flex flex-col items-start justify-center gap-12 relative flex-1 self-stretch grow">
+            <div className="flex flex-col items-start gap-6 relative self-stretch w-full flex-[0_0_auto]">
+              <div className="relative flex items-center justify-center self-stretch mt-[-1.00px] [font-family:'Inter-Bold',Helvetica] font-bold text-black text-4xl tracking-[-0.72px] leading-[43.2px]">
+                Another scroll-stopper
+              </div>
+
+              <p className="relative flex items-center justify-center self-stretch [font-family:'Inter-Medium',Helvetica] font-medium text-[#0000008c] text-lg tracking-[-0.09px] leading-[26.1px]">
+                When there's one great thing, there's usually another. What's
+                your second thing to showcase?
+              </p>
             </div>
 
-            {/* 슬라이드 인디케이터 */}
-            <div style={{
-              display: 'flex',
-              justifyContent: 'center',
-              gap: '8px',
-              marginBottom: '48px'
-            }}>
-              {slides.map((_, index) => (
-                <button
-                  key={index}
-                  onClick={() => setCurrentSlide(index)}
-                  style={{
-                    height: '8px',
-                    width: index === currentSlide ? '32px' : '8px',
-                    backgroundColor: index === currentSlide ? 'white' : 'rgba(255, 255, 255, 0.4)',
-                    border: 'none',
-                    borderRadius: '4px',
-                    transition: 'all 0.3s ease',
-                    cursor: 'pointer'
-                  }}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* 하단 버튼 */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <button
-              onClick={handleSignUpPage}
-              style={{
-                width: '100%',
-                padding: '20px',
-                backgroundColor: 'white',
-                color: 'black',
-                fontWeight: '600',
-                borderRadius: '16px',
-                border: 'none',
-                fontSize: '16px',
-                cursor: 'pointer',
-                transition: 'all 0.2s ease',
-                boxShadow: '0 4px 16px rgba(255, 255, 255, 0.1)'
-              }}
-              onMouseOver={(e) => {
-                (e.target as HTMLElement).style.transform = 'translateY(-2px)';
-                (e.target as HTMLElement).style.boxShadow = '0 8px 24px rgba(255, 255, 255, 0.2)';
-              }}
-              onMouseOut={(e) => {
-                (e.target as HTMLElement).style.transform = 'translateY(0)';
-                (e.target as HTMLElement).style.boxShadow = '0 4px 16px rgba(255, 255, 255, 0.1)';
-              }}
+            <button 
+              className="all-[unset] box-border w-[162px] gap-2 px-4 py-3 flex-[0_0_auto] bg-black rounded-xl relative flex items-center justify-center"
+              onClick={() => navigate('/login')}
             >
-              시작하기
+              <div className="relative [display:-webkit-box] items-center justify-center flex-1 mt-[-1.00px] [font-family:'Inter-Medium',Helvetica] font-medium text-white text-lg text-center tracking-[-0.09px] leading-[26.1px] overflow-hidden text-ellipsis [-webkit-line-clamp:1] [-webkit-box-orient:vertical]">
+                Another button
+              </div>
             </button>
-            <button
-              onClick={handleLogInPage}
-              style={{
-                width: '100%',
-                padding: '20px',
-                backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                backdropFilter: 'blur(10px)',
-                color: 'white',
-                fontWeight: '600',
-                borderRadius: '16px',
-                border: '1px solid rgba(255, 255, 255, 0.2)',
-                fontSize: '16px',
-                cursor: 'pointer',
-                transition: 'all 0.2s ease'
-              }}
-              onMouseOver={(e) => {
-                (e.target as HTMLElement).style.backgroundColor = 'rgba(255, 255, 255, 0.2)';
-                (e.target as HTMLElement).style.transform = 'translateY(-2px)';
-              }}
-              onMouseOut={(e) => {
-                (e.target as HTMLElement).style.backgroundColor = 'rgba(255, 255, 255, 0.1)';
-                (e.target as HTMLElement).style.transform = 'translateY(0)';
-              }}
-            >
-              이미 계정이 있으신가요?
-            </button>
-
-            <p style={{
-              textAlign: 'center',
-              color: 'rgba(255, 255, 255, 0.6)',
-              fontSize: '12px',
-              marginTop: '24px',
-              lineHeight: '1.4'
-            }}>
-              가입하시면 서비스 약관 및 개인정보 처리방침에 동의하게 됩니다
-            </p>
           </div>
         </div>
       </div>
-    )
+
+      <div className="flex-1 flex flex-col items-center justify-center relative self-stretch w-full">
+        <div className="pt-[120px] pb-10 px-16 flex items-center justify-center gap-16 relative self-stretch w-full flex-[0_0_auto]">
+          <div className="flex flex-col items-start justify-center gap-12 relative flex-1 self-stretch grow">
+            <div className="flex flex-col items-start gap-6 relative self-stretch w-full flex-[0_0_auto]">
+              <div className="relative flex items-center justify-center self-stretch mt-[-1.00px] [font-family:'Inter-Bold',Helvetica] font-bold text-black text-4xl tracking-[-0.72px] leading-[43.2px]">
+                A really compelling headline
+        </div>
+
+              <p className="relative flex items-center justify-center self-stretch [font-family:'Inter-Medium',Helvetica] font-medium text-[#0000008c] text-lg tracking-[-0.09px] leading-[26.1px]">
+                Call out a feature, benefit, or value of your site, then link to
+                a page where people can learn more about it.
+              </p>
+            </div>
+
+            <button className="all-[unset] box-border inline-flex items-center justify-center gap-2 px-4 py-3 relative flex-[0_0_auto] bg-black rounded-xl">
+              <div className="w-fit mt-[-1.00px] [font-family:'Inter-Medium',Helvetica] font-medium text-white text-lg text-center tracking-[-0.09px] leading-[26.1px] whitespace-nowrap relative flex items-center justify-center">
+                Call to action
+              </div>
+            </button>
+          </div>
+
+          <img
+            className="relative w-[544px] h-[432px] object-cover"
+            alt="Rectangle"
+            src={rectangle2}
+          />
+        </div>
+
+        <div className="flex flex-col w-[1280px] h-[584px] items-start gap-12 px-16 py-12 relative">
+          <header className="flex flex-col items-start gap-4 relative self-stretch w-full flex-[0_0_auto] bg-transparent">
+            <div className="mt-[-1.00px] [font-family:'Inter-Bold',Helvetica] font-bold text-black text-5xl tracking-[-0.96px] leading-[57.6px] relative flex items-center justify-center self-stretch">
+              우리는 이렇게 작업해요 :)
+            </div>
+
+            <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-[#0000008c] text-xl tracking-[-0.10px] leading-[29.0px] relative flex items-center justify-center self-stretch">
+              만능 agent 쿤 간바레!
+            </div>
+          </header>
+
+          <div className="flex items-center justify-center gap-8 pl-8 pr-0 py-0 relative self-stretch w-full flex-[0_0_auto]">
+            <div className="flex flex-col max-w-[388px] w-[336px] h-[280px] items-start justify-between p-8 relative bg-white rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-[0px_12px_32px_#0000000a,0px_4px_8px_#00000005]">
+              <p className="relative self-stretch mt-[-1.00px] [font-family:'Inter-Medium',Helvetica] font-medium text-black text-lg tracking-[-0.09px] leading-[26.1px]">
+                In the garden of life, some things are just very sweet. This is
+                one of them.
+              </p>
+
+              <div className="flex items-center gap-4 relative self-stretch w-full flex-[0_0_auto]">
+                <img
+                  className="relative w-12 h-12 aspect-[1] object-cover"
+                  alt="Image"
+                  src={image3}
+                />
+
+                <div className="flex flex-col items-start gap-0.5 relative flex-1 grow">
+                  <div className="mt-[-1.00px] [font-family:'Inter-SemiBold',Helvetica] font-semibold text-black leading-6 relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
+                    Andi Antennae
+                  </div>
+
+                  <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-[#0000008c] leading-[22.4px] relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
+                    Transport at Suite Nectar
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col max-w-[388px] w-[336px] h-[280px] items-start justify-between p-8 relative bg-white rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-[0px_12px_32px_#0000000a,0px_4px_8px_#00000005]">
+              <p className="relative flex items-center justify-center w-[272px] mt-[-1.00px] [font-family:'Inter-Medium',Helvetica] font-medium text-black text-lg tracking-[-0.09px] leading-[26.1px]">
+                Your expectations will fly sky high. I felt like I was soaring.
+              </p>
+
+              <div className="flex items-center gap-4 relative self-stretch w-full flex-[0_0_auto]">
+                <img
+                  className="relative w-12 h-12 aspect-[1] object-cover"
+                  alt="Image"
+                  src={image4}
+                />
+
+                <div className="flex flex-col items-start gap-0.5 relative flex-1 grow">
+                  <div className="mt-[-1.00px] [font-family:'Inter-SemiBold',Helvetica] font-semibold text-black leading-6 relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
+                    Wanda Wingleton
+                  </div>
+
+                  <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-[#0000008c] leading-[22.4px] relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
+                    Lepidopterist at Butterflai
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col max-w-[388px] w-[336px] h-[280px] items-start justify-between p-8 relative bg-white rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-[0px_12px_32px_#0000000a,0px_4px_8px_#00000005]">
+              <p className="relative flex items-center justify-center w-[272px] mt-[-1.00px] [font-family:'Inter-Medium',Helvetica] font-medium text-black text-lg tracking-[-0.09px] leading-[26.1px]">
+                Using this felt like it transformed me completely.
+              </p>
+
+              <div className="flex items-center gap-4 relative self-stretch w-full flex-[0_0_auto]">
+                <img
+                  className="relative w-12 h-12 aspect-[1] object-cover"
+                  alt="Image"
+                  src={image}
+                />
+
+                <div className="flex flex-col items-start gap-0.5 relative flex-1 grow">
+                  <div className="mt-[-1.00px] [font-family:'Inter-SemiBold',Helvetica] font-semibold text-black leading-6 relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
+                    Carl Caterpillar
+          </div>
+
+                  <p className="[font-family:'Inter-Medium',Helvetica] font-medium text-[#0000008c] leading-[22.4px] relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
+                    Growth at Cocoon &amp; Co.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="relative w-[1280px] h-[821px] bg-white">
+        <div className="absolute top-[111px] left-[calc(50.00%_-_562px)] w-[1124px] h-[187px] flex bg-white rounded-[999px] overflow-hidden border border-solid border-black">
+          <p className="flex items-center justify-center mt-[67.5px] w-[634px] h-[52px] ml-[245px] [font-family:'Inter-Medium',Helvetica] font-medium text-black text-4xl tracking-[-0.18px] leading-[52.2px] whitespace-nowrap">
+            궁금하지 않나요? OQ 이후 당신의 모습이?
+          </p>
+        </div>
+
+        <div className="absolute top-[426px] left-[calc(50.00%_-_393px)] h-[186px] flex items-center justify-center [font-family:'Inter-Medium',Helvetica] font-medium text-black text-9xl tracking-[-0.64px] leading-[185.6px] whitespace-nowrap">
+          OQ&nbsp;&nbsp;&nbsp;&nbsp;is&nbsp;&nbsp;&nbsp;&nbsp;real
+        </div>
+
+        <div className="absolute top-[436px] left-[825px] w-[213px] h-[18px] flex gap-[41px]">
+          <div className="w-[18px] h-[18px] bg-[#000000d6] rounded-[9px] border border-solid border-[#33302e91]" />
+
+          <div className="w-[18px] h-[18px] bg-[#000000d6] rounded-[9px] border border-solid border-[#33302e91]" />
+
+          <div className="w-[18px] h-[18px] bg-[#000000d6] rounded-[9px] border border-solid border-[#33302e91]" />
+
+          <div className="w-[18px] h-[18px] bg-[#000000d6] rounded-[9px] border border-solid border-[#33302e91]" />
+        </div>
+
+        <img
+          className="absolute top-[263px] left-[calc(50.00%_-_38px)] w-[50px] h-[75px] aspect-[0.67] object-cover"
+          alt="Chatgpt image"
+          src={chatgptImage202599104155}
+        />
+      </div>
+    </div>
+  );
 }
 
 

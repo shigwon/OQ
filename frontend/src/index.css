@@ -225,3 +225,9 @@ body {
 .touch-target {
   @apply min-h-[44px] min-w-[44px];
 }
+
+/* Swiper 스타일 */
+@import 'swiper/css';
+@import 'swiper/css/effect-coverflow';
+@import 'swiper/css/pagination';
+@import 'swiper/css/navigation';
