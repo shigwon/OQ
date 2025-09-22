@@ -4,6 +4,89 @@ import { useNavigate } from 'react-router-dom';
 import OQ_Logo from '../assets/logos/OQ_Logo_2.png';
 import LoginImage from '../assets/source/로그인이미지.png';
 
+// CSS for hiding scrollbar and responsive design
+const styles = `
+  .signup-container {
+    min-height: 100vh;
+    background-color: #ffffff;
+    display: flex;
+    flex-direction: row;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+
+  .signup-form-section {
+    width: 50%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+
+  .signup-form-card {
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+    padding: 30px 25px;
+    background-color: #ffffff;
+    border-radius: 20px;
+    box-shadow: 0 3px 15px rgba(0, 0, 0, 0.1);
+    max-height: 90vh;
+    overflow-y: auto;
+    /* Hide scrollbar */
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none;  /* Internet Explorer 10+ */
+  }
+
+  .signup-form-card::-webkit-scrollbar { /* WebKit */
+    display: none;
+  }
+
+  .signup-image-section {
+    width: 50%;
+    background-image: url(${LoginImage});
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    position: relative;
+    height: 100vh;
+    margin-left: 10px;
+  }
+
+  @media (max-width: 768px) {
+    .signup-container {
+      flex-direction: column;
+    }
+
+    .signup-form-section {
+      width: 100%;
+      order: 2;
+    }
+
+    .signup-image-section {
+      width: 100%;
+      height: 300px;
+      order: 1;
+      margin: 0 0 20px 0;
+    }
+
+    .signup-form-card {
+      max-height: none;
+    }
+  }
+`;
+
+// Add styles to document head
+if (typeof document !== 'undefined') {
+  const styleSheet = document.createElement("style");
+  styleSheet.type = "text/css";
+  styleSheet.innerText = styles;
+  document.head.appendChild(styleSheet);
+}
+
 /** ✅ 한국 주소 데이터 */
 const KOREA_ADDRESSES = {
   '서울특별시': ['강남구', '강동구', '강북구', '강서구', '관악구', '광진구', '구로구', '금천구', '노원구', '도봉구', '동대문구', '동작구', '마포구', '서대문구', '서초구', '성동구', '성북구', '송파구', '양천구', '영등포구', '용산구', '은평구', '종로구', '중구', '중랑구'],
@@ -389,36 +472,11 @@ const Signup = () => {
 
   /** 렌더링 */
   return (
-    <div style={{
-      height: '100vh',
-      backgroundColor: '#ffffff',
-      display: 'flex',
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-      overflow: 'hidden'
-    }}>
+    <div className="signup-container">
       {/* 왼쪽 영역 (50%) */}
-      <div style={{
-        width: '50%',
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: '20px'
-      }}>
+      <div className="signup-form-section">
         {/* 회원가입 카드 */}
-        <div style={{
-          width: '100%',
-          maxWidth: '400px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          alignItems: 'center',
-          padding: '30px 25px',
-          backgroundColor: '#ffffff',
-          borderRadius: '20px',
-          boxShadow: '0 3px 15px rgba(0, 0, 0, 0.1)',
-          maxHeight: '90vh',
-          overflowY: 'auto'
-        }}>
+        <div className="signup-form-card">
         {/* 로고 영역 */}
         <div style={{ textAlign: 'center', marginBottom: '30px', flexShrink: 0 }}>
           <div style={{
@@ -434,12 +492,14 @@ const Signup = () => {
           }}>
             <img src={OQ_Logo} alt="OQ Logo" style={{ width: '55px', height: '40px' }} />
           </div>
-          
-          <p style={{ 
-            color: '#6b7280', 
+
+          <p style={{
+            color: '#6b7280',
             fontSize: '14px',
             margin: 0,
-            fontWeight: '500'
+            fontWeight: '500',
+            wordBreak: 'keep-all',
+            whiteSpace: 'nowrap'
           }}>
             Join Our Fashion Curation Service! :)
           </p>
@@ -1067,19 +1127,7 @@ const Signup = () => {
       </div>
 
       {/* 오른쪽 패션 큐레이션 섹션 */}
-      <div style={{
-        width: '50%',
-        backgroundImage: `url(${LoginImage})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
-        position: 'relative',
-        height: '100vh',
-        borderRadius: '20px',
-        borderTopLeftRadius: '0',
-        borderBottomLeftRadius: '0',
-        marginLeft: '10px'
-      }}>
+      <div className="signup-image-section">
         {/* 오버레이 */}
         <div style={{
           position: 'absolute',
@@ -1087,10 +1135,7 @@ const Signup = () => {
           left: 0,
           right: 0,
           bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.3)',
-          borderRadius: '20px',
-          borderTopLeftRadius: '0',
-          borderBottomLeftRadius: '0'
+          backgroundColor: 'rgba(0, 0, 0, 0.3)'
         }}></div>
       </div>
     </div>

@@ -3,6 +3,64 @@ import { useNavigate } from 'react-router-dom';
 import OQ_Logo from '../assets/logos/OQ_Logo_2.png';
 import LoginImage from '../assets/source/로그인이미지.png';
 
+// CSS for responsive design
+const styles = `
+  .login-container {
+    height: 100vh;
+    background-color: #ffffff;
+    display: flex;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+
+  .login-form-section {
+    width: 50%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 60px 80px;
+    height: 100vh;
+  }
+
+  .login-image-section {
+    width: 50%;
+    background-image: url(${LoginImage});
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    position: relative;
+    height: 100vh;
+  }
+
+  @media (max-width: 768px) {
+    .login-container {
+      flex-direction: column;
+    }
+
+    .login-form-section {
+      width: 100%;
+      order: 2;
+      padding: 40px 20px;
+    }
+
+    .login-image-section {
+      width: 100%;
+      height: 250px;
+      order: 1;
+      margin: 0 0 20px 0;
+    }
+  }
+`;
+
+// Add styles to document head
+if (typeof document !== 'undefined') {
+  const styleSheet = document.createElement("style");
+  styleSheet.type = "text/css";
+  styleSheet.innerText = styles;
+  document.head.appendChild(styleSheet);
+}
+
 const LogInPage = () => {
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
@@ -117,21 +175,9 @@ const LogInPage = () => {
   };
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      backgroundColor: '#ffffff',
-      display: 'flex',
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-    }}>
+    <div className="login-container">
       {/* 왼쪽 로그인 섹션 */}
-      <div style={{
-        width: '50%',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: '60px 80px'
-      }}>
+      <div className="login-form-section">
         {/* 로고 영역 */}
         <div style={{ textAlign: 'center', marginBottom: '60px' }}>
           <div style={{
@@ -161,14 +207,14 @@ const LogInPage = () => {
         {/* 로그인 폼 */}
         <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '24px', width: '100%', maxWidth: '400px' }}>
           <div>
-            <label style={{ 
-              display: 'block', 
-              marginBottom: '8px', 
-              fontSize: '14px', 
-              fontWeight: '600', 
-              color: '#374151' 
+            <label style={{
+              display: 'block',
+              marginBottom: '8px',
+              fontSize: '14px',
+              fontWeight: '600',
+              color: '#374151'
             }}>
-              Email
+              ID
             </label>
             <input
               id="id"
@@ -178,7 +224,7 @@ const LogInPage = () => {
                 setLoginId(e.target.value);
                 if (loginError) setLoginError(''); // 입력 시 에러 초기화
               }}
-              placeholder="Example@email.com"
+              placeholder="Enter your ID"
               style={{
                 width: '100%',
                 padding: '16px 20px',
@@ -402,19 +448,7 @@ const LogInPage = () => {
       </div>
 
       {/* 오른쪽 패션 큐레이션 섹션 */}
-      <div style={{
-        width: '48%',
-        backgroundImage: `url(${LoginImage})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
-        position: 'relative',
-        minHeight: '100vh',
-        borderRadius: '24px',
-        borderTopLeftRadius: '24px',
-        borderBottomLeftRadius: '24px',
-        marginLeft: '10px'
-      }}>
+      <div className="login-image-section">
         {/* 오버레이 */}
         <div style={{
           position: 'absolute',
@@ -422,10 +456,7 @@ const LogInPage = () => {
           left: 0,
           right: 0,
           bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.3)',
-          borderRadius: '24px',
-          borderTopLeftRadius: '24px',
-          borderBottomLeftRadius: '24px'
+          backgroundColor: 'rgba(0, 0, 0, 0.3)'
         }}></div>
       </div>
     </div>
