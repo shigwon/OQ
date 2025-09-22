@@ -15,7 +15,7 @@ const TryOnPage: React.FC = () => {
     "https://www.ailabapi.com/api/portrait/editing/try-on-clothes-pro";
   const RESULT_URL =
     "https://www.ailabapi.com/api/common/query-async-task-result";
-  const API_KEY = "YEm7PrJOfa4BQ0qifUCAv9orIuqc4scxN0WphbulPSnOmZBVl5wD2ytWezyRk8Hs"; // 실제 API 키 넣기
+  const API_KEY = "api-key"; // 실제 API 키 넣기
 
 
   // 이미지 파일을 표준 PNG로 변환하는 함수
