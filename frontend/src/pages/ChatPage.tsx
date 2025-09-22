@@ -545,20 +545,20 @@ function ChatPage() {
         <header className="bg-white border-b border-gray-200 px-6 py-4 shadow-sm flex-shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-            <div>
+              <div>
                 <h1 className="text-lg font-semibold text-gray-900">Fashion AI</h1>
                 <p className="text-xs text-gray-500">AI 패션 컨설턴트</p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => window.history.back()}
+                className="px-4 py-2 bg-transparent border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                뒤로가기
+              </button>
             </div>
           </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => window.history.back()}
-              className="px-4 py-2 bg-transparent border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-            >
-              뒤로가기
-            </button>
-          </div>
-        </div>
       </header>
 
       {/* 메인 채팅 영역 */}
