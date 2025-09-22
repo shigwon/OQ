@@ -4,6 +4,7 @@ import useAuthStore from '../stores/authStore';
 import ClothingRecommendationModal from '../components/ChatPage/ClothingRecommendationModal';
 import ChatHistorySidebar from '../components/ChatPage/ChatHistorySidebar';
 import api from '../utils/api';
+import OQLogo2 from '../assets/logos/OQ_Logo_2.png';
 
 interface ChatMessage {
   id: string;
@@ -530,7 +531,15 @@ function ChatPage() {
   }
 
   return (
-    <div className="h-screen bg-white font-sans flex overflow-hidden">
+    <div
+      className="h-screen font-sans flex overflow-hidden"
+      style={{
+        backgroundImage: 'url(/src/assets/background/gradation.png)',
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+      }}
+    >
       <ChatHistorySidebar
         isExpanded={sidebarExpanded}
         onToggle={toggleSidebar}
@@ -542,18 +551,23 @@ function ChatPage() {
       {/* 메인 컨텐츠 영역 */}
       <div className="flex-1 flex flex-col h-full overflow-hidden">
         {/* 헤더 */}
-        <header className="bg-white border-b border-gray-200 px-6 py-4 shadow-sm flex-shrink-0">
+        <header className="bg-white border-b border-indigo-200 px-6 py-4 shadow-sm flex-shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-            <div>
-                <h1 className="text-lg font-semibold text-gray-900">Fashion AI</h1>
-                <p className="text-xs text-gray-500">AI 패션 컨설턴트</p>
+            <div className="flex flex-row">
+              <div>
+                <img src={OQLogo2} alt="OQ Logo" className="w-10 h-10 object-contain mr-2" />
+              </div>
+              <div>
+                <h1 className="text-lg font-semibold text-blue-900">오늘의 큐레이션</h1>
+                <p className="text-xs text-gray-400">AI 패션 컨설턴트</p>
+              </div>
             </div>
           </div>
           <div className="flex gap-2">
             <button
               onClick={() => window.history.back()}
-              className="px-4 py-2 bg-transparent border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+              className="px-4 py-3 bg-transparent border border-gray-300 rounded-sm text-sm text-blue-950 hover:bg-gray-200 transition-colors"
             >
               뒤로가기
             </button>
@@ -581,7 +595,38 @@ function ChatPage() {
                     "오늘 저녁 강남역에서 데이트할 때 입을 옷 추천해줘"
                   </p>
                 </div>
-              </div>
+              ) : (
+                <div className="flex flex-col gap-4 px-6 flex-1">
+                  {messages.map((message) => (
+                    <div
+                      key={message.id}
+                      className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'} items-start gap-2`}
+                    >
+                      {message.sender === 'ai' && (
+                        <div className="w-7 h-7 bg-indigo-500 rounded-xl flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+                          AI
+                        </div>
+                      )}
+                      <div
+                        className={`max-w-3xl px-4 py-3 rounded-sm ${
+                          message.sender === 'user'
+                            ? 'bg-indigo-50 text-blue-950'
+                            : 'bg-purple-100 text-purple-950'
+                        }`}
+                      >
+                        <div
+                          className="text-sm leading-relaxed whitespace-pre-wrap m-0"
+                          dangerouslySetInnerHTML={{
+                            __html: (message.message || '')
+                              // 줄바꿈 처리만 추가로 수행 (markdown은 이미 처리됨)
+                              .replace(/\\n/g, '<br />')  // 이스케이프된 \n 처리
+                              .replace(/\n/g, '<br />')   // 실제 줄바꿈 처리
+                              .replace(/\r\n/g, '<br />')
+                              .replace(/\r/g, '<br />')
+                              // 연속된 <br /> 정리
+                              .replace(/(<br\s?\/?>\s*){2,}/g, '<br />')
+                          }}
+                        />
 
               {/* 중앙 정렬된 입력 영역 */}
               <div className="w-full max-w-3xl">
@@ -670,36 +715,36 @@ function ChatPage() {
                 </div>
               </div>
 
-              {/* 하단 고정 입력 영역 */}
-              <div className="absolute bottom-0 left-0 right-0 bg-white">
-                <div className="max-w-4xl mx-auto w-full px-6 pb-6">
-                  <div className="flex gap-3 items-end mb-2">
-                    <input
-                      ref={inputRef}
-                      type="text"
-                      value={inputMessage}
-                      onChange={(e) => setInputMessage(e.target.value)}
-                      onKeyDown={handleKeyDown}
-                      placeholder="패션 조언이 필요한 상황을 자세히 설명해주세요..."
-                      className="flex-1 px-4 py-3 bg-gray-50 rounded-lg text-sm outline-none resize-none font-sans disabled:bg-gray-100 disabled:cursor-not-allowed border-0 focus:bg-white focus:shadow-md transition-all"
-                      disabled={isLoading}
-                    />
-                    <button
-                      onClick={sendMessage}
-                      disabled={isLoading || !inputMessage.trim()}
-                      className={`px-5 py-3 rounded-lg text-sm font-medium transition-colors ${
-                        inputMessage.trim()
-                          ? 'bg-blue-600 text-white hover:bg-blue-700 cursor-pointer'
-                          : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                      }`}
-                    >
-                      전송
-                    </button>
-                  </div>
-                  <p className="text-xs text-gray-500 leading-relaxed px-1">
-                    예시: "회사 미팅용 정장 추천해줘", "주말 친구들과 카페 갈 때 입을 편안한 옷", "겨울 데이트룩 추천"
-                  </p>
-                </div>
+            {/* 입력 영역 - 하단 고정 */}
+            <div className="absolute bottom-0 left-0 right-0">
+              <div className="max-w-4xl mx-auto w-full px-6 py-4">
+              <div className="flex gap-3 items-end mb-2">
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={inputMessage}
+                  onChange={(e) => setInputMessage(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="패션 조언이 필요한 상황을 자세히 설명해주세요..."
+                  className="flex-1 px-4 py-3 bg-gray-50 rounded-lg text-sm outline-none resize-none font-sans disabled:bg-gray-200 disabled:cursor-not-allowed border-3 border-white rounded-sm focus:bg-white focus:border-indigo-600 transition-all"
+                  disabled={isLoading}
+                />
+                <button
+                  onClick={sendMessage}
+                  disabled={isLoading || !inputMessage.trim()}
+                  className={`px-5 py-3 rounded-sm text-sm font-medium transition-colors border-0 ${
+                    inputMessage.trim()
+                      // ? 'bg-gray-600 text-white hover:bg-blue-950 cursor-pointer'
+                      ? 'bg-gray-500 border-3 border-white text-gray-50 hover:border-gray-500 cursor-pointer'
+                      : 'bg-white border-3 border-white text-gray-500 cursor-not-allowed'
+                  }`}
+                >
+                  전송
+                </button>
+              </div>
+              <p className="text-xs text-gray-400 leading-relaxed px-1">
+                예시: "회사 미팅용 정장 추천해줘", "주말 친구들과 카페 갈 때 입을 편안한 옷", "겨울 데이트룩 추천"
+              </p>
               </div>
             </div>
           )}

@@ -389,6 +389,13 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                       >
                         장바구니
                       </button>
+                      {/* 🔥 TryOnModal 단순 호출 */}
+                      {showTryOnModal && !tryOnUrl && (
+                        <TryOnModal
+                          imageUrl=""
+                          onClose={() => setShowTryOnModal(false)}
+                        />
+                      )}
                     </div>
                   </div>
 
