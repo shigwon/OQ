@@ -1,2 +1,30 @@
-requests
-aiohttp
+# Flask 웹 서버
+flask==2.3.3
+werkzeug==2.3.7
+
+# PySpark 및 Hadoop 연동
+pyspark==3.4.1
+py4j==0.10.9.5
+
+# HTTP 클라이언트
+requests==2.31.0
+aiohttp==3.8.5
+
+# 데이터 처리
+pandas==2.0.3
+numpy==1.24.3
+
+# JSON 처리
+ujson==5.8.0
+
+# 환경 변수 관리
+python-dotenv==1.0.0
+
+# 로깅
+colorlog==6.7.0
+
+# 이미지 처리 (Base64 인코딩)
+pillow==10.0.0
+
+# 유틸리티
+typing-extensions==4.7.1
