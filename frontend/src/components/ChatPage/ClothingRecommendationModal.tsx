@@ -44,53 +44,64 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
   const [loading, setLoading] = useState(false);
   const [showTryOnModal, setShowTryOnModal] = useState(false);
 
+  const [file, setFile] = useState<File | null>(null);
+
+
   const API_URL = "https://www.ailabapi.com/api/portrait/editing/try-on-clothes-pro";
   const RESULT_URL = "https://www.ailabapi.com/api/common/query-async-task-result";
-  const API_KEY = "your-api-key";
+  const API_KEY = "api-key";
 
   console.log("내 상태", user);
   console.log("모델 이미지",modelImg);
 
-  const handleTryOn = async () => {
+
+  // S3 URL → File 변환
+  const fetchImageAsFile = async (): Promise<File | null> => {
+    if (!modelImg) return null;
+
     try {
-      if (!modelImg) {
-        console.log("내 상태", user);
-        console.log("모델 이미지",modelImg);
+      const response = await fetch(modelImg, { method: "GET" });
+      if (!response.ok) throw new Error("이미지 다운로드 실패");
+
+      const blob = await response.blob();
+      const type = blob.type.startsWith("image/") ? blob.type : "image/png";
+      const downloadedFile = new File([blob], "model.png", { type });
+
+      setFile(downloadedFile); // 상태에도 저장
+      return downloadedFile;   // 👉 바로 리턴
+    } catch (err) {
+      console.error("이미지 다운로드 에러:", err);
+      return null;
+    }
+  };
+
+
+
+  const handleTryOn = async (personFile:File) => {
+    try {
+      if (!personFile) {
         alert("사용자 이미지가 없습니다.");
         return;
       }
 
       setLoading(true);
 
-      // CORS 에러로 인해 임시로 테스트 이미지 사용
-      console.log("CORS 에러로 인해 임시 테스트 이미지를 사용합니다.");
-      console.log("실제 모델 이미지 URL:", modelImg);
-
-      // 임시로 로컬 테스트 이미지 사용 (실제로는 백엔드 프록시 필요)
-      const personFile = await urlToFile(top1, "person.jpg"); // 임시 테스트용
-
-      // 테스트용 코드 삭제 예정
       const topFile = await urlToFile(top1, "top.png");
       let bottomFile: File | null = null;
       if (bottom1) {
         bottomFile = await urlToFile(bottom1, "bottom.png");
       }
 
-
-      console.log("내 상태", user);
-      console.log("모델 이미지",modelImg);
-      console.log("모델 사진", personFile)
-
       const formData = new FormData();
       formData.append("task_type", "async");
-      formData.append("person_image", personFile); 
-      // 차후 props 넘어오면 재설정진행
+      formData.append("person_image", personFile);
       formData.append("top_garment", topFile);
-      if (bottom1 && bottomFile) {
+      if (bottomFile) {
         formData.append("bottom_garment", bottomFile);
       }
       formData.append("resolution", "-1");
       formData.append("restore_face", "true");
+
       for (const [key, value] of formData.entries()) {
         console.log(key, value);
       }
@@ -150,9 +161,6 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
     }
   };
 
-  const tryOnModal = () => {
-    setShowTryOnModal(true);
-  };
 
   const getItemImage = (category: string, item: string) => {
     const imageMap: { [key: string]: string } = {
@@ -349,7 +357,12 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                     {/* 버튼 그룹 */}
                     <div style={{ display: "flex", gap: "8px" }}>
                       <button
-                        onClick={handleTryOn}
+                        onClick={async () => {
+                          const personFile = await fetchImageAsFile();
+                          if (personFile) {
+                            await handleTryOn(personFile);
+                          }
+                        }}
                         disabled={loading}
                         style={{
                           padding: "4px 8px",
@@ -364,7 +377,6 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                         {loading ? "합성 중..." : "미리보기"}
                       </button>
                       <button
-                        onClick = {tryOnModal}
                         style={{
                           padding: "4px 8px",
                           backgroundColor: "#10b981",
@@ -377,13 +389,6 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                       >
                         장바구니
                       </button>
-                      {/* 🔥 TryOnModal 단순 호출 */}
-                      {showTryOnModal && tryOnUrl && (
-                        <TryOnModal
-                          imageUrl={tryOnUrl}
-                          onClose={() => setShowTryOnModal(false)}
-                        />
-                      )}
                     </div>
                   </div>
 
