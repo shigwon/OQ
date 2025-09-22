@@ -45,6 +45,7 @@ interface AuthState {
   login: (authData: AuthResponse) => void; // ✅ 로그인 데이터를 한 번에 받도록 수정
   logout: () => void; // 로그아웃 기능
   initializeFromToken: () => Promise<void>; // 토큰으로부터 사용자 정보 초기화
+  updateUserModelImage: (imageUrl: string) => void; // 사용자 모델 이미지 업데이트
 }
 
 const useAuthStore = create<AuthState>((set, get) => ({
@@ -107,6 +108,18 @@ const useAuthStore = create<AuthState>((set, get) => ({
       localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
       set({ isLoggedIn: false, accessToken: null, refreshToken: null, user: null });
+    }
+  },
+
+  updateUserModelImage: (imageUrl) => {
+    const currentUser = get().user;
+    if (currentUser) {
+      set({
+        user: {
+          ...currentUser,
+          modelImg: imageUrl,
+        },
+      });
     }
   },
 }));

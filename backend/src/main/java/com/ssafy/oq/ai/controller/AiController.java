@@ -16,14 +16,17 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import jakarta.validation.Valid;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 @Tag(name = "AI Service", description = "AI 추천 서비스 API")
 @RestController
@@ -83,6 +86,157 @@ public class AiController {
 
             return ResponseEntity.internalServerError().body(errorResponse);
         }
+    }
+
+    /**
+     * AI 서버로 추천 요청 전달 (스트리밍)
+     * @param requestDto AI 요청 DTO
+     * @return SSE 스트리밍 응답
+     */
+    @Operation(summary = "AI 추천 요청 (스트리밍)", description = "AI 서버로 코디 추천 요청을 전달하고 실시간으로 응답을 스트리밍합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "스트리밍 시작"),
+            @ApiResponse(responseCode = "400", description = "잘못된 요청 데이터"),
+            @ApiResponse(responseCode = "500", description = "AI 서버 연결 실패")
+    })
+    @PostMapping(value = "/request/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter forwardToAiServerStream(
+            @Parameter(hidden = true) @AuthenticationPrincipal User user,
+            @Valid @RequestBody AiRequestDto requestDto) {
+
+        log.info("AI 스트리밍 요청 받음: userId={}, sessionId={}", user.getUserId(), requestDto.getSessionId());
+
+        SseEmitter emitter = new SseEmitter(300000L); // 5분 타임아웃
+
+        // 사용자 메시지 저장
+        ChatSession chatSession = chatSessionService.getChatSessionEntityById(requestDto.getSessionId());
+        ChatMessage userMessage = ChatMessage.builder()
+                .chatSession(chatSession)
+                .messageContent(requestDto.getMessage())
+                .senderType(SenderType.User)
+                .build();
+        chatMessageService.createChatMessage(userMessage);
+
+        // 비동기로 AI 서버 호출 및 스트리밍 처리
+        CompletableFuture.runAsync(() -> {
+            try {
+                // AI 서버로 요청 전달
+                Map<String, Object> requestBody = convertToMap(requestDto, user);
+                log.info("AI 서버로 전송할 요청 데이터: {}", requestBody);
+
+                Map<String, Object> response = aiService.forwardRequest(requestBody);
+                log.info("AI 서버 응답 받음: {}", response);
+
+                // AI 응답을 스트리밍으로 전송
+                streamAiResponse(emitter, response, chatSession);
+
+            } catch (Exception e) {
+                log.error("AI 스트리밍 처리 중 오류", e);
+                try {
+                    emitter.send(SseEmitter.event()
+                            .name("error")
+                            .data("{\"error\": \"AI 서버 연결 실패\", \"detail\": \"" + e.getMessage() + "\"}"));
+                    emitter.complete();
+                } catch (Exception sendError) {
+                    log.error("에러 응답 전송 실패", sendError);
+                    emitter.completeWithError(sendError);
+                }
+            }
+        });
+
+        return emitter;
+    }
+
+    private void streamAiResponse(SseEmitter emitter, Map<String, Object> response, ChatSession chatSession) {
+        try {
+            log.info("스트리밍 응답 처리 시작");
+            if (response.containsKey("data")) {
+                Map<String, Object> data = (Map<String, Object>) response.get("data");
+                String fullResponse = (String) data.get("full_response");
+                log.info("Full response 길이: {}", fullResponse != null ? fullResponse.length() : 0);
+
+                if (fullResponse != null && !fullResponse.isEmpty()) {
+                    // 응답을 단어 단위로 분할하여 스트리밍
+                    String[] words = fullResponse.split("\\s+");
+                    StringBuilder currentChunk = new StringBuilder();
+                    log.info("총 단어 수: {}", words.length);
+
+                    for (int i = 0; i < words.length; i++) {
+                        currentChunk.append(words[i]).append(" ");
+
+                        // 4-6 단어마다 또는 문장 부호에서 청크 전송
+                        if ((i + 1) % 5 == 0 ||
+                            words[i].endsWith(".") || words[i].endsWith("!") ||
+                            words[i].endsWith("?") || words[i].endsWith(",") ||
+                            words[i].endsWith(":")) {
+
+                            // SSE 이벤트 전송
+                            log.info("청크 전송: {}", currentChunk.toString().trim());
+                            try {
+                                String jsonData = "{\"content\": \"" + escapeJson(currentChunk.toString()) + "\", \"done\": false}";
+                                log.info("전송할 JSON 데이터: {}", jsonData);
+                                emitter.send(SseEmitter.event()
+                                        .name("message")
+                                        .data(jsonData));
+                            } catch (Exception sendError) {
+                                log.warn("청크 전송 실패 (클라이언트 연결 끊어짐): {}", sendError.getMessage());
+                                return; // 클라이언트가 연결을 끊었으면 스트리밍 중단
+                            }
+
+                            currentChunk = new StringBuilder();
+                            Thread.sleep(50); // 50ms 딜레이
+                        }
+                    }
+
+                    // 남은 텍스트 전송
+                    if (currentChunk.length() > 0) {
+                        try {
+                            emitter.send(SseEmitter.event()
+                                    .name("message")
+                                    .data("{\"content\": \"" + escapeJson(currentChunk.toString()) + "\", \"done\": false}"));
+                        } catch (Exception sendError) {
+                            log.warn("마지막 청크 전송 실패 (클라이언트 연결 끊어짐): {}", sendError.getMessage());
+                            return;
+                        }
+                    }
+                }
+
+                // AI 메시지 DB에 저장
+                String aiResponseContent = fullResponse != null ? fullResponse : "응답을 생성할 수 없습니다.";
+                ChatMessage aiMessage = ChatMessage.builder()
+                        .chatSession(chatSession)
+                        .messageContent(aiResponseContent)
+                        .senderType(SenderType.AI)
+                        .build();
+                chatMessageService.createChatMessage(aiMessage);
+
+                // 완료 신호와 함께 구조화된 데이터 전송
+                log.info("스트리밍 완료, complete 이벤트 전송");
+                AiResponseDto responseDto = convertToResponseDto(response);
+                try {
+                    emitter.send(SseEmitter.event()
+                            .name("complete")
+                            .data(responseDto));
+                } catch (Exception sendError) {
+                    log.warn("완료 이벤트 전송 실패 (클라이언트 연결 끊어짐): {}", sendError.getMessage());
+                    return;
+                }
+            }
+
+            log.info("SSE 연결 종료");
+            emitter.complete();
+
+        } catch (Exception e) {
+            log.error("스트리밍 전송 중 오류", e);
+            emitter.completeWithError(e);
+        }
+    }
+
+    private String escapeJson(String text) {
+        return text.replace("\"", "\\\"")
+                  .replace("\n", "\\n")
+                  .replace("\r", "\\r")
+                  .replace("\t", "\\t");
     }
 
     private Map<String, Object> convertToMap(AiRequestDto dto, User user) {
