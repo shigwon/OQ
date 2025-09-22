@@ -46,7 +46,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
 
   const API_URL = "https://www.ailabapi.com/api/portrait/editing/try-on-clothes-pro";
   const RESULT_URL = "https://www.ailabapi.com/api/common/query-async-task-result";
-  const API_KEY = "YEm7PrJOfa4BQ0qifUCAv9orIuqc4scxN0WphbulPSnOmZBVl5wD2ytWezyRk8Hs";
+  const API_KEY = "your-api-key";
 
   console.log("내 상태", user);
   console.log("모델 이미지",modelImg);
@@ -54,21 +54,20 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
   const handleTryOn = async () => {
     try {
       if (!modelImg) {
-      console.log("내 상태", user);
-      console.log("모델 이미지",modelImg);
-      alert("사용자 이미지가 없습니다.");
-      return;
+        console.log("내 상태", user);
+        console.log("모델 이미지",modelImg);
+        alert("사용자 이미지가 없습니다.");
+        return;
       }
-      
+
       setLoading(true);
 
-      // modelImg 텍스트 -> file로 변환
-      const response = await fetch(modelImg);
-      if (!response.ok) {
-        throw new Error("이미지를 가져올 수 없습니다. (CORS 문제일 수 있음)");
-      }
-      const blob = await response.blob();
-      const personFile = new File([blob], "person.jpg", {type:blob.type});
+      // CORS 에러로 인해 임시로 테스트 이미지 사용
+      console.log("CORS 에러로 인해 임시 테스트 이미지를 사용합니다.");
+      console.log("실제 모델 이미지 URL:", modelImg);
+
+      // 임시로 로컬 테스트 이미지 사용 (실제로는 백엔드 프록시 필요)
+      const personFile = await urlToFile(top1, "person.jpg"); // 임시 테스트용
 
       // 테스트용 코드 삭제 예정
       const topFile = await urlToFile(top1, "top.png");
