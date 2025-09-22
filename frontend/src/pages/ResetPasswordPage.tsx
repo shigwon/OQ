@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import OQ_Logo from '../assets/logos/OQ_Logo_2.png';
@@ -19,6 +19,7 @@ const styles = `
     justify-content: center;
     align-items: center;
     padding: 20px;
+    background-color: #050635;
   }
 
   .reset-password-form-card {
@@ -51,24 +52,26 @@ const styles = `
     background-repeat: no-repeat;
     position: relative;
     height: 100vh;
-    margin-left: 10px;
   }
 
   @media (max-width: 768px) {
     .reset-password-container {
       flex-direction: column;
+      background-color: #050635;
     }
 
     .reset-password-form-section {
       width: 100%;
       order: 2;
+      padding: 20px;
+      min-height: calc(100vh - 300px);
     }
 
     .reset-password-image-section {
       width: 100%;
       height: 300px;
       order: 1;
-      margin: 0 0 20px 0;
+      margin: 0;
     }
 
     .reset-password-form-card {
@@ -101,6 +104,9 @@ const ResetPasswordPage: React.FC = () => {
   const [showVerificationInput, setShowVerificationInput] = useState(false);
   const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [showPasswordFields, setShowPasswordFields] = useState(false);
+  const [isEmailSending, setIsEmailSending] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
+  const [timeRemaining, setTimeRemaining] = useState(0);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -117,15 +123,17 @@ const ResetPasswordPage: React.FC = () => {
       return;
     }
 
-    setIsLoading(true);
+    setIsEmailSending(true);
     try {
       await axios.post(`${import.meta.env.VITE_API_BASE_URL}/api/users/email/send?email=${formData.email}&type=RESET_PASSWORD`, null);
       setShowVerificationInput(true);
+      setEmailSent(true);
       setError('');
     } catch (error: any) {
       setError(error.response?.data?.message || '이메일 발송에 실패했습니다.');
+      setEmailSent(false);
     } finally {
-      setIsLoading(false);
+      setIsEmailSending(false);
     }
   };
 
@@ -192,6 +200,31 @@ const ResetPasswordPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // 타이머 관리
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (timeRemaining > 0) {
+      interval = setInterval(() => {
+        setTimeRemaining((prev) => {
+          if (prev <= 1) {
+            setShowVerificationInput(false);
+            setEmailSent(false);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [timeRemaining]);
+
+  // 시간 포맷 함수 (분:초)
+  const formatTime = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
   };
 
   return (
@@ -322,26 +355,28 @@ const ResetPasswordPage: React.FC = () => {
               <button
                 type="button"
                 onClick={sendVerificationCode}
-                disabled={isLoading || !formData.loginId || !formData.name || !formData.email || isEmailVerified}
+                disabled={isEmailSending || !formData.loginId || !formData.name || !formData.email || isEmailVerified}
                 style={{
                   padding: '12px 16px',
                   fontSize: '12px',
                   fontWeight: '600',
                   color: 'white',
-                  backgroundColor: isEmailVerified ? '#10b981' : '#1f2937',
+                  backgroundColor: isEmailVerified ? '#10b981' : (isEmailSending ? '#9ca3af' : '#1f2937'),
                   border: 'none',
                   borderRadius: '10px',
-                  cursor: isEmailVerified || !formData.email ? 'not-allowed' : 'pointer',
-                  opacity: isEmailVerified || !formData.email ? 0.6 : 1,
-                  transition: 'background-color 0.2s'
+                  cursor: isEmailSending || isEmailVerified || !formData.email ? 'not-allowed' : 'pointer',
+                  opacity: isEmailSending || isEmailVerified || !formData.email ? 0.6 : 1,
+                  transition: 'background-color 0.2s',
+                  minWidth: '90px'
                 }}
               >
-                {isEmailVerified ? '인증 완료' : isLoading ? '발송 중...' : '이메일 인증'}
+                {isEmailVerified ? '인증 완료' : (isEmailSending ? '발송 중...' : (emailSent ? '재전송' : '이메일 인증'))}
               </button>
             </div>
 
             {showVerificationInput && !isEmailVerified && (
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                 <input
                   type="text"
                   name="verificationCode"
@@ -387,7 +422,20 @@ const ResetPasswordPage: React.FC = () => {
                 >
                   인증
                 </button>
-              </div>
+                </div>
+
+                {/* 타이머 표시 */}
+                {timeRemaining > 0 && (
+                  <div style={{
+                    fontSize: '12px',
+                    color: timeRemaining <= 60 ? '#dc2626' : '#6b7280',
+                    textAlign: 'center',
+                    marginTop: '4px'
+                  }}>
+                    남은 시간: {formatTime(timeRemaining)}
+                  </div>
+                )}
+              </>
             )}
 
             {showPasswordFields && (

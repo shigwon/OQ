@@ -38,19 +38,22 @@ const styles = `
   @media (max-width: 768px) {
     .login-container {
       flex-direction: column;
+      background-color: #050635;
     }
 
     .login-form-section {
       width: 100%;
       order: 2;
       padding: 40px 20px;
+      height: auto;
+      min-height: calc(100vh - 250px);
     }
 
     .login-image-section {
       width: 100%;
       height: 250px;
       order: 1;
-      margin: 0 0 20px 0;
+      margin: 0;
     }
   }
 `;
@@ -406,7 +409,7 @@ const LogInPage = () => {
             fontSize: '14px'
           }}>
             <button
-              onClick={() => navigate('/find-id')}
+              onClick={() => navigate('/reset-password')}
               style={{
                 color: '#ffffff',
                 backgroundColor: 'transparent',
@@ -422,7 +425,7 @@ const LogInPage = () => {
             </button>
             <span style={{ color: '#ffffff' }}>|</span>
             <button
-              onClick={() => navigate('/reset-password')}
+              onClick={() => navigate('/find-id')}
               style={{
                 color: '#ffffff',
                 backgroundColor: 'transparent',
