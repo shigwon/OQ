@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAuthStore from '../../stores/authStore';
 import api from '../../utils/api';
@@ -29,10 +29,12 @@ function ChatHistorySidebar({
 }: ChatHistorySidebarProps) {
   const [chatSessions, setChatSessions] = useState<ChatSession[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [sessionToDelete, setSessionToDelete] = useState<number | null>(null);
   const { user } = useAuthStore();
   const navigate = useNavigate();
 
-  const fetchChatSessions = async () => {
+  const fetchChatSessions = useCallback(async () => {
     if (!user) {
       navigate('/login');
       return;
@@ -47,11 +49,23 @@ function ChatHistorySidebar({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [user, navigate]);
 
   useEffect(() => {
     fetchChatSessions();
-  }, [user, navigate]);
+  }, [fetchChatSessions]);
+
+  // 새 채팅 생성 이벤트 리스너
+  useEffect(() => {
+    const handleNewChatCreated = () => {
+      fetchChatSessions();
+    };
+
+    window.addEventListener('newChatCreated', handleNewChatCreated);
+    return () => {
+      window.removeEventListener('newChatCreated', handleNewChatCreated);
+    };
+  }, [fetchChatSessions]);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -80,24 +94,35 @@ function ChatHistorySidebar({
     return session.chatSessionTitle || `채팅 ${formatDate(session.createdAt)}`;
   };
 
-  const handleDeleteSession = async (sessionId: number, e: React.MouseEvent) => {
+  const handleDeleteSession = (sessionId: number, e: React.MouseEvent) => {
     e.stopPropagation();
+    setSessionToDelete(sessionId);
+    setShowDeleteModal(true);
+  };
 
-    if (!confirm('채팅 기록을 삭제하시겠습니까?')) {
-      return;
-    }
+  const confirmDelete = async () => {
+    if (!sessionToDelete) return;
 
     try {
-      await api.delete(`/api/chat-sessions/${sessionId}`);
-      setChatSessions(prev => prev.filter(session => session.chatSessionId !== sessionId));
+      await api.delete(`/api/chat-sessions/${sessionToDelete}`);
+      setChatSessions(prev => prev.filter(session => session.chatSessionId !== sessionToDelete));
 
-      if (currentSessionId === sessionId) {
+      if (currentSessionId === sessionToDelete) {
         onNewChat();
       }
+
+      setShowDeleteModal(false);
+      setSessionToDelete(null);
     } catch (error) {
       console.error('채팅 세션 삭제 실패:', error);
-      alert('채팅 세션 삭제에 실패했습니다.');
+      setShowDeleteModal(false);
+      setSessionToDelete(null);
     }
+  };
+
+  const cancelDelete = () => {
+    setShowDeleteModal(false);
+    setSessionToDelete(null);
   };
 
   return (
@@ -134,15 +159,15 @@ function ChatHistorySidebar({
       </div>
 
       <div className="pl-2.5 pr-2.5">
-        <div className={`flex items-center cursor-pointer ${isExpanded ? 'gap-3 p-3 hover:bg-gray-200 rounded-lg transition-colors' : 'justify-center'}`}>
-          <button
-            onClick={onNewChat}
-            className="w-10 h-10 bg-stone-700 rounded-full flex items-center justify-center hover:bg-stone-600 transition-all duration-300 hover:scale-105"
-          >
+        <div
+          onClick={onNewChat}
+          className={`flex items-center cursor-pointer ${isExpanded ? 'gap-3 p-3 hover:bg-gray-200 rounded-lg transition-colors' : 'justify-center p-3'}`}
+        >
+          <div className="w-10 h-10 bg-stone-700 rounded-full flex items-center justify-center hover:bg-stone-600 transition-all duration-300 hover:scale-105">
             <svg className="w-4 h-6 transition-transform duration-300 hover:scale-110 hover:-rotate-12" fill="none" stroke="white" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 2v20m10-10H2" />
             </svg>
-          </button>
+          </div>
           {isExpanded && (
             <span className="text-stone-700 font-medium">새 채팅</span>
           )}
@@ -167,7 +192,9 @@ function ChatHistorySidebar({
                 아직 채팅 기록이 없습니다
               </div>
             ) : (
-              chatSessions.map((session) => (
+              chatSessions
+                .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+                .map((session) => (
                 <div
                   key={session.chatSessionId}
                   onClick={() => onSelectSession(session.chatSessionId)}
@@ -234,6 +261,34 @@ function ChatHistorySidebar({
           )}
         </div>
       </div>
+
+      {/* 삭제 확인 모달 */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-sm w-full mx-4">
+            <h3 className="text-lg font-semibold text-gray-900 mb-3">
+              채팅 삭제
+            </h3>
+            <p className="text-gray-600 mb-6">
+              이 채팅 기록을 삭제하시겠습니까? 삭제된 채팅은 복구할 수 없습니다.
+            </p>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={cancelDelete}
+                className="px-4 py-2 text-gray-600 bg-gray-100 rounded-md hover:bg-gray-200 transition-colors"
+              >
+                취소
+              </button>
+              <button
+                onClick={confirmDelete}
+                className="px-4 py-2 text-white bg-red-600 rounded-md hover:bg-red-700 transition-colors"
+              >
+                삭제
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
