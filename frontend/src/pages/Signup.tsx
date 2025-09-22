@@ -54,24 +54,26 @@ const styles = `
     background-repeat: no-repeat;
     position: relative;
     height: 100vh;
-    margin-left: 10px;
   }
 
   @media (max-width: 768px) {
     .signup-container {
       flex-direction: column;
+      background-color: #050635;
     }
 
     .signup-form-section {
       width: 100%;
       order: 2;
+      padding: 20px;
+      min-height: calc(100vh - 300px);
     }
 
     .signup-image-section {
       width: 100%;
       height: 300px;
       order: 1;
-      margin: 0 0 20px 0;
+      margin: 0;
     }
 
     .signup-form-card {
@@ -127,8 +129,12 @@ const Signup = () => {
   const [verificationCode, setVerificationCode] = useState('');
   const [emailError, setEmailError] = useState('');
   const [nicknameError, setNicknameError] = useState('');
+  const [loginIdError, setLoginIdError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [birthError, setBirthError] = useState('');
+  const [isEmailSending, setIsEmailSending] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
+  const [timeRemaining, setTimeRemaining] = useState(0);
   const navigate = useNavigate();
 
   const BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -146,6 +152,45 @@ const Signup = () => {
 
     return () => clearTimeout(timeoutId);
   }, [nickName]);
+
+  // ID 실시간 중복 검사 (디바운싱)
+  useEffect(() => {
+    if (!loginId) {
+      setLoginIdError('');
+      return;
+    }
+
+    const timeoutId = setTimeout(() => {
+      checkLoginIdDuplicate(loginId);
+    }, 500);
+
+    return () => clearTimeout(timeoutId);
+  }, [loginId]);
+
+  // 타이머 관리
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (timeRemaining > 0) {
+      interval = setInterval(() => {
+        setTimeRemaining((prev) => {
+          if (prev <= 1) {
+            setShowVerificationInput(false);
+            setEmailSent(false);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [timeRemaining]);
+
+  // 시간 포맧 함수 (분:초)
+  const formatTime = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+  };
 
   /** ✅ 전화번호 포맷팅 함수 */
   const formatPhoneNumber = (value: string) => {
@@ -191,12 +236,13 @@ const Signup = () => {
   };
 
   /** 비밀번호 요구사항 체크 (백엔드 규칙에 맞춤) */
-  const getPasswordRequirements = (pwd: string) => {
+  const getPasswordRequirements = (pwd: string, confirmPwd: string) => {
     return {
       length: pwd.length >= 8,
       lowercase: /(?=.*[a-z])/.test(pwd),
       number: /(?=.*\d)/.test(pwd),
-      specialChar: /(?=.*[@$!%*?&])/.test(pwd)
+      specialChar: /(?=.*[@$!%*?&])/.test(pwd),
+      match: pwd !== '' && confirmPwd !== '' && pwd === confirmPwd
     };
   };
 
@@ -267,6 +313,11 @@ const Signup = () => {
       return false;
     }
 
+    if (loginIdError) {
+      setError('아이디를 확인해주세요.');
+      return false;
+    }
+
     if (emailError) {
       setError('이메일을 확인해주세요.');
       return false;
@@ -283,6 +334,7 @@ const Signup = () => {
     }
     setEmailError('');
     setError(null);
+    setIsEmailSending(true);
     console.log(`${BASE_URL}/api/users/email/send?email=${email}&type=SIGNUP`)
     console.log(BASE_URL)
 
@@ -306,11 +358,17 @@ const Signup = () => {
       console.log('API 응답 (텍스트):', data);
 
       setShowVerificationInput(true);
+      setEmailSent(true);
+      setTimeRemaining(300); // 5분 = 300초
       setEmailError('');
     } catch (err) {
       console.error('이메일 발송 오류', err);
       setEmailError((err as Error).message || '이메일 발송에 실패했습니다. 다시 시도해주세요.');
       setShowVerificationInput(false);
+      setEmailSent(false);
+      setTimeRemaining(0);
+    } finally {
+      setIsEmailSending(false);
     }
   };
 
@@ -338,6 +396,33 @@ const Signup = () => {
     } catch (err) {
       console.error('닉네임 중복 검사 오류', err);
       setNicknameError('');
+    }
+  };
+
+  /** ID 중복 검사 */
+  const checkLoginIdDuplicate = async (id: string) => {
+    if (!id || id.length < 2) {
+      setLoginIdError('');
+      return;
+    }
+
+    try {
+      const response = await fetch(`${BASE_URL}/api/users/check-loginid?loginId=${encodeURIComponent(id)}`, {
+        method: 'GET',
+      });
+
+      if (!response.ok) {
+        if (response.status === 409) {
+          setLoginIdError('이미 사용 중인 아이디입니다.');
+        } else {
+          setLoginIdError('아이디 확인 중 오류가 발생했습니다.');
+        }
+      } else {
+        setLoginIdError('');
+      }
+    } catch (err) {
+      console.error('아이디 중복 검사 오류', err);
+      setLoginIdError('');
     }
   };
 
@@ -404,10 +489,18 @@ const Signup = () => {
         const errorData = await signupResponse.json();
         console.log(userData)
 
-        // 중복 이메일 에러인 경우 이메일 필드에 표시
-        if (signupResponse.status === 409 && errorData.error === 'DUPLICATE_USER') {
-          setEmailError('이미 사용 중인 이메일입니다.');
-          return;
+        // 중복 에러 처리
+        if (signupResponse.status === 409) {
+          if (errorData.error === 'DUPLICATE_USER') {
+            setEmailError('이미 사용 중인 이메일입니다.');
+            return;
+          } else if (errorData.message && errorData.message.includes('아이디')) {
+            setLoginIdError('이미 사용 중인 아이디입니다.');
+            return;
+          } else if (errorData.message && errorData.message.includes('닉네임')) {
+            setNicknameError('이미 사용 중인 닉네임입니다.');
+            return;
+          }
         }
 
         // 400 에러 (입력 데이터 검증 실패)인 경우 구체적인 메시지 표시
@@ -495,7 +588,7 @@ const Signup = () => {
           </div>
 
           <p style={{
-            color: '#ffffff',
+            color: '#050635',
             fontSize: '14px',
             margin: 0,
             fontWeight: '500',
@@ -543,31 +636,32 @@ const Signup = () => {
             <button
               type="button"
               onClick={handleEmailVerification}
-              disabled={isEmailVerified || !email}
+              disabled={isEmailVerified || !email || isEmailSending}
               style={{
                 padding: '12px 16px',
                 fontSize: '12px',
                 fontWeight: '600',
                 color: 'white',
-                backgroundColor: isEmailVerified ? '#10b981' : '#1f2937',
+                backgroundColor: isEmailVerified ? '#10b981' : (isEmailSending ? '#9ca3af' : '#1f2937'),
                 border: 'none',
                 borderRadius: '10px',
-                cursor: isEmailVerified || !email ? 'not-allowed' : 'pointer',
-                opacity: isEmailVerified || !email ? 0.6 : 1,
-                transition: 'background-color 0.2s'
+                cursor: isEmailVerified || !email || isEmailSending ? 'not-allowed' : 'pointer',
+                opacity: isEmailVerified || !email || isEmailSending ? 0.6 : 1,
+                transition: 'background-color 0.2s',
+                minWidth: '90px'
               }}
               onMouseOver={(e) => {
-                if (!isEmailVerified && email) {
+                if (!isEmailVerified && email && !isEmailSending) {
                   (e.target as HTMLElement).style.backgroundColor = '#111827';
                 }
               }}
               onMouseOut={(e) => {
-                if (!isEmailVerified && email) {
+                if (!isEmailVerified && email && !isEmailSending) {
                   (e.target as HTMLElement).style.backgroundColor = '#1f2937';
                 }
               }}
             >
-              {isEmailVerified ? '인증 완료' : '이메일 인증'}
+              {isEmailVerified ? '인증 완료' : (isEmailSending ? '발송 중...' : (emailSent ? '재전송' : '이메일 인증'))}
             </button>
           </div>
 
@@ -584,8 +678,9 @@ const Signup = () => {
           )}
 
           {showVerificationInput && !isEmailVerified && (
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <input
+            <>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <input
                 type="text"
                 placeholder="인증 코드 입력"
                 value={verificationCode}
@@ -629,14 +724,30 @@ const Signup = () => {
               >
                 인증
               </button>
-            </div>
+              </div>
+
+              {/* 타이머 표시 */}
+              {timeRemaining > 0 && (
+                <div style={{
+                  fontSize: '12px',
+                  color: timeRemaining <= 60 ? '#dc2626' : '#6b7280',
+                  textAlign: 'center',
+                  marginTop: '4px'
+                }}>
+                  남은 시간: {formatTime(timeRemaining)}
+                </div>
+              )}
+            </>
           )}
 
           <input
             type="text"
             placeholder="아이디"
             value={loginId}
-            onChange={(e) => setLoginId(e.target.value)}
+            onChange={(e) => {
+              setLoginId(e.target.value);
+              if (loginIdError) setLoginIdError(''); // 입력 시 에러 초기화
+            }}
             required
             style={{
               width: '100%',
@@ -657,6 +768,18 @@ const Signup = () => {
               (e.target as HTMLElement).style.boxShadow = 'none';
             }}
           />
+
+          {/* 아이디 에러 메시지 */}
+          {loginIdError && (
+            <div style={{
+              fontSize: '12px',
+              color: '#dc2626',
+              marginTop: '4px',
+              marginLeft: '4px'
+            }}>
+              {loginIdError}
+            </div>
+          )}
 
           <input
             type="password"
@@ -707,7 +830,7 @@ const Signup = () => {
                 비밀번호 요구사항
               </div>
               {(() => {
-                const requirements = getPasswordRequirements(password);
+                const requirements = getPasswordRequirements(password, passwordConfirm);
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <div style={{
@@ -750,6 +873,18 @@ const Signup = () => {
                       <span>{requirements.specialChar ? '✓' : '✗'}</span>
                       <span>특수문자(@$!%*?&) 포함</span>
                     </div>
+                    {passwordConfirm && (
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        fontSize: '11px',
+                        color: requirements.match ? '#16a34a' : '#dc2626'
+                      }}>
+                        <span>{requirements.match ? '✓' : '✗'}</span>
+                        <span>비밀번호 확인 일치</span>
+                      </div>
+                    )}
                   </div>
                 );
               })()}
@@ -1072,22 +1207,24 @@ const Signup = () => {
               fontSize: '14px',
               fontWeight: '600',
               borderRadius: '10px',
-              border: 'none',
-              color: '#050635',
-              backgroundColor: isSubmitting ? '#9ca3af' : '#ffffff',
+              border: '2px solid #050635',
+              color: isSubmitting ? '#9ca3af' : '#050635',
+              backgroundColor: isSubmitting ? '#f3f4f6' : '#ffffff',
               cursor: isSubmitting ? 'not-allowed' : 'pointer',
-              transition: 'background-color 0.2s, transform 0.2s',
+              transition: 'background-color 0.2s, transform 0.2s, border-color 0.2s',
               marginTop: '8px'
             }}
             onMouseOver={(e) => {
               if (!isSubmitting) {
-                (e.target as HTMLElement).style.backgroundColor = '#f3f4f6';
+                (e.target as HTMLElement).style.backgroundColor = '#050635';
+                (e.target as HTMLElement).style.color = '#ffffff';
                 (e.target as HTMLElement).style.transform = 'translateY(-1px)';
               }
             }}
             onMouseOut={(e) => {
               if (!isSubmitting) {
                 (e.target as HTMLElement).style.backgroundColor = '#ffffff';
+                (e.target as HTMLElement).style.color = '#050635';
                 (e.target as HTMLElement).style.transform = 'translateY(0)';
               }
             }}
@@ -1103,13 +1240,13 @@ const Signup = () => {
           width: '100%',
           flexShrink: 0
         }}>
-          <span style={{ color: '#ffffff', fontSize: '14px' }}>
+          <span style={{ color: '#050635', fontSize: '14px' }}>
             이미 계정이 있으신가요?{' '}
           </span>
           <button
             onClick={() => navigate('/login')}
             style={{
-              color: '#ffffff',
+              color: '#2563eb',
               backgroundColor: 'transparent',
               border: 'none',
               cursor: 'pointer',
