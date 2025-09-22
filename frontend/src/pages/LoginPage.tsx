@@ -2,6 +2,7 @@ import {useEffect, useState} from 'react';
 import { useNavigate } from 'react-router-dom';
 import OQ_Logo from '../assets/logos/OQ_Logo_2.png';
 import LoginImage from '../assets/source/로그인이미지.png';
+import useUserStore from '../stores/userStore';
 
 // CSS for responsive design
 const styles = `
@@ -67,8 +68,10 @@ const LogInPage = () => {
   const [rememberLoginId, setRememberLoginId] = useState(false);
   const [autoLogin, setAutoLogin] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const setUser = useUserStore((state) => state.setUser);
   const BASE_URL = import.meta.env.VITE_API_BASE_URL;
   const navigate = useNavigate();
+
 
   useEffect(() => {
     const savedLoginId = localStorage.getItem('rememberedLoginId');
@@ -116,6 +119,8 @@ const LogInPage = () => {
     e.preventDefault();
     setLoginError(''); // 에러 초기화
 
+
+
     try {
         const response = await fetch(`${BASE_URL}/api/users/login`, {
             method : 'POST',
@@ -148,6 +153,15 @@ const LogInPage = () => {
         }
         if (data.refreshToken) {
             localStorage.setItem('refreshToken', data.refreshToken);
+        }
+
+        if (data.user) {
+          setUser({
+            userId: data.user.userId,
+            nickname: data.user.nickName,
+            email: data.user.email,
+            modelImg: data.user.modelImg, // ⚠️ 백엔드 응답 키 확인 필요
+          });
         }
 
         // 아이디 기억하기 기능

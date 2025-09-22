@@ -1,4 +1,9 @@
-import React from 'react';
+import React, {useState} from 'react';
+import useUserStore from '../../stores/authStore';
+import top1 from '../../assets/samples/top6.png';
+import bottom1 from '../../assets/samples/skirt1.png';
+import TryOnModal from './TryOnModal';
+import { urlToFile } from './urlToFile.ts'
 
 interface ClothingItem {
   category: string;
@@ -19,17 +24,144 @@ interface ClothingRecommendationModalProps {
   isOpen: boolean;
   onClose: () => void;
   recommendations: ClothingRecommendation[];
+  // top?:File | null;
+  // bottom?:File | null;
 }
 
 const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = ({
   isOpen,
   onClose,
-  recommendations
+  recommendations,
+  // top,
+  // bottom,
 }) => {
   if (!isOpen) return null;
 
+  const user = useUserStore((state) => state.user);
+  const modelImg = user?.modelImg;
+
+  const [tryOnUrl, setTryOnUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [showTryOnModal, setShowTryOnModal] = useState(false);
+
+  const API_URL = "https://www.ailabapi.com/api/portrait/editing/try-on-clothes-pro";
+  const RESULT_URL = "https://www.ailabapi.com/api/common/query-async-task-result";
+  const API_KEY = "YEm7PrJOfa4BQ0qifUCAv9orIuqc4scxN0WphbulPSnOmZBVl5wD2ytWezyRk8Hs";
+
+  console.log("내 상태", user);
+  console.log("모델 이미지",modelImg);
+
+  const handleTryOn = async () => {
+    try {
+      if (!modelImg) {
+      console.log("내 상태", user);
+      console.log("모델 이미지",modelImg);
+      alert("사용자 이미지가 없습니다.");
+      return;
+      }
+      
+      setLoading(true);
+
+      // modelImg 텍스트 -> file로 변환
+      const response = await fetch(modelImg);
+      if (!response.ok) {
+        throw new Error("이미지를 가져올 수 없습니다. (CORS 문제일 수 있음)");
+      }
+      const blob = await response.blob();
+      const personFile = new File([blob], "person.jpg", {type:blob.type});
+
+      // 테스트용 코드 삭제 예정
+      const topFile = await urlToFile(top1, "top.png");
+      let bottomFile: File | null = null;
+      if (bottom1) {
+        bottomFile = await urlToFile(bottom1, "bottom.png");
+      }
+
+
+      console.log("내 상태", user);
+      console.log("모델 이미지",modelImg);
+      console.log("모델 사진", personFile)
+
+      const formData = new FormData();
+      formData.append("task_type", "async");
+      formData.append("person_image", personFile); 
+      // 차후 props 넘어오면 재설정진행
+      formData.append("top_garment", topFile);
+      if (bottom1) {
+        formData.append("bottom_garment", bottomFile);
+      }
+      formData.append("resolution", "-1");
+      formData.append("restore_face", "true");
+      for (const [key, value] of formData.entries()) {
+        console.log(key, value);
+      }
+
+      // 1. 합성 요청
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "ailabapi-api-key": API_KEY },
+        body: formData,
+      });
+
+      const data = await res.json();
+      console.log("합성 요청 응답:", data);
+
+      if (!data.task_id) {
+        alert("task_id를 받지 못했습니다.");
+        return;
+      }
+
+      const taskId = data.task_id;
+
+      // 2. 결과 조회 (폴링)
+      let resultImg: string | null = null;
+      for (let i = 0; i < 10; i++) {
+        const resultRes = await fetch(
+          `${RESULT_URL}?task_id=${encodeURIComponent(taskId)}`,
+          {
+            method: "GET",
+            headers: { "ailabapi-api-key": API_KEY },
+          }
+        );
+        const resultData = await resultRes.json();
+        console.log("조회 결과:", resultData);
+
+        if (resultData.task_status === 2 && resultData.output?.image_url) {
+          resultImg = resultData.output.image_url;
+          break;
+        }
+        if (resultData.task_status === 3) {
+          alert("합성 실패");
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+      }
+
+      if (resultImg) {
+        setTryOnUrl(resultImg);
+        setShowTryOnModal(true); // 🔥 결과 모달 열기
+      } else {
+        alert("결과를 가져올 수 없습니다.");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("미리보기 실패");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const tryOnModal = () => {
+    setShowTryOnModal(true);
+  };
+
   const getItemImage = (category: string, item: string) => {
-    return `https://via.placeholder.com/120x150/f3f4f6/1f2937?text=${encodeURIComponent(item)}`;
+    const imageMap: { [key: string]: string } = {
+      '상의': top1,
+      '하의': bottom1,
+      '스커트': bottom1
+    };
+    return imageMap[category]
   };
 
   const getCategoryIcon = (category: string) => {
@@ -46,392 +178,353 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      zIndex: 9999,
-      display: 'flex'
-    }}>
+    <>
       <div
         style={{
-          position: 'absolute',
+          position: "fixed",
           top: 0,
           left: 0,
           right: 0,
           bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.5)'
-        }}
-        onClick={onClose}
-      />
-
-      <div
-        style={{
-          position: 'relative',
-          marginLeft: 'auto',
-          height: '100%',
-          width: '500px',
-          backgroundColor: 'white',
-          boxShadow: '-4px 0 20px rgba(0, 0, 0, 0.15)',
-          transform: isOpen ? 'translateX(0)' : 'translateX(100%)',
-          transition: 'transform 0.3s ease-out',
-          overflow: 'hidden',
-          display: 'flex',
-          flexDirection: 'column'
+          zIndex: 9999,
+          display: "flex",
         }}
       >
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '16px',
-          borderBottom: '1px solid #e5e7eb',
-          backgroundColor: 'white'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{
-              width: '32px',
-              height: '32px',
-              backgroundColor: '#ff6b35',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
-              <span style={{ color: 'white', fontSize: '14px', fontWeight: 'bold' }}>👗</span>
-            </div>
-            <div>
-              <h2 style={{ fontSize: '18px', fontWeight: '600', color: '#1f2937', margin: 0 }}>AI 옷 추천</h2>
-              <p style={{ fontSize: '14px', color: '#6b7280', margin: 0 }}>상황에 맞는 완벽한 코디</p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: "rgba(0, 0, 0, 0.5)",
+          }}
+          onClick={onClose}
+        />
+
+        <div
+          style={{
+            position: "relative",
+            marginLeft: "auto",
+            height: "100%",
+            width: "500px",
+            backgroundColor: "white",
+            boxShadow: "-4px 0 20px rgba(0, 0, 0, 0.15)",
+            transform: isOpen ? "translateX(0)" : "translateX(100%)",
+            transition: "transform 0.3s ease-out",
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
+          {/* 헤더 */}
+          <div
             style={{
-              padding: '8px',
-              backgroundColor: 'transparent',
-              border: 'none',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'background-color 0.2s'
-            }}
-            onMouseOver={(e) => {
-              e.currentTarget.style.backgroundColor = '#f3f4f6';
-            }}
-            onMouseOut={(e) => {
-              e.currentTarget.style.backgroundColor = 'transparent';
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: "16px",
+              borderBottom: "1px solid #e5e7eb",
+              backgroundColor: "white",
             }}
           >
-            <svg style={{ width: '20px', height: '20px', color: '#6b7280' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+              <div
+                style={{
+                  width: "32px",
+                  height: "32px",
+                  backgroundColor: "#ff6b35",
+                  borderRadius: "8px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <span
+                  style={{ color: "white", fontSize: "14px", fontWeight: "bold" }}
+                >
+                  👗
+                </span>
+              </div>
+              <div>
+                <h2
+                  style={{
+                    fontSize: "18px",
+                    fontWeight: "600",
+                    color: "#1f2937",
+                    margin: 0,
+                  }}
+                >
+                  AI 옷 추천
+                </h2>
+                <p style={{ fontSize: "14px", color: "#6b7280", margin: 0 }}>
+                  상황에 맞는 완벽한 코디
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={onClose}
+              style={{
+                padding: "8px",
+                backgroundColor: "transparent",
+                border: "none",
+                borderRadius: "8px",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                transition: "background-color 0.2s",
+              }}
+              onMouseOver={(e) => {
+                e.currentTarget.style.backgroundColor = "#f3f4f6";
+              }}
+              onMouseOut={(e) => {
+                e.currentTarget.style.backgroundColor = "transparent";
+              }}
+            >
+              <svg
+                style={{ width: "20px", height: "20px", color: "#6b7280" }}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            </button>
+          </div>
 
-        <div style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '16px'
-        }}>
+          {/* 추천 목록 */}
+          <div style={{ flex: 1, overflowY: "auto", padding: "16px" }}>
             {recommendations && recommendations.length > 0 ? (
               recommendations.map((recommendation, index) => (
-                <div key={index} style={{
-                  backgroundColor: '#f9fafb',
-                  borderRadius: '12px',
-                  padding: '16px',
-                  border: '1px solid #e5e7eb',
-                  marginBottom: '24px'
-                }}>
+                <div
+                  key={index}
+                  style={{
+                    backgroundColor: "#f9fafb",
+                    borderRadius: "12px",
+                    padding: "16px",
+                    border: "1px solid #e5e7eb",
+                    marginBottom: "24px",
+                  }}
+                >
+                  {/* 제목 + 버튼 */}
                   <div
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between', // 제목과 버튼 그룹을 양 끝으로
-                      marginBottom: '12px',
-                      gap: '8px'
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      marginBottom: "12px",
+                      gap: "8px",
                     }}
                   >
-                    {/* 왼쪽: 번호 + 제목 */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                       <span
                         style={{
-                          backgroundColor: '#ff6b35',
-                          color: 'white',
-                          fontSize: '12px',
-                          fontWeight: 'bold',
-                          padding: '4px 8px',
-                          borderRadius: '20px'
+                          backgroundColor: "#ff6b35",
+                          color: "white",
+                          fontSize: "12px",
+                          fontWeight: "bold",
+                          padding: "4px 8px",
+                          borderRadius: "20px",
                         }}
                       >
                         {index + 1}
                       </span>
                       <h3
                         style={{
-                          fontWeight: '600',
-                          color: '#1f2937',
-                          fontSize: '16px',
-                          margin: 0
+                          fontWeight: "600",
+                          color: "#1f2937",
+                          fontSize: "16px",
+                          margin: 0,
                         }}
                       >
-                      {recommendation.title}
+                        {recommendation.title}
                       </h3>
                     </div>
 
-                    {/* 오른쪽: 버튼 그룹 */}
-                    <div style={{ display: 'flex', gap: '8px' }}>
+                    {/* 버튼 그룹 */}
+                    <div style={{ display: "flex", gap: "8px" }}>
                       <button
+                        onClick={handleTryOn}
+                        disabled={loading}
                         style={{
-                          padding: '4px 8px',
-                          backgroundColor: '#3b82f6',
-                          color: 'white',
-                          border: 'none',
-                          borderRadius: '6px',
-                          cursor: 'pointer',
-                          fontSize: '12px'
+                          padding: "4px 8px",
+                          backgroundColor: "#3b82f6",
+                          color: "white",
+                          border: "none",
+                          borderRadius: "6px",
+                          cursor: "pointer",
+                          fontSize: "12px",
                         }}
                       >
-                        미리보기
+                        {loading ? "합성 중..." : "미리보기"}
                       </button>
                       <button
+                        onClick = {tryOnModal}
                         style={{
-                          padding: '4px 8px',
-                          backgroundColor: '#10b981',
-                          color: 'white',
-                          border: 'none',
-                          borderRadius: '6px',
-                          cursor: 'pointer',
-                          fontSize: '12px'
+                          padding: "4px 8px",
+                          backgroundColor: "#10b981",
+                          color: "white",
+                          border: "none",
+                          borderRadius: "6px",
+                          cursor: "pointer",
+                          fontSize: "12px",
                         }}
                       >
                         장바구니
                       </button>
+                      {/* 🔥 TryOnModal 단순 호출 */}
+                      {showTryOnModal && (
+                        <TryOnModal onClose={() => setShowTryOnModal(false)} />
+                      )}
                     </div>
                   </div>
 
-                  <p style={{
-                    fontSize: '14px',
-                    color: '#6b7280',
-                    marginBottom: '16px',
-                    lineHeight: '1.5',
-                    margin: '0 0 16px 0'
-                  }}>
+                  <p
+                    style={{
+                      fontSize: "14px",
+                      color: "#6b7280",
+                      marginBottom: "16px",
+                      lineHeight: "1.5",
+                      margin: "0 0 16px 0",
+                    }}
+                  >
                     {recommendation.description}
                   </p>
 
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(2, 1fr)',
-                    gap: '12px',
-                    marginBottom: '16px'
-                  }}>
+                  {/* 아이템 리스트 */}
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(2, 1fr)",
+                      gap: "12px",
+                      marginBottom: "16px",
+                    }}
+                  >
                     {recommendation.items.map((item, itemIndex) => (
-                      <div key={itemIndex} style={{
-                        backgroundColor: 'white',
-                        borderRadius: '8px',
-                        padding: '12px',
-                        border: '1px solid #f3f4f6',
-                        transition: 'border-color 0.2s'
-                      }}
-                      onMouseOver={(e) => {
-                        e.currentTarget.style.borderColor = '#fed7c3';
-                      }}
-                      onMouseOut={(e) => {
-                        e.currentTarget.style.borderColor = '#f3f4f6';
-                      }}>
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          marginBottom: '8px'
-                        }}>
-                          <span style={{ fontSize: '18px' }}>{getCategoryIcon(item.category)}</span>
-                          <span style={{
-                            fontSize: '12px',
-                            fontWeight: '500',
-                            color: '#6b7280',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em'
-                          }}>
+                      <div
+                        key={itemIndex}
+                        style={{
+                          backgroundColor: "white",
+                          borderRadius: "8px",
+                          padding: "12px",
+                          border: "1px solid #f3f4f6",
+                          transition: "border-color 0.2s",
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "8px",
+                            marginBottom: "8px",
+                          }}
+                        >
+                          <span style={{ fontSize: "18px" }}>
+                            {getCategoryIcon(item.category)}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: "12px",
+                              fontWeight: "500",
+                              color: "#6b7280",
+                            }}
+                          >
                             {item.category}
                           </span>
                         </div>
-
-                        <div style={{
-                          aspectRatio: '1',
-                          backgroundColor: '#f3f4f6',
-                          borderRadius: '8px',
-                          marginBottom: '8px',
-                          overflow: 'hidden'
-                        }}>
+                        <div
+                          style={{
+                            aspectRatio: "1",
+                            backgroundColor: "#f3f4f6",
+                            borderRadius: "8px",
+                            marginBottom: "8px",
+                            overflow: "hidden",
+                          }}
+                        >
                           <img
                             src={getItemImage(item.category, item.item)}
                             alt={item.item}
                             style={{
-                              width: '100%',
-                              height: '100%',
-                              objectFit: 'cover'
+                              width: "100%",
+                              height: "100%",
+                              objectFit: "cover",
                             }}
                           />
                         </div>
-
                         <div>
-                          <h4 style={{
-                            fontWeight: '500',
-                            fontSize: '14px',
-                            color: '#1f2937',
-                            marginBottom: '4px',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            display: '-webkit-box',
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: 'vertical'
-                          }}>
+                          <h4
+                            style={{
+                              fontWeight: "500",
+                              fontSize: "14px",
+                              color: "#1f2937",
+                              marginBottom: "4px",
+                            }}
+                          >
                             {item.item}
                           </h4>
-                          <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            marginBottom: '4px'
-                          }}>
-                            <div
-                              style={{
-                                width: '12px',
-                                height: '12px',
-                                borderRadius: '50%',
-                                border: '1px solid #d1d5db',
-                                backgroundColor: item.color.toLowerCase() === 'white' || item.color.toLowerCase() === '화이트' ? '#ffffff' :
-                                               item.color.toLowerCase() === 'black' || item.color.toLowerCase() === '블랙' ? '#000000' :
-                                               item.color.toLowerCase() === 'navy' || item.color.toLowerCase() === '네이비' ? '#001f3f' :
-                                               item.color.toLowerCase() === 'gray' || item.color.toLowerCase() === '그레이' ? '#6b7280' :
-                                               item.color.toLowerCase() === 'brown' || item.color.toLowerCase() === '브라운' ? '#8b4513' : '#6b7280'
-                              }}
-                            />
-                            <span style={{ fontSize: '12px', color: '#6b7280' }}>{item.color}</span>
-                          </div>
-                          <p style={{ fontSize: '12px', color: '#9ca3af', margin: 0 }}>{item.material}</p>
+                          <span style={{ fontSize: "12px", color: "#6b7280" }}>
+                            {item.color}
+                          </span>
                         </div>
                       </div>
                     ))}
                   </div>
-
-                  <div style={{ fontSize: '14px' }}>
-                    <div style={{
-                      backgroundColor: '#eff6ff',
-                      border: '1px solid #bfdbfe',
-                      borderRadius: '8px',
-                      padding: '12px',
-                      marginBottom: '12px'
-                    }}>
-                      <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        marginBottom: '4px'
-                      }}>
-                        <span style={{ color: '#2563eb' }}>💡</span>
-                        <span style={{ fontWeight: '500', color: '#1e3a8a' }}>스타일링 팁</span>
-                      </div>
-                      <p style={{
-                        color: '#1e40af',
-                        lineHeight: '1.5',
-                        margin: 0
-                      }}>{recommendation.styling_tips}</p>
-                    </div>
-
-                    {recommendation.tpo_reason && (
-                      <div style={{
-                        backgroundColor: '#f0fdf4',
-                        border: '1px solid #bbf7d0',
-                        borderRadius: '8px',
-                        padding: '12px'
-                      }}>
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          marginBottom: '4px'
-                        }}>
-                          <span style={{ color: '#16a34a' }}>🎯</span>
-                          <span style={{ fontWeight: '500', color: '#14532d' }}>TPO 적합성</span>
-                        </div>
-                        <p style={{
-                          color: '#15803d',
-                          lineHeight: '1.5',
-                          margin: 0
-                        }}>{recommendation.tpo_reason}</p>
-                      </div>
-                    )}
-                  </div>
                 </div>
               ))
             ) : (
-              <div style={{
-                textAlign: 'center',
-                padding: '48px 0'
-              }}>
-                <div style={{
-                  width: '64px',
-                  height: '64px',
-                  backgroundColor: '#e5e7eb',
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  margin: '0 auto 16px auto'
-                }}>
-                  <span style={{ fontSize: '32px' }}>👗</span>
-                </div>
-                <h3 style={{
-                  fontSize: '18px',
-                  fontWeight: '500',
-                  color: '#1f2937',
-                  margin: '0 0 8px 0'
-                }}>추천 정보 없음</h3>
-                <p style={{
-                  color: '#6b7280',
-                  margin: 0
-                }}>AI가 추천을 생성하지 못했습니다.</p>
+              <div style={{ textAlign: "center", padding: "48px 0" }}>
+                <h3 style={{ fontSize: "18px", color: "#1f2937" }}>
+                  추천 정보 없음
+                </h3>
+                <p style={{ color: "#6b7280" }}>
+                  AI가 추천을 생성하지 못했습니다.
+                </p>
               </div>
             )}
-        </div>
+          </div>
 
-        <div style={{
-          borderTop: '1px solid #e5e7eb',
-          padding: '16px',
-          backgroundColor: 'white'
-        }}>
-          <button
-            onClick={onClose}
+          {/* 확인 버튼 */}
+          <div
             style={{
-              width: '100%',
-              backgroundColor: '#ff6b35',
-              color: 'white',
-              fontWeight: '500',
-              padding: '12px 16px',
-              borderRadius: '8px',
-              border: 'none',
-              cursor: 'pointer',
-              transition: 'background-color 0.2s'
-            }}
-            onMouseOver={(e) => {
-              e.currentTarget.style.backgroundColor = '#e55a2b';
-            }}
-            onMouseOut={(e) => {
-              e.currentTarget.style.backgroundColor = '#ff6b35';
+              borderTop: "1px solid #e5e7eb",
+              padding: "16px",
+              backgroundColor: "white",
             }}
           >
-            확인
-          </button>
+            <button
+              onClick={onClose}
+              style={{
+                width: "100%",
+                backgroundColor: "#ff6b35",
+                color: "white",
+                fontWeight: "500",
+                padding: "12px 16px",
+                borderRadius: "8px",
+                border: "none",
+                cursor: "pointer",
+              }}
+            >
+              확인
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+
+      {/* 🔥 합성 결과 TryOnModal */}
+      {showTryOnModal && tryOnUrl && (
+        <TryOnModal
+          imageUrl={tryOnUrl}
+          onClose={() => setShowTryOnModal(false)}
+        />
+      )}
+    </>
   );
-};
+}
 
 export default ClothingRecommendationModal;

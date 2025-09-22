@@ -43,7 +43,14 @@ function ChatPage() {
   const [recommendations, setRecommendations] = useState<ClothingRecommendation[]>([]);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  
+  // const [selectedTopFile, setSelectedTopFile] = useState<File | null>(null);
+  // const [selectedBottomFile, setSelectedBottomFile] = useState<File | null>(null);
+
+  const BASE_URL = import.meta.env.VITE_API_BASE_URL;
+
   const inputRef = useRef<HTMLInputElement>(null);
+
   const { user, isInitialized } = useAuthStore();
   const navigate = useNavigate();
 
@@ -340,7 +347,7 @@ function ChatPage() {
         throw new Error('인증 토큰이 없습니다.');
       }
 
-      const response = await fetch('/api/ai/request/stream', {
+      const response = await fetch(`${BASE_URL}/api/ai/request/stream`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -685,6 +692,8 @@ function ChatPage() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         recommendations={recommendations}
+        // top={selectedTopFile}      // 실제 선택된 File 객체
+        // bottom={selectedBottomFile} // 선택된 File 없으면 undefined 가능
       />
 
       <style>{`
