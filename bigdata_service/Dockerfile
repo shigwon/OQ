@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Python 심볼릭 링크 생성
-RUN ln -s /usr/bin/python3.10 /usr/bin/python
+RUN ln -s /usr/bin/python3 /usr/bin/python
 
 # 작업 디렉토리 설정
 WORKDIR /app
