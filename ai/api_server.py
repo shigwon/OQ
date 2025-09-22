@@ -219,18 +219,61 @@ def get_user_name_by_id(user_id: int) -> str:
     finally:
         db.disconnect()
 
-@app.post("/ai/request", response_model=RecommendationResponse)
+@app.post("/ai/request/debug-stream")
+async def ai_request_debug_stream(request: dict):
+    """AI 분석 과정 디버그 로그 스트리밍"""
+    async def generate_debug_stream():
+        try:
+            # 요청에서 필드 추출
+            if "userId" in request:
+                user_name = get_user_name_by_id(request["userId"])
+                chat_session_id = request.get("sessionId")
+                message = request["message"]
+            else:
+                user_name = request["user_name"]
+                chat_session_id = request.get("chat_session_id")
+                message = request["message"]
+
+            # 사용자 에이전트 가져오기
+            agent = get_agent(user_name, chat_session_id)
+
+            # 스트리밍 콜백 정의
+            def stream_callback(data):
+                return data
+
+            # 스트리밍 메시지 수집용 리스트
+            debug_messages = []
+
+            def capture_debug(data):
+                debug_messages.append(data['content'])
+
+            # 추천 실행 (디버그 메시지만 수집)
+            agent.run_with_streaming(message, capture_debug)
+
+            # 디버그 메시지들을 하나씩 스트리밍
+            for debug_msg in debug_messages:
+                yield f"data: {json.dumps({'content': debug_msg}, ensure_ascii=False)}\n\n"
+                # 약간의 딜레이로 실시간 느낌 연출
+                await asyncio.sleep(0.3)
+
+            # 완료 신호
+            yield f"data: {json.dumps({'content': '분석 완료'}, ensure_ascii=False)}\n\n"
+
+        except Exception as e:
+            yield f"data: {json.dumps({'content': f'오류: {str(e)}'}, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(generate_debug_stream(), media_type="text/event-stream")
+
+@app.post("/ai/request")
 async def ai_request(request: dict):
-    """Spring Boot에서 전달받은 AI 요청 처리"""
+    """Spring Boot에서 전달받은 AI 요청 처리 (JSON 응답)"""
     try:
         # 요청에서 필드 추출
         if "userId" in request:
-            # userId로 user_name 조회
             user_name = get_user_name_by_id(request["userId"])
             chat_session_id = request.get("sessionId")
             message = request["message"]
         else:
-            # 기존 방식
             user_name = request["user_name"]
             chat_session_id = request.get("chat_session_id")
             message = request["message"]
@@ -241,32 +284,26 @@ async def ai_request(request: dict):
         # 추천 실행
         response = agent.run(message)
 
-        # 응답에서 인코딩 문제가 될 수 있는 문자들 정제
+        # 응답 정제
         cleaned_response = clean_text_for_encoding(response)
-
-        # 응답 파싱 및 구조화
         parsed_response = parse_agent_response(cleaned_response)
-
-        # flag를 무조건 0으로 설정 (추가 질문 필요 상태로 설정)
         parsed_response["flag"] = 0
-
-        # 실제 메시지 포함
         parsed_response["message"] = message
 
-        return RecommendationResponse(
-            success=True,
-            message="추천 완료",
-            data=parsed_response
-        )
+        # JSON 응답 반환
+        return {
+            'success': True,
+            'message': '추천 완료',
+            'data': parsed_response
+        }
 
-    except HTTPException as e:
-        raise e
     except Exception as e:
-        import traceback
-        error_detail = f"추천 생성 실패: {str(e)}"
-        print(f"[ERROR] /ai/request 엔드포인트 에러: {error_detail}")
-        print(f"[TRACEBACK] {traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=error_detail)
+        error_detail = str(e)
+        return {
+            'success': False,
+            'error': '추천 생성 실패',
+            'detail': error_detail
+        }
 
 @app.post("/ai/recommendation", response_model=RecommendationResponse)
 async def get_recommendation(request: RecommendationRequest):

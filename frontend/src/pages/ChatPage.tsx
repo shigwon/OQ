@@ -237,7 +237,15 @@ function ChatPage() {
       .replace(/(사용자 선호도|구성 아이템|스타일링 팁|TPO 적합성|피드백 안내):/g, '<strong>$1:</strong>')
       .replace(/(TPO 기반 맞춤 추천|추천 코디)/g, '<strong>$1</strong>')
       // 4. 임시 마킹을 실제 HTML로 변환
-      .replace(/\|\|BOLD_START\|\|(.*?)\|\|BOLD_END\|\|/g, '<strong>$1</strong>');
+      .replace(/\|\|BOLD_START\|\|(.*?)\|\|BOLD_END\|\|/g, '<strong>$1</strong>')
+      // 5. 줄바꿈 처리 개선
+      .replace(/\\n/g, '<br>')     // 이스케이프된 \n 처리
+      .replace(/\r\n/g, '<br>')    // Windows 줄바꿈
+      .replace(/\n/g, '<br>')      // Unix 줄바꿈
+      .replace(/\r/g, '<br>')      // Mac 줄바꿈
+      // 6. 연속된 <br> 정리 및 섹션 구분
+      .replace(/(<br\s*\/?>\s*){3,}/g, '<br><br>')  // 3개 이상 → 2개로
+      .replace(/(<br\s*\/?>\s*){2}/g, '<br><br>');  // 일관된 형태로 정규화
   };
 
   const isClothingRecommendation = (message: string): boolean => {

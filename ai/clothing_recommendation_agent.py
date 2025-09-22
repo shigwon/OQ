@@ -326,6 +326,110 @@ class ClothingRecommendationAgent:
 
         return "\n".join(context_parts)
 
+    def _get_mysql_conversation_context(self, limit: int = 10) -> str:
+        """MySQL에서 최근 대화 히스토리를 가져와서 컨텍스트 문자열로 변환"""
+        try:
+            if not self.user_info or not self.chat_session_id:
+                return "이번이 첫 대화입니다."
+
+            user_id = self.user_info['user_id']
+
+            # MySQL에서 최근 대화 히스토리 조회
+            history = self.db.get_chat_history(user_id, self.chat_session_id, limit=limit)
+
+            if not history:
+                return "이번이 첫 대화입니다."
+
+            context_parts = ["=== 이전 대화 내용 (최근 순) ==="]
+
+            # TPO 관련 정보 추출
+            tpo_info = {"time": [], "place": [], "occasion": []}
+            previous_recommendations = []
+
+            for msg in history:
+                role = "사용자" if msg['sender_type'] == 'User' else "AI"
+                content = msg['message_content']
+                timestamp = msg['created_at']
+
+                # TPO 정보 추출
+                if msg['sender_type'] == 'User':
+                    # 시간 관련 키워드
+                    time_keywords = ['오후', '저녁', '아침', '낮', '밤', '새벽', '오전']
+                    for keyword in time_keywords:
+                        if keyword in content and keyword not in tpo_info["time"]:
+                            tpo_info["time"].append(keyword)
+
+                    # 장소 관련 키워드
+                    place_keywords = ['회사', '학교', '카페', '식당', '데이트', '산책', '쇼핑', '여행', '집', '야외', '실내']
+                    for keyword in place_keywords:
+                        if keyword in content and keyword not in tpo_info["place"]:
+                            tpo_info["place"].append(keyword)
+
+                    # 상황 관련 키워드
+                    occasion_keywords = ['미팅', '면접', '약속', '모임', '파티', '결혼식', '장례식', '운동', '휴식']
+                    for keyword in occasion_keywords:
+                        if keyword in content and keyword not in tpo_info["occasion"]:
+                            tpo_info["occasion"].append(keyword)
+
+                # 이전 추천 내용 추출 (더 정확하게)
+                elif msg['sender_type'] == 'AI' and ('추천' in content or 'TPO' in content):
+                    # 구체적인 아이템 이름 추출
+                    import re
+                    items = []
+
+                    # 일반적인 의류 아이템 패턴 추출
+                    patterns = [
+                        r'(\w+\s*블레이저)', r'(\w+\s*치노\s*팬츠)', r'(\w+\s*니트)', r'(\w+\s*슬랙스)',
+                        r'(\w+\s*카디건)', r'(\w+\s*셔츠)', r'(\w+\s*티셔츠)', r'(\w+\s*청바지)',
+                        r'(\w+\s*코트)', r'(\w+\s*재킷)', r'(\w+\s*팬츠)', r'(\w+\s*바지)',
+                        r'(\w+\s*원피스)', r'(\w+\s*스커트)', r'(\w+\s*조끼)'
+                    ]
+
+                    for pattern in patterns:
+                        matches = re.findall(pattern, content, re.IGNORECASE)
+                        items.extend(matches)
+
+                    if items:
+                        # 중복 제거
+                        unique_items = list(set(items))
+                        previous_recommendations.append(f"이전 추천 아이템: {', '.join(unique_items)}")
+                    else:
+                        # 패턴으로 찾지 못한 경우 전체 내용 요약
+                        if len(content) > 150:
+                            summary = content[:150] + "..."
+                        else:
+                            summary = content
+                        previous_recommendations.append(f"이전 추천: {summary}")
+
+                # 대화 내용 추가 (길이 제한)
+                display_content = content[:150] + "..." if len(content) > 150 else content
+                context_parts.append(f"{role}: {display_content}")
+
+            # TPO 정보 요약 추가
+            if any(tpo_info.values()):
+                context_parts.append("\n=== 추출된 TPO 정보 ===")
+                if tpo_info["time"]:
+                    context_parts.append(f"시간: {', '.join(tpo_info['time'])}")
+                if tpo_info["place"]:
+                    context_parts.append(f"장소: {', '.join(tpo_info['place'])}")
+                if tpo_info["occasion"]:
+                    context_parts.append(f"상황: {', '.join(tpo_info['occasion'])}")
+
+            # 이전 추천 요약 추가
+            if previous_recommendations:
+                context_parts.append("\n=== 이전 추천 이력 ===")
+                # 최근 2개만 표시
+                for rec in previous_recommendations[-2:]:
+                    context_parts.append(rec)
+                context_parts.append("\n절대 중요: 사용자가 '다른 옷' 또는 '다른 추천'을 요청했다면, 위의 이전 추천 아이템들과는 완전히 다른 새로운 아이템들로만 추천해주세요! 같은 아이템(블레이저, 치노 팬츠 등)은 절대 다시 추천하지 마세요!")
+
+            print(f"MySQL 대화 컨텍스트 생성 완료: {len(history)}개 메시지 분석")
+            return "\n".join(context_parts)
+
+        except Exception as e:
+            print(f"MySQL 대화 컨텍스트 생성 실패: {e}")
+            return "대화 히스토리를 불러올 수 없습니다."
+
     def _create_workflow(self):
         workflow = StateGraph(AgentState)
         
@@ -404,7 +508,79 @@ class ClothingRecommendationAgent:
     
     def _should_ask_clarification(self, state: AgentState) -> str:
         user_message = state["messages"][-1].content if state["messages"] else ""
+        send_stream = state.get("stream_callback")
+
         print(f"DEBUG - Route decision for: '{user_message}'")
+
+        # 다른 옷/다른 추천 요청인지 확인
+        alternative_keywords = ["다른 옷", "다른 추천", "다른 코디", "다른 스타일", "다른거", "다른 것", "바꿔", "변경", "새로운 추천"]
+        is_alternative_request = any(keyword in user_message for keyword in alternative_keywords)
+
+        if is_alternative_request:
+            print("DEBUG - Alternative recommendation request detected")
+            if send_stream:
+                send_stream("다른 추천 요청 감지됨")
+            # MySQL에서 TPO 정보가 있는지 AI로 분석
+            try:
+                if send_stream:
+                    send_stream("이전 대화 내역 조회 중...")
+                conversation_context = self._get_mysql_conversation_context(limit=10)
+
+                if send_stream:
+                    send_stream("AI가 TPO 정보 분석 중...")
+
+                # AI가 이전 대화에서 TPO 정보를 분석
+                tpo_analysis_prompt = f"""
+                다음은 사용자와의 이전 대화 내용입니다. 이 대화에서 TPO(Time, Place, Occasion) 정보가 충분히 제공되었는지 분석해주세요.
+
+                이전 대화 내용:
+                {conversation_context}
+
+                분석 기준:
+                - Time (시간): 언제 입을지 (아침, 저녁, 오후 등)
+                - Place (장소): 어디서 입을지 (공원, 카페, 회사, 학교 등)
+                - Occasion (상황): 어떤 목적으로 입을지 (데이트, 면접, 파티, 산책 등)
+
+                다음 JSON 형식으로만 응답하세요:
+                {{
+                    "has_sufficient_tpo": true 또는 false,
+                    "extracted_tpo": {{
+                        "time": "추출된 시간 정보 또는 null",
+                        "place": "추출된 장소 정보 또는 null",
+                        "occasion": "추출된 상황 정보 또는 null"
+                    }},
+                    "reason": "판단 이유"
+                }}
+                """
+
+                response = self.client.chat.completions.create(
+                    model="gpt-4o-mini",
+                    messages=[{"role": "user", "content": tpo_analysis_prompt}],
+                    temperature=0.1
+                )
+
+                response_text = response.choices[0].message.content.strip()
+
+                # JSON 파싱
+                if response_text.startswith("```json"):
+                    response_text = response_text[7:-3].strip()
+                elif response_text.startswith("```"):
+                    response_text = response_text[3:-3].strip()
+
+                import json
+                tpo_analysis = json.loads(response_text)
+
+                print(f"DEBUG - AI TPO analysis: {tpo_analysis}")
+
+
+                if tpo_analysis.get("has_sufficient_tpo", False):
+                    print("DEBUG - Route: continue (Alternative request with sufficient TPO context)")
+                    return "continue"
+                else:
+                    print("DEBUG - Route: clarify (Alternative request but insufficient TPO context)")
+
+            except Exception as e:
+                print(f"DEBUG - Error analyzing MySQL context with AI: {e}")
 
         # 먼저 패션/의류 관련 질문인지 확인
         try:
@@ -484,9 +660,18 @@ class ClothingRecommendationAgent:
             tpo_count = sum(1 for v in detected_tpo.values() if v and v != "null")
             print(f"DEBUG - AI TPO count: {tpo_count}, detected_tpo: {detected_tpo}")
 
+            if send_stream:
+                time_val = detected_tpo.get("time", "null")
+                place_val = detected_tpo.get("place", "null")
+                occasion_val = detected_tpo.get("occasion", "null")
+                send_stream(f"추출된 TPO: 시간({time_val}), 장소({place_val}), 상황({occasion_val})")
+                send_stream(f"TPO 완성도: {tpo_count}/3개 항목 확인됨")
+
             # TPO 3개가 모두 있어야 바로 추천 (더 엄격한 조건)
             if tpo_count >= 3:
                 print("DEBUG - Route: continue (TPO 3개 모두 충족)")
+                if send_stream:
+                    send_stream("TPO 정보 충분함 - 바로 추천 생성 가능")
                 return "continue"
 
             # TPO가 2개만 있고, 그 중 하나가 구체적인 place나 occasion인 경우에만 추천
@@ -1243,26 +1428,31 @@ class ClothingRecommendationAgent:
         return state
     
     def get_weather_context(self, state: AgentState) -> AgentState:
+        send_stream = state.get("stream_callback")
         user_info = state.get("user_info", {})
         user_address = user_info.get("address", "")
         weather_requirements = state.get("weather_requirements", {})
         tpo_analysis = state.get("tpo_analysis", {})
-        
+
         # 이동할 목적지가 있는지 확인
         destination = weather_requirements.get("destination")
         place = tpo_analysis.get("place", "실내")
         indoor_outdoor = weather_requirements.get("indoor_outdoor", "실내")
-        
+
         weather_location = destination if destination else user_address
-        
+
         if weather_location:
             location_name = destination if destination else user_address
             print(f"{location_name} 지역의 실시간 날씨 조회 중...")
+            if send_stream:
+                send_stream(f"{location_name} 지역의 실시간 날씨 조회 중...")
             weather_data = self.weather_service.get_weather_from_address(weather_location)
-            
+
             if weather_data:
                 base_weather_context = self.weather_service.get_clothing_weather_context(weather_data)
                 print(f"날씨 정보 조회 완료: {weather_data['temperature']}°C, {weather_data['weather_description']}")
+                if send_stream:
+                    send_stream(f"날씨 정보: {weather_data['temperature']}°C, {weather_data['weather_description']}")
                 
                 # TPO와 날씨를 결합한 컨텍스트 생성
                 combined_context = self._create_weather_tpo_context(
@@ -1596,23 +1786,56 @@ class ClothingRecommendationAgent:
         }
     
     def generate_recommendations(self, state: AgentState) -> AgentState:
+        send_stream = state.get("stream_callback")
+
+        if send_stream:
+            send_stream("최종 추천 생성 시작...")
+
         preferences = state["user_preferences"]
         weather = state["weather_info"]
         style_category = state["style_category"]
         style_features = state.get("style_features", "")
         style_combinations = state.get("style_combinations", [])
-        
+
         # TPO와 체형 정보 수집
         tpo_analysis = state.get("tpo_analysis", {})
         body_info = state.get("body_info", {})
         feedback_constraints = state.get("feedback_constraints", {})
-        
+
+        if send_stream:
+            send_stream("TPO 정보 종합 분석 중...")
+            time_info = tpo_analysis.get('time', '정보없음')
+            place_info = tpo_analysis.get('place', '정보없음')
+            occasion_info = tpo_analysis.get('occasion', '정보없음')
+            send_stream(f"확정된 TPO: 시간({time_info}), 장소({place_info}), 상황({occasion_info})")
+
+        # MySQL에서 최근 대화 히스토리 가져오기 (상한 10개)
+        if send_stream:
+            send_stream("이전 대화 기록 분석 중...")
+        conversation_history_context = self._get_mysql_conversation_context(limit=10)
+
         # BMI 기반 체형별 스타일 팁 생성
+        if send_stream:
+            send_stream("사용자 체형 정보 분석 중...")
         body_style_tips = self._get_body_style_tips(body_info)
-        
+
+        if send_stream and body_info:
+            bmi_category = body_info.get("bmi_category", "정보없음")
+            send_stream(f"체형 분석 결과: {bmi_category} - 맞춤형 스타일 팁 적용")
+        elif send_stream:
+            send_stream("체형 정보 없음 - 일반적인 스타일 가이드 적용")
+
         # 피드백 제약사항 정리
         feedback_context = ""
         if feedback_constraints:
+            if send_stream:
+                dislikes = feedback_constraints.get('dislikes', [])
+                improvements = feedback_constraints.get('improvements', [])
+                if dislikes:
+                    send_stream(f"이전 피드백 반영: 제외할 요소 {len(dislikes)}개 확인")
+                if improvements:
+                    send_stream(f"개선 요청사항 {len(improvements)}개 적용 중...")
+
             feedback_context = f"""
 **이전 피드백 반영 사항:**
 - 제외할 요소: {', '.join(feedback_constraints.get('dislikes', []))}
@@ -1650,8 +1873,11 @@ class ClothingRecommendationAgent:
         **스타일 정보 (데이터베이스 기반):**
         {getattr(self, 'style_knowledge', '스타일 정보 없음')}
 
+        **이전 대화 내용 (MySQL에서 가져온 최근 대화):**
+        {conversation_history_context}
+
         {feedback_context}
-        
+
         **추천 지침:**
         1. 사용자의 선호 스타일을 최우선으로 고려하여 추천
         2. 위의 대중적 조합들을 참고하되, TPO와 날씨에 맞게 조정
@@ -1662,6 +1888,7 @@ class ClothingRecommendationAgent:
         7. 피드백이 있다면 반드시 반영하여 개선된 추천 제공
         8. 상의와 하의만 추천 (신발, 아우터 제외)
         9. 가격이나 브랜드 정보는 포함하지 않음
+        10. 절대 중요: 이전 대화에서 이미 추천한 아이템들(블레이저, 치노 팬츠, 니트, 슬랙스 등)은 절대 다시 추천하지 말고, 완전히 다른 새로운 아이템들로만 추천하세요!
         
         다음 JSON 형식으로 정확히 3가지 추천 코디를 제공하세요:
         {{
@@ -1683,8 +1910,17 @@ class ClothingRecommendationAgent:
             ]
         }}
         """
-        
+
+        if send_stream:
+            send_stream("AI 모델에게 추천 생성 요청 중...")
+            send_stream(f"분석 대상 스타일: {style_category}")
+            if style_combinations:
+                send_stream(f"참고할 스타일 조합 {len(style_combinations)}개 검토 중...")
+
         try:
+            if send_stream:
+                send_stream("GPT-4 모델이 개인 맞춤 추천을 생성하고 있습니다...")
+
             response = self.client.chat.completions.create(
                 model="gpt-4o-mini",
                 messages=[
@@ -1694,18 +1930,32 @@ class ClothingRecommendationAgent:
                 temperature=0.7
             )
             
+            if send_stream:
+                send_stream("AI 모델 응답 수신 완료!")
+                send_stream("추천 데이터 파싱 중...")
+
             response_text = response.choices[0].message.content.strip()
             # JSON 블록 마크다운 제거
             if response_text.startswith('```json'):
                 response_text = response_text[7:-3].strip()
             elif response_text.startswith('```'):
                 response_text = response_text[3:-3].strip()
-            
+
             recommendations_data = json.loads(response_text)
             state["recommendations"] = recommendations_data["recommendations"]
+
+            if send_stream:
+                recommendations_count = len(recommendations_data["recommendations"])
+                send_stream(f"{recommendations_count}개의 맞춤 추천 생성 완료!")
+                for i, rec in enumerate(recommendations_data["recommendations"], 1):
+                    send_stream(f"추천 {i}: {rec.get('title', '제목없음')}")
             
         except Exception as e:
             print(f"추천 생성 오류: {e}")
+            if send_stream:
+                send_stream("AI 모델 응답 처리 중 오류 발생")
+                send_stream("기본 추천으로 대체 생성 중...")
+
             # 기본 추천 생성시에도 체형 팁 포함
             body_tips = self._get_body_style_tips(state.get("body_info", {}))
             state["recommendations"] = [
@@ -1867,6 +2117,72 @@ class ClothingRecommendationAgent:
         state["messages"].append(AIMessage(content=detailed_response))
         return state
     
+    def run_with_streaming(self, user_input: str, stream_callback=None):
+        """스트리밍을 지원하는 추천 실행"""
+        def send_stream(message, event_type="debug"):
+            if stream_callback:
+                stream_callback({"type": event_type, "content": message})
+
+        send_stream("사용자 요청 분석 시작...")
+
+        # 대화 컨텍스트 추가
+        conversation_context = self.get_conversation_context()
+
+        # 데이터베이스에서 최신 대화 히스토리 가져오기
+        if self.chat_session_id and self.user_info:
+            try:
+                user_id = self.user_info['user_id']
+                recent_history = self.db.get_chat_history(user_id, self.chat_session_id, limit=10)
+                send_stream(f"MySQL에서 {len(recent_history)}개 메시지 로드 완료")
+            except Exception as e:
+                send_stream(f"히스토리 조회 실패: {e}")
+                recent_history = []
+        else:
+            recent_history = []
+
+        # 워크플로우 실행
+        send_stream("AI 워크플로우 시작...")
+
+        # 기존 워크플로우 로직과 동일하지만 스트리밍 추가
+        initial_state = {
+            "messages": [HumanMessage(content=user_input)],
+            "user_info": self.user_info,
+            "user_preferences": {},
+            "weather_info": "",
+            "style_category": "",
+            "recommendations": [],
+            "recent_history": recent_history,
+            "conversation_history": self.conversation_history,
+            "history_summary": conversation_context,
+            "needs_clarification": False,
+            "clarification_questions": [],
+            "tpo_analysis": {},
+            "weather_requirements": {},
+            "body_info": {},
+            "style_features": "",
+            "style_combinations": [],
+            "has_feedback": False,
+            "feedback_analysis": {},
+            "feedback_constraints": {}
+        }
+
+        # 스트리밍 콜백을 상태에 추가
+        initial_state["stream_callback"] = send_stream
+
+        try:
+            send_stream("워크플로우 실행 시작...")
+            result = self.workflow.invoke(initial_state)
+
+            send_stream("최종 응답 생성 중...")
+            final_response = result.get("messages", [])[-1].content if result.get("messages") else "응답을 생성할 수 없습니다."
+
+            send_stream("추천 생성 완료!")
+            return final_response
+        except Exception as e:
+            error_msg = f"워크플로우 실행 오류: {e}"
+            send_stream(f"오류 발생: {error_msg}", "error")
+            return error_msg
+
     def run(self, user_input: str) -> str:
         # 대화 컨텍스트 추가
         conversation_context = self.get_conversation_context()
