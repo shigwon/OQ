@@ -121,6 +121,19 @@ function ChatPage() {
     }
   };
 
+  const processMessageForDisplay = (message: string): string => {
+    return message
+      // 1. 먼저 완전한 ** 패턴들을 임시로 마킹
+      .replace(/\*\*([^*\n]+)\*\*/g, '||BOLD_START||$1||BOLD_END||')
+      // 2. 남은 고립된 ** 모두 제거
+      .replace(/\*\*/g, '')
+      // 3. 특정 패턴들 추가 볼드 처리
+      .replace(/(사용자 선호도|구성 아이템|스타일링 팁|TPO 적합성|피드백 안내):/g, '<strong>$1:</strong>')
+      .replace(/(TPO 기반 맞춤 추천|추천 코디)/g, '<strong>$1</strong>')
+      // 4. 임시 마킹을 실제 HTML로 변환
+      .replace(/\|\|BOLD_START\|\|(.*?)\|\|BOLD_END\|\|/g, '<strong>$1</strong>');
+  };
+
   const isClothingRecommendation = (message: string): boolean => {
     const recommendationKeywords = [
       '추천 코디',
@@ -213,84 +226,165 @@ function ChatPage() {
     const aiMessageId = (Date.now() + 1).toString();
     const aiMessage: ChatMessage = {
       id: aiMessageId,
-      message: '생각 중...',
+      message: '<div class="flex items-center gap-1"><div class="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div><div class="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style="animation-delay: 0.3s"></div><div class="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style="animation-delay: 0.6s"></div><span class="ml-2 text-sm">생각중...</span></div>',
       sender: 'ai',
       timestamp: new Date(),
     };
     setMessages(prev => [...prev, aiMessage]);
 
     try {
-      // Spring Boot를 통해 AI 서버에 요청
-      // 스트리밍을 위해 fetch 사용, Authorization 헤더는 localStorage에서 직접 가져옴
+      // fetch를 사용한 SSE 스트리밍 API 호출 (토큰은 localStorage에서 직접 가져옴)
       const token = localStorage.getItem('accessToken');
-      const response = await fetch('/api/ai/request', {
+      console.log('토큰 확인:', token ? '토큰 존재' : '토큰 없음');
+
+      if (!token) {
+        throw new Error('인증 토큰이 없습니다.');
+      }
+
+      const response = await fetch('/api/ai/request/stream', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(token && { Authorization: `Bearer ${token}` }),
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'text/event-stream',
+          'Cache-Control': 'no-cache',
         },
         body: JSON.stringify({
-          userId: user.userId,  // 백엔드 DTO에서 필수 필드
-          sessionId: sessionId,  // 백엔드에서 요구하는 필드
+          userId: user.userId,
+          sessionId: sessionId,
           message: currentInput,
         }),
       });
 
       if (!response.ok) {
-        throw new Error('Network response was not ok');
+        throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      // 일반 JSON 응답 처리 (SSE 대신)
-      const result = await response.json();
-      console.log('AI 응답:', result);
-      console.log(result.recommendationData.full_response);
+      console.log('스트리밍 응답 시작');
 
-      if (result.error) {
-        throw new Error(result.error);
+      // ReadableStream 처리
+      const reader = response.body?.getReader();
+      if (!reader) {
+        throw new Error('Response body reader를 가져올 수 없습니다.');
       }
 
-      // fullResponse 또는 message에서 텍스트 추출
-      let aiResponseText = '';
-      if (result.fullResponse) {
-        aiResponseText = result.fullResponse;
-      } else if (result.recommendationData?.full_response) {
-        aiResponseText = result.recommendationData.full_response;
-      } else if (result.recommendationData?.raw_response) {
-        aiResponseText = result.recommendationData.raw_response;
-      } else if (result.message) {
-        aiResponseText = result.message;
-      } 
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let currentMessage = '';
+      let currentEventType = '';
 
-      const parsedRecommendations = extractRecommendationsFromMessage(aiResponseText);
-      if (parsedRecommendations) {
-        setRecommendations(parsedRecommendations);
-        setIsModalOpen(true);
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) {
+          console.log('SSE 스트림 완료');
+          break;
+        }
+
+        const chunk = decoder.decode(value, { stream: true });
+        console.log('받은 청크:', JSON.stringify(chunk));
+        buffer += chunk;
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        console.log('파싱된 라인들:', lines);
+
+        for (const line of lines) {
+          if (line.startsWith('event: ')) {
+            currentEventType = line.slice(7).trim();
+            console.log('SSE 이벤트 타입 설정:', currentEventType);
+            continue;
+          }
+
+          if (line.startsWith('data: ') || line.startsWith('data:')) {
+            try {
+              // 'data: ' 또는 'data:' 이후의 JSON 데이터 추출
+              const jsonString = line.startsWith('data: ') ? line.slice(6) : line.slice(5);
+              console.log('파싱할 JSON:', jsonString);
+
+              if (jsonString.trim() === '') {
+                continue; // 빈 데이터 건너뛰기
+              }
+
+              const data = JSON.parse(jsonString);
+              console.log('SSE 데이터 받음:', data, '현재 이벤트 타입:', currentEventType);
+
+              if (data.error) {
+                throw new Error(data.error);
+              }
+
+              // message 이벤트: 스트리밍 텍스트
+              if (currentEventType === 'message' && data.content && !data.done) {
+                currentMessage += data.content;
+                console.log('현재 메시지 업데이트:', currentMessage.slice(-50));
+
+                // 실시간으로 메시지 업데이트
+                setMessages(prev =>
+                  prev.map(msg =>
+                    msg.id === aiMessageId
+                      ? { ...msg, message: processMessageForDisplay(currentMessage) }
+                      : msg
+                  )
+                );
+              }
+              // complete 이벤트: 스트리밍 완료 및 최종 데이터
+              else if (currentEventType === 'complete') {
+                console.log('Complete 이벤트 처리:', data);
+                let finalMessage = '';
+
+                if (data.fullResponse) {
+                  finalMessage = processMessageForDisplay(data.fullResponse);
+                } else if (currentMessage) {
+                  finalMessage = processMessageForDisplay(currentMessage);
+                } else {
+                  finalMessage = '응답을 받을 수 없습니다.';
+                }
+
+                setMessages(prev =>
+                  prev.map(msg =>
+                    msg.id === aiMessageId
+                      ? { ...msg, message: finalMessage }
+                      : msg
+                  )
+                );
+                setIsLoading(false);
+                console.log('스트리밍 완료');
+                return; // while 루프 종료
+              }
+              // error 이벤트
+              else if (currentEventType === 'error') {
+                throw new Error(data.error || data.detail || '알 수 없는 오류');
+              }
+              // 이벤트 타입이 없는 경우도 처리 (혹시 모른 경우)
+              else if (!currentEventType && data.content) {
+                currentMessage += data.content;
+                setMessages(prev =>
+                  prev.map(msg =>
+                    msg.id === aiMessageId
+                      ? { ...msg, message: processMessageForDisplay(currentMessage) }
+                      : msg
+                  )
+                );
+              }
+              // fullResponse가 있으면 완료 처리
+              else if (data.fullResponse) {
+                console.log('fullResponse 감지, 스트리밍 완료:', data);
+                const finalMessage = processMessageForDisplay(data.fullResponse);
+                setMessages(prev =>
+                  prev.map(msg =>
+                    msg.id === aiMessageId
+                      ? { ...msg, message: finalMessage }
+                      : msg
+                  )
+                );
+                setIsLoading(false);
+                return; // while 루프 종료
+              }
+            } catch (parseError) {
+              console.error('SSE 데이터 파싱 오류:', parseError, '원본 라인:', line);
+            }
+          }
+        }
       }
-
-      // HTML 처리
-      const processedMessage = aiResponseText
-        // 1. 먼저 완전한 ** 패턴들을 임시로 마킹
-        .replace(/\*\*([^*\n]+)\*\*/g, '||BOLD_START||$1||BOLD_END||')
-
-        // 2. 남은 고립된 ** 모두 제거
-        .replace(/\*\*/g, '')
-
-        // 3. 특정 패턴들 추가 볼드 처리
-        .replace(/(사용자 선호도|구성 아이템|스타일링 팁|TPO 적합성|피드백 안내):/g, '<strong>$1:</strong>')
-        .replace(/(TPO 기반 맞춤 추천|추천 코디)/g, '<strong>$1</strong>')
-
-        // 4. 임시 마킹을 실제 HTML로 변환
-        .replace(/\|\|BOLD_START\|\|(.*?)\|\|BOLD_END\|\|/g, '<strong>$1</strong>');
-        
-      // AI 메시지 업데이트
-      setMessages(prev =>
-        prev.map(msg =>
-          msg.id === aiMessageId
-            ? { ...msg, message: processedMessage }
-            : msg
-        )
-      );
-      setIsLoading(false);
     } catch (error) {
       console.error('Error sending message:', error);
       // 에러 발생 시 AI 메시지 업데이트
@@ -306,7 +400,7 @@ function ChatPage() {
     }
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       sendMessage();
@@ -529,21 +623,6 @@ function ChatPage() {
                   </div>
                 </div>
               ))}
-              {isLoading && (
-                <div className="flex justify-start items-start gap-2">
-                  <div className="w-7 h-7 bg-orange-500 rounded-lg flex items-center justify-center text-white text-xs font-bold">
-                    AI
-                  </div>
-                  <div className="px-4 py-3 rounded-2xl bg-gray-100 text-gray-600">
-                    <div className="flex items-center gap-1">
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div>
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.3s' }}></div>
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.6s' }}></div>
-                      <span className="ml-2 text-sm">생각중...</span>
-                    </div>
-                  </div>
-                </div>
-              )}
               <div ref={messagesEndRef} />
             </div>
           )}
@@ -556,7 +635,7 @@ function ChatPage() {
               type="text"
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
-              onKeyPress={handleKeyPress}
+              onKeyDown={handleKeyDown}
               placeholder="패션 조언이 필요한 상황을 자세히 설명해주세요..."
                 className="flex-1 px-4 py-3 border border-gray-300 rounded-lg text-sm outline-none resize-none font-sans disabled:bg-gray-100 disabled:cursor-not-allowed"
               disabled={isLoading}

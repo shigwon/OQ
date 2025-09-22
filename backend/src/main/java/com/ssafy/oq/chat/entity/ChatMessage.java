@@ -38,7 +38,7 @@ public class ChatMessage {
     @Column(name = "sender_type")
     private SenderType senderType;
 
-    @Column(name = "message_content")
+    @Column(name = "message_content", columnDefinition = "TEXT")
     private String messageContent;
 
     @Column(name = "created_at", updatable = false)
