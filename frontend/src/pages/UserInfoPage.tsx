@@ -144,7 +144,7 @@ const UserPage = () => {
             }}>내 프로필</h1>
           </div>
           <button
-            onClick={() => navigate(-1)}
+            onClick={() => navigate('/main')}
             style={{
               padding: '10px 20px',
               backgroundColor: '#1f2937',

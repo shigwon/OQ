@@ -576,7 +576,7 @@ const MainPage = () => {
                                 fontSize: '14px',
                                 color: '#6b7280',
                                 margin: 0
-                            }}>안녕하세요, {user?.name || '사용자'}님</p>
+                            }}>안녕하세요, {user?.nickName || '사용자'}님</p>
                         </div>
                     </div>
                     {/* 중앙: 로고 이미지 추가 */}
@@ -655,7 +655,8 @@ const MainPage = () => {
                                 <h2 style={{
                                     fontSize: '18px',
                                     fontWeight: 'bold',
-                                    margin: 0
+                                    margin: 0,
+                                    color: '#111827'
                                 }}>메뉴</h2>
                                 <button
                                     onClick={() => setIsMenuOpen(false)}
@@ -668,7 +669,9 @@ const MainPage = () => {
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'center',
-                                        cursor: 'pointer'
+                                        cursor: 'pointer',
+                                        color: '#374151',
+                                        fontSize: '16px'
                                     }}
                                 >
                                     ✕
@@ -700,8 +703,9 @@ const MainPage = () => {
                                     <p style={{
                                         fontWeight: '600',
                                         margin: 0,
-                                        fontSize: '14px'
-                                    }}>{user?.name || '사용자'}</p>
+                                        fontSize: '14px',
+                                        color: '#111827'
+                                    }}>{user?.nickName || '사용자'}</p>
                                     <p style={{
                                         fontSize: '12px',
                                         color: '#6b7280',
@@ -725,7 +729,8 @@ const MainPage = () => {
                                         backgroundColor: 'transparent',
                                         textAlign: 'left',
                                         cursor: 'pointer',
-                                        fontSize: '14px'
+                                        fontSize: '14px',
+                                        color: '#374151'
                                     }}
                                     onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
                                     onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
@@ -746,7 +751,8 @@ const MainPage = () => {
                                         backgroundColor: 'transparent',
                                         textAlign: 'left',
                                         cursor: 'pointer',
-                                        fontSize: '14px'
+                                        fontSize: '14px',
+                                        color: '#374151'
                                     }}
                                     onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
                                     onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
@@ -767,7 +773,8 @@ const MainPage = () => {
                                         backgroundColor: 'transparent',
                                         textAlign: 'left',
                                         cursor: 'pointer',
-                                        fontSize: '14px'
+                                        fontSize: '14px',
+                                        color: '#374151'
                                     }}
                                     onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
                                     onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
@@ -982,7 +989,7 @@ const MainPage = () => {
                             fontWeight: '600',
                             color: '#1e293b',
                             marginBottom: '20px'
-                        }}>{user?.name || '사용자'}님의 옷장</h3>
+                        }}>{user?.nickName || '사용자'}님의 옷장</h3>
 
                         <div
                             className="style-swipe-container"
@@ -1194,7 +1201,7 @@ const MainPage = () => {
                         fontWeight: 'bold',
                         color: '#1e293b',
                         marginBottom: '32px'
-                    }}>{user?.name || '사용자'}님의 피팅룸</h2>
+                    }}>{user?.nickName || '사용자'}님의 피팅룸</h2>
 
                     {/* 가상 피팅 영역 */}
                     <div style={{
@@ -1290,7 +1297,7 @@ const MainPage = () => {
                             fontSize: '14px',
                             fontWeight: '600'
                         }}>
-                            {user?.name || '사용자'}님의 스타일
+                            {user?.nickName || '사용자'}님의 스타일
                         </div>
 
                         {/* 이미지 업로드 버튼 */}

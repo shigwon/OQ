@@ -307,7 +307,7 @@ function ChatPage() {
 
   const sendMessage = async () => {
     if (!inputMessage.trim() || isLoading) return;
-    if (!user?.name) {
+    if (!user?.nickName) {
       navigate('/login');
       return;
     }
