@@ -136,6 +136,28 @@ const TryOnPage: React.FC = () => {
     }
   };
 
+  const downloadAsPng = async (url: string, filename = "tryon_result.png") => {
+    const response = await fetch(url);
+    const blob = await response.blob();
+    const img = await createImageBitmap(blob);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+
+    const ctx = canvas.getContext("2d");
+    ctx?.drawImage(img, 0, 0);
+
+    canvas.toBlob((pngBlob) => {
+      if (pngBlob) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(pngBlob);
+        link.download = filename;
+        link.click();
+      }
+    }, "image/png");
+  };
+
   return (
     <div className="p-6">
       <h1 className="text-xl font-bold mb-4">AI 의상 합성</h1>
@@ -238,13 +260,12 @@ const TryOnPage: React.FC = () => {
             className="mt-2 border rounded max-w-xs"
           />
           <div className="mt-2">
-            <a
-              href={resultImg}
-              download="tryon_result.png"
+            <button
+              onClick={() => downloadAsPng(resultImg)}
               className="px-4 py-2 bg-green-600 text-white rounded inline-block"
             >
-              다운로드
-            </a>
+              PNG로 다운로드
+            </button>
           </div>
         </div>
       )}

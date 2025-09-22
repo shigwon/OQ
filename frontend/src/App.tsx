@@ -18,6 +18,8 @@ import AdminPage from './pages/AdminPage';
 import ChatPage from './pages/ChatPage';
 import SelectModel from './pages/SelecteModel';
 
+import TryOnPage from './pages/TryOnPage';
+
 function AppContent() {
   const location = useLocation();
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -62,6 +64,8 @@ function AppContent() {
         <Route path="/admin" element={<AdminPage />}/>
         <Route path="/chat" element={<ChatPage />}/>
         <Route path="/select-model" element={<SelectModel />}/>
+
+        <Route path="/tryon" element={<TryOnPage />}/>
       </Routes>
 
     </div>

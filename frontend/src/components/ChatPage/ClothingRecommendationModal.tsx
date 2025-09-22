@@ -43,13 +43,14 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
   const [tryOnUrl, setTryOnUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showTryOnModal, setShowTryOnModal] = useState(false);
+  const [resultFile, setResultFile] = useState<File | null>(null);
 
   const [file, setFile] = useState<File | null>(null);
 
 
   const API_URL = "https://www.ailabapi.com/api/portrait/editing/try-on-clothes-pro";
   const RESULT_URL = "https://www.ailabapi.com/api/common/query-async-task-result";
-  const API_KEY = "api-key";
+  const API_KEY = "your-api";
 
   console.log("내 상태", user);
   console.log("모델 이미지",modelImg);
@@ -150,6 +151,20 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
       if (resultImg) {
         setTryOnUrl(resultImg);
         setShowTryOnModal(true); // 🔥 결과 모달 열기
+
+        // ✅ URL → File 변환해서 state에 저장
+        try {
+          const res = await fetch(resultImg);
+          const blob = await res.blob();
+          const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
+          const file = new File([blob], "result.jpg", { type });
+          setResultFile(file);
+
+          console.log("최종 결과 File 변환 완료:", file);
+        } catch (err) {
+          console.error("결과 URL → File 변환 실패:", err);
+        }
+
       } else {
         alert("결과를 가져올 수 없습니다.");
       }
