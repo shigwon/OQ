@@ -21,6 +21,7 @@ const styles = `
     justify-content: center;
     align-items: center;
     padding: 20px;
+    background-color: #050635;
   }
 
   .signup-form-card {
@@ -494,7 +495,7 @@ const Signup = () => {
           </div>
 
           <p style={{
-            color: '#6b7280',
+            color: '#ffffff',
             fontSize: '14px',
             margin: 0,
             fontWeight: '500',
@@ -1072,21 +1073,21 @@ const Signup = () => {
               fontWeight: '600',
               borderRadius: '10px',
               border: 'none',
-              color: 'white',
-              backgroundColor: isSubmitting ? '#9ca3af' : '#1f2937',
+              color: '#050635',
+              backgroundColor: isSubmitting ? '#9ca3af' : '#ffffff',
               cursor: isSubmitting ? 'not-allowed' : 'pointer',
               transition: 'background-color 0.2s, transform 0.2s',
               marginTop: '8px'
             }}
             onMouseOver={(e) => {
               if (!isSubmitting) {
-                (e.target as HTMLElement).style.backgroundColor = '#111827';
+                (e.target as HTMLElement).style.backgroundColor = '#f3f4f6';
                 (e.target as HTMLElement).style.transform = 'translateY(-1px)';
               }
             }}
             onMouseOut={(e) => {
               if (!isSubmitting) {
-                (e.target as HTMLElement).style.backgroundColor = '#1f2937';
+                (e.target as HTMLElement).style.backgroundColor = '#ffffff';
                 (e.target as HTMLElement).style.transform = 'translateY(0)';
               }
             }}
@@ -1102,13 +1103,13 @@ const Signup = () => {
           width: '100%',
           flexShrink: 0
         }}>
-          <span style={{ color: '#6b7280', fontSize: '14px' }}>
+          <span style={{ color: '#ffffff', fontSize: '14px' }}>
             이미 계정이 있으신가요?{' '}
           </span>
           <button
             onClick={() => navigate('/login')}
             style={{
-              color: 'black',
+              color: '#ffffff',
               backgroundColor: 'transparent',
               border: 'none',
               cursor: 'pointer',

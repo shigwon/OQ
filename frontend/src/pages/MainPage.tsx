@@ -86,10 +86,34 @@ const MainPage = () => {
     const [showStyleSelector, setShowStyleSelector] = useState(false);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [selectedSet, setSelectedSet] = useState<RecommendedSet | null>(null);
+    const [showImageOptions, setShowImageOptions] = useState(false);
+    const [showMannequinModal, setShowMannequinModal] = useState(false);
     const swiperRef = useRef<SwiperType | null>(null);
 
     const BASE_URL = import.meta.env.VITE_API_BASE_URL;
     const accessToken = localStorage.getItem("accessToken");
+
+    // 마네킹 데이터
+    const mannequins = [
+        {
+            id: 1,
+            name: '여성 마네킹',
+            image: femaleHeapGirl,
+            gender: 'female'
+        },
+        {
+            id: 2,
+            name: '남성 마네킹',
+            image: maleMannequin,
+            gender: 'male'
+        },
+        {
+            id: 3,
+            name: '남성 모델',
+            image: maleModel,
+            gender: 'male'
+        }
+    ];
 
     useEffect(() => {
         const initializeAuth = async () => {
