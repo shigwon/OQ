@@ -22,6 +22,7 @@ const styles = `
     align-items: center;
     padding: 60px 80px;
     height: 100vh;
+    background-color: #050635;
   }
 
   .login-image-section {
@@ -209,7 +210,7 @@ const LogInPage = () => {
           </div>
           
           <p style={{ 
-            color: '#6b7280', 
+            color: '#ffffff', 
             fontSize: '18px',
             margin: 0,
             fontWeight: '500'
@@ -226,7 +227,7 @@ const LogInPage = () => {
               marginBottom: '8px',
               fontSize: '14px',
               fontWeight: '600',
-              color: '#374151'
+              color: '#ffffff'
             }}>
               ID
             </label>
@@ -266,7 +267,7 @@ const LogInPage = () => {
               marginBottom: '8px', 
               fontSize: '14px', 
               fontWeight: '600', 
-              color: '#374151' 
+              color: '#ffffff' 
             }}>
               Password
             </label>
@@ -322,7 +323,7 @@ const LogInPage = () => {
                   cursor: 'pointer'
                 }}
               />
-              <span style={{ fontSize: '14px', color: '#6b7280' }}>아이디 저장</span>
+              <span style={{ fontSize: '14px', color: '#ffffff' }}>아이디 저장</span>
             </label>
             <label style={{
               display: 'flex',
@@ -341,7 +342,7 @@ const LogInPage = () => {
                   cursor: 'pointer'
                 }}
               />
-              <span style={{ fontSize: '14px', color: '#6b7280' }}>자동 로그인</span>
+              <span style={{ fontSize: '14px', color: '#ffffff' }}>자동 로그인</span>
             </label>
           </div>
 
@@ -365,8 +366,8 @@ const LogInPage = () => {
             style={{
               width: '100%',
               padding: '16px',
-              backgroundColor: '#1f2937',
-              color: 'white',
+              backgroundColor: '#ffffff',
+              color: '#050635',
               border: 'none',
               borderRadius: '12px',
               fontSize: '16px',
@@ -375,11 +376,11 @@ const LogInPage = () => {
               transition: 'background-color 0.2s, transform 0.2s'
             }}
             onMouseOver={(e) => {
-              (e.target as HTMLElement).style.backgroundColor = '#111827';
+              (e.target as HTMLElement).style.backgroundColor = '#f3f4f6';
               (e.target as HTMLElement).style.transform = 'translateY(-1px)';
             }}
             onMouseOut={(e) => {
-              (e.target as HTMLElement).style.backgroundColor = '#1f2937';
+              (e.target as HTMLElement).style.backgroundColor = '#ffffff';
               (e.target as HTMLElement).style.transform = 'translateY(0)';
             }}
           >
@@ -407,37 +408,37 @@ const LogInPage = () => {
             <button
               onClick={() => navigate('/find-id')}
               style={{
-                color: '#6b7280',
+                color: '#ffffff',
                 backgroundColor: 'transparent',
                 border: 'none',
                 cursor: 'pointer',
                 transition: 'color 0.2s',
                 fontSize: '14px'
               }}
-              onMouseOver={(e) => (e.target as HTMLElement).style.color = '#111827'}
-              onMouseOut={(e) => (e.target as HTMLElement).style.color = '#6b7280'}
+              onMouseOver={(e) => (e.target as HTMLElement).style.color = '#e5e7eb'}
+              onMouseOut={(e) => (e.target as HTMLElement).style.color = '#ffffff'}
             >
               Forgot Password?
             </button>
-            <span style={{ color: '#d1d5db' }}>|</span>
+            <span style={{ color: '#ffffff' }}>|</span>
             <button
               onClick={() => navigate('/reset-password')}
               style={{
-                color: '#6b7280',
+                color: '#ffffff',
                 backgroundColor: 'transparent',
                 border: 'none',
                 cursor: 'pointer',
                 transition: 'color 0.2s',
                 fontSize: '14px'
               }}
-              onMouseOver={(e) => (e.target as HTMLElement).style.color = '#111827'}
-              onMouseOut={(e) => (e.target as HTMLElement).style.color = '#6b7280'}
+              onMouseOver={(e) => (e.target as HTMLElement).style.color = '#e5e7eb'}
+              onMouseOut={(e) => (e.target as HTMLElement).style.color = '#ffffff'}
             >
               Forgot ID?
             </button>
           </div>
           <div>
-            <span style={{ color: '#6b7280', fontSize: '14px' }}>
+            <span style={{ color: '#ffffff', fontSize: '14px' }}>
               Don't you have an account?{' '}
             </span>
             <button
