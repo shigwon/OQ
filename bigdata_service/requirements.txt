@@ -4,7 +4,7 @@ werkzeug==2.3.7
 
 # PySpark 및 Hadoop 연동
 pyspark==3.4.1
-py4j==0.10.9.5
+#py4j==0.10.9.5
 
 # HTTP 클라이언트
 requests==2.31.0
