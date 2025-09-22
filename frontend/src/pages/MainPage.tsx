@@ -88,6 +88,7 @@ const MainPage = () => {
     const [selectedSet, setSelectedSet] = useState<RecommendedSet | null>(null);
     const [showImageOptions, setShowImageOptions] = useState(false);
     const [showMannequinModal, setShowMannequinModal] = useState(false);
+    const [imageLoading, setImageLoading] = useState(false);
     const swiperRef = useRef<SwiperType | null>(null);
 
     const BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -384,6 +385,12 @@ const MainPage = () => {
             return;
         }
 
+        // 먼저 로컬 미리보기로 즉시 표시
+        const localImageUrl = URL.createObjectURL(file);
+        updateUserModelImage(localImageUrl);
+        setForceUpdate(prev => prev + 1);
+        setImageLoading(true);
+
         try {
             const formData = new FormData();
             formData.append('file', file);
@@ -404,38 +411,67 @@ const MainPage = () => {
                 const result = await response.json();
                 console.log('업로드 성공:', result);
 
-                // 즉시 UI 반영 및 사용자 상태 업데이트 (캐시 버스팅)
+                // S3 업로드 완료 후 페이지 새로고침
                 const imageUrlWithTimestamp = `${result.imageUrl}?t=${Date.now()}`;
                 console.log('새 이미지 URL 설정:', imageUrlWithTimestamp);
 
-                // 직접 store 업데이트 후 강제 리렌더링
-                updateUserModelImage(imageUrlWithTimestamp);
+                // 로컬스토리지 업데이트
+                const storedUser = localStorage.getItem('user');
+                if (storedUser) {
+                    const userData = JSON.parse(storedUser);
+                    userData.modelImg = imageUrlWithTimestamp;
+                    localStorage.setItem('user', JSON.stringify(userData));
+                }
 
-                // 조금 딜레이 후 강제 업데이트
-                setTimeout(() => {
-                    setForceUpdate(prev => prev + 1);
-                }, 100);
+                // 로컬 URL 정리
+                URL.revokeObjectURL(localImageUrl);
+                setImageLoading(false);
+
+                // 페이지 새로고침으로 이미지 즉시 반영
+                window.location.reload();
 
                 setShowImageOptions(false);
             } else {
                 const errorText = await response.text();
                 console.error('업로드 실패:', response.status, errorText);
+                setImageLoading(false);
             }
         } catch (error) {
             console.error('이미지 업로드 오류:', error);
+            setImageLoading(false);
+
+            // 인증 에러인 경우 로그인 페이지로 리다이렉트
+            if (error instanceof Error && error.message.includes('401')) {
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('refreshToken');
+                localStorage.removeItem('user');
+                navigate('/login');
+            }
         }
     };
 
     const handleSelectMannequin = async (mannequinImage: string, mannequinName: string) => {
         try {
-            // 1. 로컬 상태 먼저 업데이트 (즉시 UI 반영)
-            updateUserModelImage(mannequinImage);
+            // 1. 캐시 버스팅을 위한 타임스탬프 추가
+            const imageUrlWithTimestamp = `${mannequinImage}?t=${Date.now()}`;
+
+            // 2. 로컬 상태 먼저 업데이트 (즉시 UI 반영)
+            updateUserModelImage(imageUrlWithTimestamp);
+
+            // 로컬스토리지도 업데이트
+            const storedUser = localStorage.getItem('user');
+            if (storedUser) {
+                const userData = JSON.parse(storedUser);
+                userData.modelImg = imageUrlWithTimestamp;
+                localStorage.setItem('user', JSON.stringify(userData));
+            }
+
             setForceUpdate(prev => prev + 1);
 
             // 2. 서버에 마네킹 이미지 업데이트 요청
             const formData = new FormData();
 
-            // 마네킹 이미지를 Blob으로 변환하여 업로드
+            // 마네킹 이미지를 Blob으로 변환하여 업로드 (원본 이미지 사용)
             const response = await fetch(mannequinImage);
             const blob = await response.blob();
             formData.append('file', blob, `${mannequinName}.jpg`);
@@ -456,15 +492,30 @@ const MainPage = () => {
                 if (result.imageUrl) {
                     const imageUrlWithTimestamp = `${result.imageUrl}?t=${Date.now()}`;
 
-                    // S3 URL로 최종 업데이트
-                    updateUserModelImage(imageUrlWithTimestamp);
-                    setForceUpdate(prev => prev + 1);
+                    // 로컬스토리지 업데이트
+                    const storedUser = localStorage.getItem('user');
+                    if (storedUser) {
+                        const userData = JSON.parse(storedUser);
+                        userData.modelImg = imageUrlWithTimestamp;
+                        localStorage.setItem('user', JSON.stringify(userData));
+                    }
+
+                    // 페이지 새로고침으로 이미지 즉시 반영
+                    window.location.reload();
                 }
             } else {
                 console.error('마네킹 이미지 서버 업데이트 실패:', uploadResponse.status);
             }
         } catch (error) {
             console.error('마네킹 선택 오류:', error);
+
+            // 인증 에러인 경우 로그인 페이지로 리다이렉트
+            if (error instanceof Error && error.message.includes('401')) {
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('refreshToken');
+                localStorage.removeItem('user');
+                navigate('/login');
+            }
         } finally {
             setShowMannequinModal(false);
             setShowImageOptions(false);
@@ -562,17 +613,37 @@ const MainPage = () => {
                     {/* 왼쪽: 브랜드 */}
                     <div style={{ flex: '1 1 0%', display: 'flex', alignItems: 'center', gap: '12px' }}>
                         <div style={{ position: 'relative' }}>
-                            <img
-                                key={`profile-${forceUpdate}`}
-                                src={displayImage}
-                                alt="프로필"
-                                style={{
+                            {imageLoading ? (
+                                <div style={{
                                     width: '32px',
                                     height: '32px',
                                     borderRadius: '50%',
-                                    objectFit: 'cover'
-                                }}
-                            />
+                                    backgroundColor: '#f3f4f6',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    fontSize: '10px',
+                                    color: '#6b7280'
+                                }}>
+                                    ⏳
+                                </div>
+                            ) : (
+                                <img
+                                    key={`profile-${forceUpdate}`}
+                                    src={displayImage}
+                                    alt="프로필"
+                                    style={{
+                                        width: '32px',
+                                        height: '32px',
+                                        borderRadius: '50%',
+                                        objectFit: 'cover'
+                                    }}
+                                    onError={(e) => {
+                                        console.log('이미지 로드 에러, 기본 이미지로 교체');
+                                        (e.target as HTMLImageElement).src = per1;
+                                    }}
+                                />
+                            )}
                             <input
                                 type="file"
                                 accept="image/*"
@@ -630,7 +701,7 @@ const MainPage = () => {
                                         onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f3f4f6'}
                                         onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
                                     >
-                                        📷 내 사진 업로드
+                                        내 사진 업로드
                                     </button>
                                     <button
                                         onClick={() => setShowMannequinModal(true)}
@@ -648,7 +719,7 @@ const MainPage = () => {
                                         onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f3f4f6'}
                                         onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
                                     >
-                                        👤 마네킹 선택
+                                        마네킹 선택
                                     </button>
                                 </div>
                             )}
@@ -776,17 +847,37 @@ const MainPage = () => {
                                 backgroundColor: '#f9fafb',
                                 borderRadius: '12px'
                             }}>
-                                <img
-                                    key={`menu-${forceUpdate}`}
-                                    src={displayImage}
-                                    alt="프로필"
-                                    style={{
+                                {imageLoading ? (
+                                    <div style={{
                                         width: '40px',
                                         height: '40px',
                                         borderRadius: '50%',
-                                        objectFit: 'cover'
-                                    }}
-                                />
+                                        backgroundColor: '#f3f4f6',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        fontSize: '12px',
+                                        color: '#6b7280'
+                                    }}>
+                                        ⏳
+                                    </div>
+                                ) : (
+                                    <img
+                                        key={`menu-${forceUpdate}`}
+                                        src={displayImage}
+                                        alt="프로필"
+                                        style={{
+                                            width: '40px',
+                                            height: '40px',
+                                            borderRadius: '50%',
+                                            objectFit: 'cover'
+                                        }}
+                                        onError={(e) => {
+                                            console.log('메뉴 이미지 로드 에러, 기본 이미지로 교체');
+                                            (e.target as HTMLImageElement).src = per1;
+                                        }}
+                                    />
+                                )}
                                 <div>
                                     <p style={{
                                         fontWeight: '600',
@@ -1310,20 +1401,42 @@ const MainPage = () => {
                         boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)'
                     }}>
                         {/* 사용자 이미지 배경 */}
-                        <img
-                            key={`bg-${forceUpdate}`}
-                            src={displayImage}
-                            alt="배경"
-                            style={{
+                        {imageLoading ? (
+                            <div style={{
                                 position: 'absolute',
                                 top: 0,
                                 left: 0,
                                 width: '100%',
                                 height: '100%',
-                                objectFit: 'cover',
-                                filter: 'brightness(0.8)'
-                            }}
-                        />
+                                backgroundColor: '#f3f4f6',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: '24px',
+                                color: '#6b7280'
+                            }}>
+                                ⏳ 이미지 로딩 중...
+                            </div>
+                        ) : (
+                            <img
+                                key={`bg-${forceUpdate}`}
+                                src={displayImage}
+                                alt="배경"
+                                style={{
+                                    position: 'absolute',
+                                    top: 0,
+                                    left: 0,
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'cover',
+                                    filter: 'brightness(0.8)'
+                                }}
+                                onError={(e) => {
+                                    console.log('배경 이미지 로드 에러, 기본 이미지로 교체');
+                                    (e.target as HTMLImageElement).src = per1;
+                                }}
+                            />
+                        )}
                         {/* 선택된 세트의 완성된 피팅 이미지 */}
                         {selectedSet && (
                             <img 
@@ -1423,7 +1536,7 @@ const MainPage = () => {
                                 onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = 'rgba(37, 99, 235, 1)'}
                                 onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'rgba(37, 99, 235, 0.9)'}
                             >
-                                📷 내 사진
+                                내 사진
                             </button>
                             <button
                                 onClick={() => setShowMannequinModal(true)}
@@ -1445,7 +1558,7 @@ const MainPage = () => {
                                 onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = 'rgba(75, 85, 99, 1)'}
                                 onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'rgba(75, 85, 99, 0.9)'}
                             >
-                                👤 마네킹
+                                마네킹
                             </button>
                         </div>
 
