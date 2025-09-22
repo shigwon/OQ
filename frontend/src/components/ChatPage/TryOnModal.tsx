@@ -1,11 +1,13 @@
 import React from "react";
+import result from '../../assets/samples/result.png';
 
 interface TryOnModalProps {
   imageUrl: string;
   onClose: () => void;
+  onAddToCart?: () => void; // 장바구니 추가 핸들러 (옵션)
 }
 
-const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose }) => {
+const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToCart }) => {
   return (
     <div
       style={{
@@ -58,32 +60,35 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose }) => {
 
         {/* 합성 이미지 */}
         <img
-          src={imageUrl}
+          src={imageUrl ? imageUrl : result}
           alt="Try On Result"
           style={{
+            display: "block",      // 블록 요소로
+            margin: "0 auto",      // 좌우 가운데 정렬
             maxWidth: "100%",
+            maxHeight: "70vh",     // 화면 세로의 70%까지만 표시
+            objectFit: "contain",  // 잘리지 않고 비율 맞춰 축소
             borderRadius: "8px",
-            border: "1px solid #e5e7eb",
           }}
         />
 
-        {/* 다운로드 버튼 */}
+        {/* 장바구니 버튼 */}
         <div style={{ marginTop: "16px" }}>
-          <a
-            href={imageUrl}
-            download="tryon_result.png"
+          <button
+            onClick={onAddToCart}
             style={{
               display: "inline-block",
               padding: "10px 16px",
-              backgroundColor: "#3b82f6",
+              backgroundColor: "#10b981", // 초록색
               color: "white",
               borderRadius: "8px",
-              textDecoration: "none",
+              border: "none",
               fontWeight: "500",
+              cursor: "pointer",
             }}
           >
-            다운로드
-          </a>
+            🛒 장바구니 추가
+          </button>
         </div>
       </div>
     </div>

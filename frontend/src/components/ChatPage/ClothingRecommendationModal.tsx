@@ -3,7 +3,7 @@ import useUserStore from '../../stores/authStore';
 import top1 from '../../assets/samples/top6.png';
 import bottom1 from '../../assets/samples/skirt1.png';
 import TryOnModal from './TryOnModal';
-
+import { urlToFile } from './urlToFile.ts'
 
 interface ClothingItem {
   category: string;
@@ -24,16 +24,16 @@ interface ClothingRecommendationModalProps {
   isOpen: boolean;
   onClose: () => void;
   recommendations: ClothingRecommendation[];
-  top:File;
-  bottom?:File;
+  // top?:File | null;
+  // bottom?:File | null;
 }
 
 const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = ({
   isOpen,
   onClose,
   recommendations,
-  top,
-  bottom,
+  // top,
+  // bottom,
 }) => {
   if (!isOpen) return null;
 
@@ -46,7 +46,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
 
   const API_URL = "https://www.ailabapi.com/api/portrait/editing/try-on-clothes-pro";
   const RESULT_URL = "https://www.ailabapi.com/api/common/query-async-task-result";
-  const API_KEY = "userAPI";
+  const API_KEY = "YEm7PrJOfa4BQ0qifUCAv9orIuqc4scxN0WphbulPSnOmZBVl5wD2ytWezyRk8Hs";
 
   console.log("내 상태", user);
   console.log("모델 이미지",modelImg);
@@ -64,21 +64,37 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
 
       // modelImg 텍스트 -> file로 변환
       const response = await fetch(modelImg);
+      if (!response.ok) {
+        throw new Error("이미지를 가져올 수 없습니다. (CORS 문제일 수 있음)");
+      }
       const blob = await response.blob();
       const personFile = new File([blob], "person.jpg", {type:blob.type});
 
+      // 테스트용 코드 삭제 예정
+      const topFile = await urlToFile(top1, "top.png");
+      let bottomFile: File | null = null;
+      if (bottom1) {
+        bottomFile = await urlToFile(bottom1, "bottom.png");
+      }
+
+
       console.log("내 상태", user);
       console.log("모델 이미지",modelImg);
+      console.log("모델 사진", personFile)
 
       const formData = new FormData();
       formData.append("task_type", "async");
       formData.append("person_image", personFile); 
-      formData.append("top_garment", top);
-      if (bottom) {
-        formData.append("bottom_garment", bottom);
+      // 차후 props 넘어오면 재설정진행
+      formData.append("top_garment", topFile);
+      if (bottom1) {
+        formData.append("bottom_garment", bottomFile);
       }
       formData.append("resolution", "-1");
       formData.append("restore_face", "true");
+      for (const [key, value] of formData.entries()) {
+        console.log(key, value);
+      }
 
       // 1. 합성 요청
       const res = await fetch(API_URL, {
@@ -133,6 +149,10 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
     } finally {
       setLoading(false);
     }
+  };
+
+  const tryOnModal = () => {
+    setShowTryOnModal(true);
   };
 
   const getItemImage = (category: string, item: string) => {
@@ -345,6 +365,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                         {loading ? "합성 중..." : "미리보기"}
                       </button>
                       <button
+                        onClick = {tryOnModal}
                         style={{
                           padding: "4px 8px",
                           backgroundColor: "#10b981",
@@ -357,6 +378,10 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                       >
                         장바구니
                       </button>
+                      {/* 🔥 TryOnModal 단순 호출 */}
+                      {showTryOnModal && (
+                        <TryOnModal onClose={() => setShowTryOnModal(false)} />
+                      )}
                     </div>
                   </div>
 
