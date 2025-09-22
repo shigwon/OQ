@@ -554,25 +554,20 @@ function ChatPage() {
         <header className="bg-white border-b border-indigo-200 px-6 py-4 shadow-sm flex-shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-            <div className="flex flex-row">
               <div>
-                <img src={OQLogo2} alt="OQ Logo" className="w-10 h-10 object-contain mr-2" />
-              </div>
-              <div>
-                <h1 className="text-lg font-semibold text-blue-900">오늘의 큐레이션</h1>
-                <p className="text-xs text-gray-400">AI 패션 컨설턴트</p>
+                <h1 className="text-lg font-semibold text-gray-900">Fashion AI</h1>
+                <p className="text-xs text-gray-500">AI 패션 컨설턴트</p>
               </div>
             </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => window.history.back()}
+                className="px-4 py-2 bg-transparent border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                뒤로가기
+              </button>
+            </div>
           </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => window.history.back()}
-              className="px-4 py-3 bg-transparent border border-gray-300 rounded-sm text-sm text-blue-950 hover:bg-gray-200 transition-colors"
-            >
-              뒤로가기
-            </button>
-          </div>
-        </div>
       </header>
 
       {/* 메인 채팅 영역 */}
