@@ -83,6 +83,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/users/refresh").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/users/{userId}").authenticated()
                         .requestMatchers("/api/users/me/**").authenticated()
+                        .requestMatchers("/api/ai/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())

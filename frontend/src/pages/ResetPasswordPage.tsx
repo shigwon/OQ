@@ -1,6 +1,89 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import OQ_Logo from '../assets/logos/OQ_Logo_2.png';
+import LoginImage from '../assets/source/로그인이미지.png';
+
+// CSS for consistent styling with login/signup pages
+const styles = `
+  .reset-password-container {
+    min-height: 100vh;
+    background-color: #ffffff;
+    display: flex;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  .reset-password-form-section {
+    width: 50%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+
+  .reset-password-form-card {
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 30px 25px;
+    background-color: #ffffff;
+    border-radius: 20px;
+    box-shadow: 0 3px 15px rgba(0, 0, 0, 0.1);
+    max-height: 90vh;
+    overflow-y: auto;
+    /* Hide scrollbar */
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none;  /* Internet Explorer 10+ */
+  }
+
+  .reset-password-form-card::-webkit-scrollbar { /* WebKit */
+    display: none;
+  }
+
+  .reset-password-image-section {
+    width: 50%;
+    background-image: url(${LoginImage});
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    position: relative;
+    height: 100vh;
+    margin-left: 10px;
+  }
+
+  @media (max-width: 768px) {
+    .reset-password-container {
+      flex-direction: column;
+    }
+
+    .reset-password-form-section {
+      width: 100%;
+      order: 2;
+    }
+
+    .reset-password-image-section {
+      width: 100%;
+      height: 300px;
+      order: 1;
+      margin: 0 0 20px 0;
+    }
+
+    .reset-password-form-card {
+      max-height: none;
+    }
+  }
+`;
+
+// Add styles to document head
+if (typeof document !== 'undefined') {
+  const styleSheet = document.createElement("style");
+  styleSheet.type = "text/css";
+  styleSheet.innerText = styles;
+  document.head.appendChild(styleSheet);
+}
 
 const ResetPasswordPage: React.FC = () => {
   const navigate = useNavigate();
@@ -112,179 +195,362 @@ const ResetPasswordPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-          비밀번호 초기화
-        </h2>
-      </div>
-
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
-          <div className="space-y-6">
-            <div>
-              <label htmlFor="loginId" className="block text-sm font-medium text-gray-700">
-                아이디
-              </label>
-              <input
-                type="text"
-                name="loginId"
-                id="loginId"
-                value={formData.loginId}
-                onChange={handleInputChange}
-                disabled={isEmailVerified}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm disabled:bg-gray-100"
-                placeholder="아이디를 입력하세요"
-              />
+    <div className="reset-password-container">
+      {/* 왼쪽 폼 섹션 */}
+      <div className="reset-password-form-section">
+        {/* 비밀번호 찾기 카드 */}
+        <div className="reset-password-form-card">
+          {/* 로고 영역 */}
+          <div style={{ textAlign: 'center', marginBottom: '30px', flexShrink: 0 }}>
+            <div style={{
+              width: '80px',
+              height: '60px',
+              background: '#ffffff',
+              borderRadius: '12px',
+              margin: '0 auto 15px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)'
+            }}>
+              <img src={OQ_Logo} alt="OQ Logo" style={{ width: '55px', height: '40px' }} />
             </div>
 
-            <div>
-              <label htmlFor="name" className="block text-sm font-medium text-gray-700">
-                이름
-              </label>
+            <p style={{
+              color: '#6b7280',
+              fontSize: '14px',
+              margin: 0,
+              fontWeight: '500',
+              wordBreak: 'keep-all',
+              whiteSpace: 'nowrap'
+            }}>
+              Reset Your Password
+            </p>
+          </div>
+
+          <form style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%', flex: 1 }}>
+            {/* 아이디 입력 */}
+            <input
+              type="text"
+              name="loginId"
+              value={formData.loginId}
+              onChange={handleInputChange}
+              disabled={isEmailVerified}
+              placeholder="아이디"
+              style={{
+                width: '100%',
+                padding: '12px 16px',
+                border: '2px solid #e5e7eb',
+                borderRadius: '10px',
+                fontSize: '14px',
+                backgroundColor: isEmailVerified ? '#f9fafb' : '#ffffff',
+                outline: 'none',
+                transition: 'border-color 0.2s, box-shadow 0.2s'
+              }}
+              onFocus={(e) => {
+                if (!isEmailVerified) {
+                  (e.target as HTMLElement).style.borderColor = '#2563eb';
+                  (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                }
+              }}
+              onBlur={(e) => {
+                (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                (e.target as HTMLElement).style.boxShadow = 'none';
+              }}
+            />
+
+            {/* 이름 입력 */}
+            <input
+              type="text"
+              name="name"
+              value={formData.name}
+              onChange={handleInputChange}
+              disabled={isEmailVerified}
+              placeholder="이름"
+              style={{
+                width: '100%',
+                padding: '12px 16px',
+                border: '2px solid #e5e7eb',
+                borderRadius: '10px',
+                fontSize: '14px',
+                backgroundColor: isEmailVerified ? '#f9fafb' : '#ffffff',
+                outline: 'none',
+                transition: 'border-color 0.2s, box-shadow 0.2s'
+              }}
+              onFocus={(e) => {
+                if (!isEmailVerified) {
+                  (e.target as HTMLElement).style.borderColor = '#2563eb';
+                  (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                }
+              }}
+              onBlur={(e) => {
+                (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                (e.target as HTMLElement).style.boxShadow = 'none';
+              }}
+            />
+
+            {/* 이메일 + 인증 버튼 */}
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
               <input
-                type="text"
-                name="name"
-                id="name"
-                value={formData.name}
+                type="email"
+                name="email"
+                value={formData.email}
                 onChange={handleInputChange}
                 disabled={isEmailVerified}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm disabled:bg-gray-100"
-                placeholder="이름을 입력하세요"
+                placeholder="이메일"
+                style={{
+                  flex: 1,
+                  padding: '12px 16px',
+                  border: '2px solid #e5e7eb',
+                  borderRadius: '10px',
+                  fontSize: '14px',
+                  backgroundColor: isEmailVerified ? '#f9fafb' : '#ffffff',
+                  outline: 'none',
+                  transition: 'border-color 0.2s, box-shadow 0.2s'
+                }}
+                onFocus={(e) => {
+                  if (!isEmailVerified) {
+                    (e.target as HTMLElement).style.borderColor = '#2563eb';
+                    (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                  }
+                }}
+                onBlur={(e) => {
+                  (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                  (e.target as HTMLElement).style.boxShadow = 'none';
+                }}
               />
-            </div>
-
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-                이메일
-              </label>
-              <div className="flex space-x-2">
-                <input
-                  type="email"
-                  name="email"
-                  id="email"
-                  value={formData.email}
-                  onChange={handleInputChange}
-                  disabled={isEmailVerified}
-                  className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm disabled:bg-gray-100"
-                  placeholder="이메일을 입력하세요"
-                />
-                <button
-                  onClick={sendVerificationCode}
-                  disabled={isLoading || !formData.loginId || !formData.name || !formData.email || isEmailVerified}
-                  className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isEmailVerified ? '인증 완료' : isLoading ? '발송 중...' : '인증코드 발송'}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={sendVerificationCode}
+                disabled={isLoading || !formData.loginId || !formData.name || !formData.email || isEmailVerified}
+                style={{
+                  padding: '12px 16px',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  color: 'white',
+                  backgroundColor: isEmailVerified ? '#10b981' : '#1f2937',
+                  border: 'none',
+                  borderRadius: '10px',
+                  cursor: isEmailVerified || !formData.email ? 'not-allowed' : 'pointer',
+                  opacity: isEmailVerified || !formData.email ? 0.6 : 1,
+                  transition: 'background-color 0.2s'
+                }}
+              >
+                {isEmailVerified ? '인증 완료' : isLoading ? '발송 중...' : '이메일 인증'}
+              </button>
             </div>
 
             {showVerificationInput && !isEmailVerified && (
-              <div>
-                <label htmlFor="verificationCode" className="block text-sm font-medium text-gray-700">
-                  인증 코드
-                </label>
-                <div className="flex space-x-2">
-                  <input
-                    type="text"
-                    name="verificationCode"
-                    id="verificationCode"
-                    value={formData.verificationCode}
-                    onChange={handleInputChange}
-                    className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                    placeholder="인증 코드 6자리를 입력하세요"
-                    maxLength={6}
-                  />
-                  <button
-                    onClick={verifyCode}
-                    disabled={!formData.verificationCode}
-                    className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    인증
-                  </button>
-                </div>
-                <p className="mt-2 text-sm text-gray-500">
-                  이메일로 발송된 6자리 인증 코드를 입력해주세요.
-                </p>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <input
+                  type="text"
+                  name="verificationCode"
+                  value={formData.verificationCode}
+                  onChange={handleInputChange}
+                  placeholder="인증 코드 입력"
+                  maxLength={6}
+                  style={{
+                    flex: 1,
+                    padding: '12px 16px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '10px',
+                    fontSize: '14px',
+                    backgroundColor: '#ffffff',
+                    outline: 'none',
+                    transition: 'border-color 0.2s, box-shadow 0.2s'
+                  }}
+                  onFocus={(e) => {
+                    (e.target as HTMLElement).style.borderColor = '#2563eb';
+                    (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                  }}
+                  onBlur={(e) => {
+                    (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                    (e.target as HTMLElement).style.boxShadow = 'none';
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={verifyCode}
+                  disabled={!formData.verificationCode}
+                  style={{
+                    padding: '12px 16px',
+                    fontSize: '12px',
+                    fontWeight: '600',
+                    color: 'white',
+                    backgroundColor: '#10b981',
+                    border: 'none',
+                    borderRadius: '10px',
+                    cursor: formData.verificationCode ? 'pointer' : 'not-allowed',
+                    opacity: formData.verificationCode ? 1 : 0.6,
+                    transition: 'background-color 0.2s'
+                  }}
+                >
+                  인증
+                </button>
               </div>
             )}
 
             {showPasswordFields && (
               <>
-                <div>
-                  <label htmlFor="newPassword" className="block text-sm font-medium text-gray-700">
-                    새 비밀번호
-                  </label>
-                  <div className="mt-1 relative">
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      name="newPassword"
-                      id="newPassword"
-                      value={formData.newPassword}
-                      onChange={handleInputChange}
-                      className="block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 pr-10 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                      placeholder="새 비밀번호를 입력하세요"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                    >
-                      {showPassword ? (
-                        <svg className="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                        </svg>
-                      ) : (
-                        <svg className="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                        </svg>
-                      )}
-                    </button>
-                  </div>
-                  <p className="mt-2 text-sm text-gray-500">
-                    8~20자의 영문, 숫자, 특수문자를 포함해야 합니다.
-                  </p>
-                </div>
-
-                <div>
-                  <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700">
-                    비밀번호 확인
-                  </label>
+                {/* 새 비밀번호 */}
+                <div style={{ position: 'relative' }}>
                   <input
                     type={showPassword ? 'text' : 'password'}
-                    name="confirmPassword"
-                    id="confirmPassword"
-                    value={formData.confirmPassword}
+                    name="newPassword"
+                    value={formData.newPassword}
                     onChange={handleInputChange}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                    placeholder="비밀번호를 다시 입력하세요"
+                    placeholder="새 비밀번호"
+                    style={{
+                      width: '100%',
+                      padding: '12px 16px',
+                      paddingRight: '40px',
+                      border: '2px solid #e5e7eb',
+                      borderRadius: '10px',
+                      fontSize: '14px',
+                      backgroundColor: '#ffffff',
+                      outline: 'none',
+                      transition: 'border-color 0.2s, box-shadow 0.2s'
+                    }}
+                    onFocus={(e) => {
+                      (e.target as HTMLElement).style.borderColor = '#2563eb';
+                      (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                    }}
+                    onBlur={(e) => {
+                      (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                      (e.target as HTMLElement).style.boxShadow = 'none';
+                    }}
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    style={{
+                      position: 'absolute',
+                      right: '12px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      color: '#6b7280'
+                    }}
+                  >
+                    {showPassword ? '🙈' : '👁️'}
+                  </button>
                 </div>
+
+                {/* 비밀번호 확인 */}
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  name="confirmPassword"
+                  value={formData.confirmPassword}
+                  onChange={handleInputChange}
+                  placeholder="비밀번호 확인"
+                  style={{
+                    width: '100%',
+                    padding: '12px 16px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '10px',
+                    fontSize: '14px',
+                    backgroundColor: '#ffffff',
+                    outline: 'none',
+                    transition: 'border-color 0.2s, box-shadow 0.2s'
+                  }}
+                  onFocus={(e) => {
+                    (e.target as HTMLElement).style.borderColor = '#2563eb';
+                    (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                  }}
+                  onBlur={(e) => {
+                    (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                    (e.target as HTMLElement).style.boxShadow = 'none';
+                  }}
+                />
               </>
             )}
 
             {error && (
-              <div className="text-red-600 text-sm mt-2">{error}</div>
+              <div style={{
+                padding: '12px',
+                backgroundColor: '#fef2f2',
+                border: '1px solid #fecaca',
+                borderRadius: '8px',
+                color: '#dc2626',
+                fontSize: '14px',
+                textAlign: 'center'
+              }}>
+                {error}
+              </div>
             )}
 
-            <div className="flex space-x-3">
+            <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
               <button
+                type="button"
                 onClick={() => navigate('/login')}
-                className="flex-1 py-2 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                style={{
+                  flex: 1,
+                  padding: '12px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  borderRadius: '10px',
+                  border: '2px solid #e5e7eb',
+                  color: '#6b7280',
+                  backgroundColor: '#ffffff',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.2s, transform 0.2s'
+                }}
+                onMouseOver={(e) => {
+                  (e.target as HTMLElement).style.backgroundColor = '#f9fafb';
+                }}
+                onMouseOut={(e) => {
+                  (e.target as HTMLElement).style.backgroundColor = '#ffffff';
+                }}
               >
                 취소
               </button>
               <button
+                type="button"
                 onClick={resetPassword}
                 disabled={isLoading || !showPasswordFields || !formData.newPassword || !formData.confirmPassword}
-                className="flex-1 py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                style={{
+                  flex: 1,
+                  padding: '12px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  borderRadius: '10px',
+                  border: 'none',
+                  color: 'white',
+                  backgroundColor: isLoading || !showPasswordFields || !formData.newPassword || !formData.confirmPassword ? '#9ca3af' : '#1f2937',
+                  cursor: isLoading || !showPasswordFields || !formData.newPassword || !formData.confirmPassword ? 'not-allowed' : 'pointer',
+                  transition: 'background-color 0.2s, transform 0.2s'
+                }}
+                onMouseOver={(e) => {
+                  if (!isLoading && showPasswordFields && formData.newPassword && formData.confirmPassword) {
+                    (e.target as HTMLElement).style.backgroundColor = '#111827';
+                  }
+                }}
+                onMouseOut={(e) => {
+                  if (!isLoading && showPasswordFields && formData.newPassword && formData.confirmPassword) {
+                    (e.target as HTMLElement).style.backgroundColor = '#1f2937';
+                  }
+                }}
               >
                 {isLoading ? '초기화 중...' : '비밀번호 초기화'}
               </button>
             </div>
-          </div>
+          </form>
         </div>
+      </div>
+
+      {/* 오른쪽 이미지 섹션 */}
+      <div className="reset-password-image-section">
+        {/* 오버레이 */}
+        <div style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.3)'
+        }}></div>
       </div>
     </div>
   );

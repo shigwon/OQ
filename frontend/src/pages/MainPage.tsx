@@ -16,6 +16,11 @@ import per1 from '../assets/samples/per1.png';
 import result1 from '../assets/samples/result1.jpg';
 // 삭제요망
 
+// 마네킹 이미지들
+import femaleHeapGirl from '../assets/mannequins/female/heap girl.jpg';
+import maleModel from '../assets/mannequins/male/model_user-3_1757383469300_15cb9f01.jpg';
+import maleMannequin from '../assets/mannequins/male/man_mannequin.png';
+
 interface StylePreferenceStatus {
   hasStylePreferences: boolean;
 }
@@ -63,11 +68,19 @@ interface UserStylePreference {
 
 const MainPage = () => {
     const navigate = useNavigate();
-    const { user, isLoggedIn, initializeFromToken, logout } = useAuthStore();
+    const { user, isLoggedIn, initializeFromToken, logout, updateUserModelImage } = useAuthStore();
     const [hasStylePreferences, setHasStylePreferences] = useState<boolean | null>(null);
     const [loading, setLoading] = useState(true);
     const [recommendedSets, setRecommendedSets] = useState<RecommendedSet[]>([]);
-    const [profileImage, setProfileImage] = useState<string>('');
+    const [forceUpdate, setForceUpdate] = useState(0);
+
+    // user.modelImg를 직접 사용하되, 강제 업데이트 트리거 추가
+    const displayImage = user?.modelImg || per1;
+
+    useEffect(() => {
+        console.log('displayImage 변경됨:', displayImage);
+        console.log('user?.modelImg:', user?.modelImg);
+    }, [displayImage, user?.modelImg]);
     const [userStyles, setUserStyles] = useState<UserStylePreference[]>([]);
     const [styleCategories, setStyleCategories] = useState<StyleCategory[]>([]);
     const [showStyleSelector, setShowStyleSelector] = useState(false);
@@ -92,14 +105,6 @@ const MainPage = () => {
         initializeAuth();
     }, [accessToken, user, initializeFromToken]);
 
-    useEffect(() => {
-        if (user?.modelImg) {
-            setProfileImage(user.modelImg);
-        } else {
-            // 기본 이미지 사용
-            setProfileImage(per1);
-        }
-    }, [user]);
 
     const fetchUserStyles = async () => {
         if (!accessToken) return;
@@ -336,6 +341,139 @@ const MainPage = () => {
     };
 
 
+    const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        // 입력 필드 리셋 (같은 파일 다시 선택 가능)
+        event.target.value = '';
+
+        // 파일 크기 검증 (5MB 제한)
+        if (file.size > 5 * 1024 * 1024) {
+            alert('파일 크기는 5MB 이하여야 합니다.');
+            return;
+        }
+
+        // 파일 타입 검증
+        if (!file.type.startsWith('image/')) {
+            alert('이미지 파일만 업로드 가능합니다.');
+            return;
+        }
+
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            console.log('이미지 업로드 시작:', file.name, file.size);
+
+            const response = await fetch(`${BASE_URL}/api/images/model-image`, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${accessToken}`,
+                },
+                body: formData,
+            });
+
+            console.log('업로드 응답 상태:', response.status);
+
+            if (response.ok) {
+                const result = await response.json();
+                console.log('업로드 성공:', result);
+
+                // 즉시 UI 반영 및 사용자 상태 업데이트 (캐시 버스팅)
+                const imageUrlWithTimestamp = `${result.imageUrl}?t=${Date.now()}`;
+                console.log('새 이미지 URL 설정:', imageUrlWithTimestamp);
+
+                // 직접 store 업데이트 후 강제 리렌더링
+                updateUserModelImage(imageUrlWithTimestamp);
+
+                // 조금 딜레이 후 강제 업데이트
+                setTimeout(() => {
+                    setForceUpdate(prev => prev + 1);
+                }, 100);
+
+                setShowImageOptions(false);
+            } else {
+                const errorText = await response.text();
+                console.error('업로드 실패:', response.status, errorText);
+            }
+        } catch (error) {
+            console.error('이미지 업로드 오류:', error);
+        }
+    };
+
+    const handleSelectMannequin = async (mannequinImage: string, mannequinName: string) => {
+        try {
+            // 1. 로컬 상태 먼저 업데이트 (즉시 UI 반영)
+            updateUserModelImage(mannequinImage);
+            setForceUpdate(prev => prev + 1);
+
+            // 2. 서버에 마네킹 이미지 업데이트 요청
+            const formData = new FormData();
+
+            // 마네킹 이미지를 Blob으로 변환하여 업로드
+            const response = await fetch(mannequinImage);
+            const blob = await response.blob();
+            formData.append('file', blob, `${mannequinName}.jpg`);
+
+            const uploadResponse = await fetch(`${BASE_URL}/api/images/model-image`, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${accessToken}`,
+                },
+                body: formData,
+            });
+
+            if (uploadResponse.ok) {
+                const result = await uploadResponse.json();
+                console.log('마네킹 이미지 서버 업데이트 성공:', result);
+
+                // S3 URL로 즉시 업데이트 (캐시 버스팅)
+                if (result.imageUrl) {
+                    const imageUrlWithTimestamp = `${result.imageUrl}?t=${Date.now()}`;
+
+                    // S3 URL로 최종 업데이트
+                    updateUserModelImage(imageUrlWithTimestamp);
+                    setForceUpdate(prev => prev + 1);
+                }
+            } else {
+                console.error('마네킹 이미지 서버 업데이트 실패:', uploadResponse.status);
+            }
+        } catch (error) {
+            console.error('마네킹 선택 오류:', error);
+        } finally {
+            setShowMannequinModal(false);
+            setShowImageOptions(false);
+        }
+    };
+
+    const handleSetDefaultMannequin = async (mannequinType: string = 'male') => {
+        try {
+            const response = await fetch(`${BASE_URL}/api/images/default-mannequin?type=${mannequinType}`, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${accessToken}`,
+                },
+            });
+
+            if (response.ok) {
+                const result = await response.json();
+
+                // 사용자 상태 업데이트 (캐시 버스팅)
+                const imageUrlWithTimestamp = `${result.imageUrl}?t=${Date.now()}`;
+
+                // 기본 마네킹 업데이트
+                updateUserModelImage(imageUrlWithTimestamp);
+                setForceUpdate(prev => prev + 1);
+                setShowImageOptions(false);
+            } else {
+                console.error('기본 마네킹 설정 실패:', response.status);
+            }
+        } catch (error) {
+            console.error('기본 마네킹 설정 오류:', error);
+        }
+    };
+
     const handleLogOut = async () => {
     try {
         // 1. zustand 스토어에서 로그아웃 처리 (localStorage 삭제 + 상태 초기화)
@@ -399,16 +537,98 @@ const MainPage = () => {
                 }}>
                     {/* 왼쪽: 브랜드 */}
                     <div style={{ flex: '1 1 0%', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <img
-                            src={profileImage}
-                            alt="프로필"
-                            style={{
-                                width: '32px',
-                                height: '32px',
-                                borderRadius: '50%',
-                                objectFit: 'cover'
-                            }}
-                        />
+                        <div style={{ position: 'relative' }}>
+                            <img
+                                key={`profile-${forceUpdate}`}
+                                src={displayImage}
+                                alt="프로필"
+                                style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    borderRadius: '50%',
+                                    objectFit: 'cover'
+                                }}
+                            />
+                            <input
+                                type="file"
+                                accept="image/*"
+                                onChange={handleImageUpload}
+                                style={{ display: 'none' }}
+                                id="imageUpload"
+                            />
+                            <button
+                                onClick={() => setShowImageOptions(!showImageOptions)}
+                                style={{
+                                    position: 'absolute',
+                                    bottom: '-2px',
+                                    right: '-2px',
+                                    width: '16px',
+                                    height: '16px',
+                                    backgroundColor: '#2563eb',
+                                    border: '1px solid white',
+                                    borderRadius: '50%',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    fontSize: '8px',
+                                    color: 'white'
+                                }}
+                            >
+                                +
+                            </button>
+                            {showImageOptions && (
+                                <div style={{
+                                    position: 'absolute',
+                                    top: '40px',
+                                    left: '0',
+                                    backgroundColor: 'white',
+                                    border: '1px solid #e5e7eb',
+                                    borderRadius: '8px',
+                                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+                                    padding: '8px',
+                                    minWidth: '140px',
+                                    zIndex: 1000
+                                }}>
+                                    <button
+                                        onClick={() => document.getElementById('imageUpload')?.click()}
+                                        style={{
+                                            width: '100%',
+                                            padding: '8px 12px',
+                                            backgroundColor: 'transparent',
+                                            border: 'none',
+                                            borderRadius: '4px',
+                                            cursor: 'pointer',
+                                            fontSize: '12px',
+                                            textAlign: 'left',
+                                            color: '#374151'
+                                        }}
+                                        onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f3f4f6'}
+                                        onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
+                                    >
+                                        📷 내 사진 업로드
+                                    </button>
+                                    <button
+                                        onClick={() => setShowMannequinModal(true)}
+                                        style={{
+                                            width: '100%',
+                                            padding: '8px 12px',
+                                            backgroundColor: 'transparent',
+                                            border: 'none',
+                                            borderRadius: '4px',
+                                            cursor: 'pointer',
+                                            fontSize: '12px',
+                                            textAlign: 'left',
+                                            color: '#374151'
+                                        }}
+                                        onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f3f4f6'}
+                                        onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
+                                    >
+                                        👤 마네킹 선택
+                                    </button>
+                                </div>
+                            )}
+                        </div>
                         <div>
                             <h1 style={{
                                 fontSize: '20px',
@@ -420,7 +640,7 @@ const MainPage = () => {
                                 fontSize: '14px',
                                 color: '#6b7280',
                                 margin: 0
-                            }}>안녕하세요, {user?.name || '사용자'}님</p>
+                            }}>안녕하세요, {user?.nickName || '사용자'}님</p>
                         </div>
                     </div>
                     {/* 중앙: 로고 이미지 추가 */}
@@ -471,7 +691,10 @@ const MainPage = () => {
                         backgroundColor: 'rgba(0, 0, 0, 0.5)',
                         zIndex: 50
                     }}
-                    onClick={() => setIsMenuOpen(false)}
+                    onClick={() => {
+                        setIsMenuOpen(false);
+                        setShowImageOptions(false);
+                    }}
                 >
                     <div
                         style={{
@@ -496,7 +719,8 @@ const MainPage = () => {
                                 <h2 style={{
                                     fontSize: '18px',
                                     fontWeight: 'bold',
-                                    margin: 0
+                                    margin: 0,
+                                    color: '#111827'
                                 }}>메뉴</h2>
                                 <button
                                     onClick={() => setIsMenuOpen(false)}
@@ -509,7 +733,9 @@ const MainPage = () => {
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'center',
-                                        cursor: 'pointer'
+                                        cursor: 'pointer',
+                                        color: '#374151',
+                                        fontSize: '16px'
                                     }}
                                 >
                                     ✕
@@ -527,7 +753,8 @@ const MainPage = () => {
                                 borderRadius: '12px'
                             }}>
                                 <img
-                                    src={profileImage}
+                                    key={`menu-${forceUpdate}`}
+                                    src={displayImage}
                                     alt="프로필"
                                     style={{
                                         width: '40px',
@@ -540,8 +767,9 @@ const MainPage = () => {
                                     <p style={{
                                         fontWeight: '600',
                                         margin: 0,
-                                        fontSize: '14px'
-                                    }}>{user?.name || '사용자'}</p>
+                                        fontSize: '14px',
+                                        color: '#111827'
+                                    }}>{user?.nickName || '사용자'}</p>
                                     <p style={{
                                         fontSize: '12px',
                                         color: '#6b7280',
@@ -565,7 +793,8 @@ const MainPage = () => {
                                         backgroundColor: 'transparent',
                                         textAlign: 'left',
                                         cursor: 'pointer',
-                                        fontSize: '14px'
+                                        fontSize: '14px',
+                                        color: '#374151'
                                     }}
                                     onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
                                     onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
@@ -586,7 +815,8 @@ const MainPage = () => {
                                         backgroundColor: 'transparent',
                                         textAlign: 'left',
                                         cursor: 'pointer',
-                                        fontSize: '14px'
+                                        fontSize: '14px',
+                                        color: '#374151'
                                     }}
                                     onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
                                     onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
@@ -607,7 +837,8 @@ const MainPage = () => {
                                         backgroundColor: 'transparent',
                                         textAlign: 'left',
                                         cursor: 'pointer',
-                                        fontSize: '14px'
+                                        fontSize: '14px',
+                                        color: '#374151'
                                     }}
                                     onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
                                     onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
@@ -668,6 +899,136 @@ const MainPage = () => {
                 </div>
             )}
 
+            {/* === 마네킹 선택 모달 === */}
+            {showMannequinModal && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                        zIndex: 1000,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                    }}
+                    onClick={() => setShowMannequinModal(false)}
+                >
+                    <div
+                        style={{
+                            backgroundColor: 'white',
+                            borderRadius: '16px',
+                            padding: '24px',
+                            maxWidth: '600px',
+                            width: '90%',
+                            maxHeight: '80vh',
+                            overflow: 'auto',
+                            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
+                        }}
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            marginBottom: '24px'
+                        }}>
+                            <h2 style={{
+                                fontSize: '20px',
+                                fontWeight: 'bold',
+                                margin: 0,
+                                color: '#1f2937'
+                            }}>마네킹 선택</h2>
+                            <button
+                                onClick={() => setShowMannequinModal(false)}
+                                style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    backgroundColor: '#f3f4f6',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    fontSize: '16px',
+                                    color: '#6b7280'
+                                }}
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                            gap: '16px'
+                        }}>
+                            {mannequins.map((mannequin) => (
+                                <div
+                                    key={mannequin.id}
+                                    onClick={() => handleSelectMannequin(mannequin.image, mannequin.name)}
+                                    style={{
+                                        border: '2px solid #e5e7eb',
+                                        borderRadius: '12px',
+                                        padding: '12px',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s',
+                                        backgroundColor: '#fafafa'
+                                    }}
+                                    onMouseOver={(e) => {
+                                        e.currentTarget.style.borderColor = '#2563eb';
+                                        e.currentTarget.style.backgroundColor = '#f0f9ff';
+                                    }}
+                                    onMouseOut={(e) => {
+                                        e.currentTarget.style.borderColor = '#e5e7eb';
+                                        e.currentTarget.style.backgroundColor = '#fafafa';
+                                    }}
+                                >
+                                    <div style={{
+                                        width: '100%',
+                                        height: '200px',
+                                        borderRadius: '8px',
+                                        overflow: 'hidden',
+                                        marginBottom: '8px',
+                                        backgroundColor: '#f3f4f6'
+                                    }}>
+                                        <img
+                                            src={mannequin.image}
+                                            alt={mannequin.name}
+                                            style={{
+                                                width: '100%',
+                                                height: '100%',
+                                                objectFit: 'cover'
+                                            }}
+                                        />
+                                    </div>
+                                    <p style={{
+                                        fontSize: '14px',
+                                        fontWeight: '500',
+                                        color: '#374151',
+                                        textAlign: 'center',
+                                        margin: 0
+                                    }}>
+                                        {mannequin.name}
+                                    </p>
+                                    <p style={{
+                                        fontSize: '12px',
+                                        color: '#6b7280',
+                                        textAlign: 'center',
+                                        margin: '4px 0 0 0'
+                                    }}>
+                                        {mannequin.gender === 'female' ? '👩 여성' : '👨 남성'}
+                                    </p>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* === 메인 콘텐츠 === */}
             <main style={{
                 maxWidth: '1200px',
@@ -692,7 +1053,7 @@ const MainPage = () => {
                             fontWeight: '600',
                             color: '#1e293b',
                             marginBottom: '20px'
-                        }}>{user?.name || '사용자'}님의 옷장</h3>
+                        }}>{user?.nickName || '사용자'}님의 옷장</h3>
 
                         <div
                             style={{
@@ -910,7 +1271,7 @@ const MainPage = () => {
                         fontWeight: 'bold',
                         color: '#1e293b',
                         marginBottom: '32px'
-                    }}>{user?.name || '사용자'}님의 피팅룸</h2>
+                    }}>{user?.nickName || '사용자'}님의 피팅룸</h2>
 
                     {/* 가상 피팅 영역 */}
                     <div style={{
@@ -925,15 +1286,20 @@ const MainPage = () => {
                         boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)'
                     }}>
                         {/* 사용자 이미지 배경 */}
-                        <div style={{
-                            position: 'absolute',
-                            top: 0,
-                            left: 0,
-                            width: '100%',
-                            height: '100%',
-                            background: `url(${profileImage}) center/cover no-repeat`,
-                            filter: 'brightness(0.8)'
-                        }} />
+                        <img
+                            key={`bg-${forceUpdate}`}
+                            src={displayImage}
+                            alt="배경"
+                            style={{
+                                position: 'absolute',
+                                top: 0,
+                                left: 0,
+                                width: '100%',
+                                height: '100%',
+                                objectFit: 'cover',
+                                filter: 'brightness(0.8)'
+                            }}
+                        />
                         {/* 선택된 세트의 완성된 피팅 이미지 */}
                         {selectedSet && (
                             <img 
@@ -1001,7 +1367,62 @@ const MainPage = () => {
                             fontSize: '14px',
                             fontWeight: '600'
                         }}>
-                            {user?.name || '사용자'}님의 스타일
+                            {user?.nickName || '사용자'}님의 스타일
+                        </div>
+
+                        {/* 이미지 업로드 버튼 */}
+                        <div style={{
+                            position: 'absolute',
+                            top: '20px',
+                            right: '20px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px'
+                        }}>
+                            <button
+                                onClick={() => document.getElementById('imageUpload')?.click()}
+                                style={{
+                                    backgroundColor: 'rgba(37, 99, 235, 0.9)',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '12px',
+                                    padding: '8px 12px',
+                                    fontSize: '12px',
+                                    fontWeight: '500',
+                                    cursor: 'pointer',
+                                    backdropFilter: 'blur(10px)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    transition: 'all 0.2s'
+                                }}
+                                onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = 'rgba(37, 99, 235, 1)'}
+                                onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'rgba(37, 99, 235, 0.9)'}
+                            >
+                                📷 내 사진
+                            </button>
+                            <button
+                                onClick={() => setShowMannequinModal(true)}
+                                style={{
+                                    backgroundColor: 'rgba(75, 85, 99, 0.9)',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '12px',
+                                    padding: '8px 12px',
+                                    fontSize: '12px',
+                                    fontWeight: '500',
+                                    cursor: 'pointer',
+                                    backdropFilter: 'blur(10px)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    transition: 'all 0.2s'
+                                }}
+                                onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = 'rgba(75, 85, 99, 1)'}
+                                onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'rgba(75, 85, 99, 0.9)'}
+                            >
+                                👤 마네킹
+                            </button>
                         </div>
 
                     </div>

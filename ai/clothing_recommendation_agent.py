@@ -300,13 +300,11 @@ class ClothingRecommendationAgent:
             if not self.chat_session_id:
                 return
 
-            # 사용자 메시지 저장
-            self.db.save_chat_message(self.chat_session_id, 'User', user_message)
-
-            # AI 응답 저장
+            # 사용자 메시지는 프론트엔드에서 이미 저장되었을 수 있으므로 체크
+            # AI 응답만 저장하여 중복 방지
             self.db.save_chat_message(self.chat_session_id, 'AI', ai_response)
 
-            print(f"메시지 저장 완료: session_id={self.chat_session_id}")
+            print(f"AI 메시지 저장 완료: session_id={self.chat_session_id}")
 
         except Exception as e:
             print(f"메시지 저장 실패: {e}")
@@ -334,6 +332,7 @@ class ClothingRecommendationAgent:
         workflow.add_node("check_ambiguity", self.check_ambiguity)
         workflow.add_node("ask_clarification", self.ask_clarification)
         workflow.add_node("ask_confirmation", self.ask_confirmation)
+        workflow.add_node("handle_irrelevant", self.handle_irrelevant)
         workflow.add_node("check_confirmation", self.check_confirmation)
         workflow.add_node("check_selection", self.check_selection)
         workflow.add_node("process_selection", self.process_selection)
@@ -357,7 +356,8 @@ class ClothingRecommendationAgent:
                 "confirm": "ask_confirmation",
                 "selection": "check_selection",
                 "feedback": "check_feedback",
-                "continue": "manage_history"
+                "continue": "manage_history",
+                "irrelevant": "handle_irrelevant"
             }
         )
         
@@ -390,6 +390,7 @@ class ClothingRecommendationAgent:
 
         workflow.add_edge("ask_clarification", END)
         workflow.add_edge("ask_confirmation", END)
+        workflow.add_edge("handle_irrelevant", END)
         workflow.add_edge("process_selection", END)
         workflow.add_edge("process_feedback", "manage_history")
         workflow.add_edge("manage_history", "analyze_preferences")
@@ -404,6 +405,105 @@ class ClothingRecommendationAgent:
     def _should_ask_clarification(self, state: AgentState) -> str:
         user_message = state["messages"][-1].content if state["messages"] else ""
         print(f"DEBUG - Route decision for: '{user_message}'")
+
+        # 먼저 패션/의류 관련 질문인지 확인
+        try:
+            relevance_check_prompt = f"""
+            다음 메시지가 의류 추천, 패션 상담, 옷 코디와 관련된 질문인지 판단해주세요.
+
+            패션 관련으로 판단해야 하는 경우:
+            - 옷, 의상, 코디, 패션, 스타일 관련 직접적 언급
+            - 데이트, 면접, 파티, 회의 등 특정 상황에서 입을 옷에 대한 질문
+            - "뭐 입지?", "어떤 옷?", "코디 추천" 등의 표현
+            - 특정 장소나 상황을 언급하면서 옷 관련 맥락이 있는 경우
+
+            메시지: "{user_message}"
+
+            다음 JSON 형식으로만 응답하세요:
+            {{
+                "is_fashion_related": true 또는 false,
+                "reason": "판단 이유"
+            }}
+            """
+
+            response = self.client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[{"role": "user", "content": relevance_check_prompt}],
+                temperature=0.1
+            )
+            relevance_response = response.choices[0].message.content.strip()
+
+            # JSON 파싱
+            if relevance_response.startswith("```json"):
+                relevance_response = relevance_response[7:-3].strip()
+            elif relevance_response.startswith("```"):
+                relevance_response = relevance_response[3:-3].strip()
+
+            import json
+            relevance_result = json.loads(relevance_response)
+
+            print(f"DEBUG - 패션 관련성 검사: {relevance_result}")
+
+            # 패션과 관련없는 질문이면 거부
+            if not relevance_result.get("is_fashion_related", False):
+                print("DEBUG - Route: irrelevant (패션 관련 없음)")
+                return "irrelevant"
+
+            # 패션 관련 질문이면 TPO 분석 진행
+            tpo_analysis_prompt = f"""
+            다음 메시지에서 TPO(Time, Place, Occasion) 정보를 분석해주세요.
+            각 항목이 명확하게 언급되었으면 해당 내용을, 없으면 null을 반환하세요.
+
+            메시지: "{user_message}"
+
+            다음 JSON 형식으로만 응답하세요:
+            {{
+                "time": "시간 정보 또는 null",
+                "place": "장소 정보 또는 null",
+                "occasion": "상황/목적 정보 또는 null"
+            }}
+            """
+
+            response = self.client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[{"role": "user", "content": tpo_analysis_prompt}],
+                temperature=0.1
+            )
+            response_text = response.choices[0].message.content.strip()
+
+            # JSON 파싱
+            if response_text.startswith("```json"):
+                response_text = response_text[7:-3].strip()
+            elif response_text.startswith("```"):
+                response_text = response_text[3:-3].strip()
+
+            import json
+            detected_tpo = json.loads(response_text)
+
+            # null이 아닌 값들만 카운트
+            tpo_count = sum(1 for v in detected_tpo.values() if v and v != "null")
+            print(f"DEBUG - AI TPO count: {tpo_count}, detected_tpo: {detected_tpo}")
+
+            # TPO 3개가 모두 있어야 바로 추천 (더 엄격한 조건)
+            if tpo_count >= 3:
+                print("DEBUG - Route: continue (TPO 3개 모두 충족)")
+                return "continue"
+
+            # TPO가 2개만 있고, 그 중 하나가 구체적인 place나 occasion인 경우에만 추천
+            elif tpo_count == 2:
+                place = detected_tpo.get("place", "")
+                occasion = detected_tpo.get("occasion", "")
+
+                # 구체적인 장소나 상황이 있는지 확인
+                specific_keywords = ["공원", "카페", "레스토랑", "회사", "학교", "데이트", "미팅", "면접", "파티", "운동"]
+                has_specific_context = any(keyword in (place + occasion) for keyword in specific_keywords)
+
+                if has_specific_context:
+                    print("DEBUG - Route: continue (TPO 2개 + 구체적 상황)")
+                    return "continue"
+
+        except Exception as e:
+            print(f"DEBUG - TPO 분석 오류: {e}")
 
         if state.get("needs_clarification", False):
             print("DEBUG - Route: clarify")
@@ -535,7 +635,7 @@ class ClothingRecommendationAgent:
         - "오후", "애프터눈" → time: "오후"
         - "내일", "이따", "나중에" → time: "하루종일" (구체적 시간 불명시)
 
-        **⚠️ 중요: 반드시 다음 우선순위 규칙을 따라야 합니다:**
+        ** 중요: 반드시 다음 우선순위 규칙을 따라야 합니다:**
 
         **1순위 - 즉시 추천 진행 (needs_clarification: false, needs_confirmation: false):**
         - 수집된 TPO가 2개 이상인 경우 (현재: {collected_tpo_count}개)
@@ -545,7 +645,7 @@ class ClothingRecommendationAgent:
         **2순위 - 정보 수집 (needs_clarification: true):**
         - 수집된 TPO가 1개 이하이고 AI 질문이 2번 미만인 경우만
 
-        ❗ 현재 상황: TPO {collected_tpo_count}개 수집됨, AI {ai_question_count}번 질문함
+         현재 상황: TPO {collected_tpo_count}개 수집됨, AI {ai_question_count}번 질문함
         → {collected_tpo_count >= 2 or ai_question_count >= 2}이면 무조건 추천 진행!
         
         JSON 형식으로 응답하세요:
@@ -588,9 +688,9 @@ class ClothingRecommendationAgent:
             
             ambiguity_check = json.loads(response_text)
 
-            # 강제로 조건 확인 (AI 응답에 상관없이)
-            if collected_tpo_count >= 2 or ai_question_count >= 2:
-                print(f"🔧 강제 추천 진행: TPO {collected_tpo_count}개, AI 질문 {ai_question_count}번")
+            # 강제로 조건 확인 (AI 응답에 상관없이) - TPO 3개 모두 있으면 바로 추천
+            if collected_tpo_count >= 3 or ai_question_count >= 2:
+                print(f" 강제 추천 진행: TPO {collected_tpo_count}개, AI 질문 {ai_question_count}번")
                 state["needs_clarification"] = False
                 state["needs_confirmation"] = False
             else:
@@ -608,6 +708,10 @@ class ClothingRecommendationAgent:
                 if value and value != "null":
                     accumulated_tpo[key] = value
 
+            # 장소가 없으면 기본값 "집근처"로 설정
+            if not accumulated_tpo.get("place"):
+                accumulated_tpo["place"] = "집근처"
+
             state["accumulated_tpo"] = accumulated_tpo
             print(f"누적된 TPO 정보: {accumulated_tpo}")
             
@@ -617,17 +721,34 @@ class ClothingRecommendationAgent:
             state["clarification_questions"] = []
         
         return state
-    
+
+    def handle_irrelevant(self, state: AgentState) -> AgentState:
+        """패션과 관련없는 질문에 대한 응답"""
+        irrelevant_response = """**어머, 손님! 그런 건 저희 매장에서 도와드릴 수 없어요**
+
+저희는 **패션 전문점**이라서요! 이런 걸로 도와드릴 수 있답니다:
+
+ **데이트, 면접, 파티** 등 상황별 옷 추천
+ **스타일링 팁**과 **컬러 매칭** 조언
+ **TPO에 맞는** 완벽한 코디 제안
+✨ **체형별, 취향별** 맞춤 스타일링
+
+**옷 관련해서 뭐든지 편하게 말씀해주세요!**
+손님한테 딱 맞는 스타일로 코디해드릴게요"""
+
+        state["messages"].append(AIMessage(content=irrelevant_response))
+        return state
+
     def ask_clarification(self, state: AgentState) -> AgentState:
         questions = state["clarification_questions"]
         missing_tpo = state.get("missing_tpo", [])
         identified_tpo = state.get("identified_tpo", {})
         
-        clarification_response = "**패션 취향 분석을 위해 TPO 정보가 필요해요!**\n\n"
-        
+        clarification_response = "**어머, 손님! 더 정확한 스타일링을 위해 몇 가지만 더 알려주세요**\n\n"
+
         # 이미 파악된 TPO 정보 표시
         if any(identified_tpo.values()):
-            clarification_response += "**파악된 정보:**\n"
+            clarification_response += "**지금까지 파악한 정보:**\n"
             if identified_tpo.get("time"):
                 clarification_response += f"시간: {identified_tpo['time']}\n"
             if identified_tpo.get("place"):
@@ -635,16 +756,16 @@ class ClothingRecommendationAgent:
             if identified_tpo.get("occasion"):
                 clarification_response += f"상황: {identified_tpo['occasion']}\n"
             clarification_response += "\n"
-        
+
         # 부족한 TPO 정보 안내
         if missing_tpo:
-            clarification_response += f"**추가로 필요한 정보: {', '.join(missing_tpo)}**\n\n"
-        
+            clarification_response += f"**아직 필요한 정보: {', '.join(missing_tpo)}**\n\n"
+
         # 구체적인 질문
         for i, question in enumerate(questions, 1):
             clarification_response += f"{i}. {question}\n"
-        
-        clarification_response += "\n**TPO 기반으로 더 정확한 추천을 위해 답변해주세요!**"
+
+        clarification_response += "\n**손님만의 완벽한 코디를 위해 답변해주시면 됩니다!**"
         
         state["messages"].append(AIMessage(content=clarification_response))
         return state
@@ -659,11 +780,11 @@ class ClothingRecommendationAgent:
 """
 
         if identified_tpo.get("time"):
-            confirmation_response += f"⏰ **시간**: {identified_tpo['time']}\n"
+            confirmation_response += f" **시간**: {identified_tpo['time']}\n"
         if identified_tpo.get("place"):
-            confirmation_response += f"📍 **장소**: {identified_tpo['place']}\n"
+            confirmation_response += f" **장소**: {identified_tpo['place']}\n"
         if identified_tpo.get("occasion"):
-            confirmation_response += f"🎯 **상황**: {identified_tpo['occasion']}\n"
+            confirmation_response += f" **상황**: {identified_tpo['occasion']}\n"
 
         confirmation_response += f"""
 **추가 정보가 있으시다면 알려주세요:**
@@ -1805,12 +1926,9 @@ class ClothingRecommendationAgent:
         # 인코딩 문제를 일으키는 모든 특수 문자 및 이모지 제거
         content = self.clean_text_for_encoding(content)
 
-        # 대화 메시지를 데이터베이스에 저장
+        # 로컬 히스토리만 업데이트 (DB 저장은 백엔드에서 처리)
         try:
-            print(f"저장할 메시지: user_input='{user_input}', content='{content[:100]}...'")
-            self.save_message_to_db(user_input, content)
-
-            # 로컬 히스토리도 업데이트
+            # 로컬 히스토리 업데이트
             self.conversation_history.append({
                 'role': 'user',
                 'content': user_input,

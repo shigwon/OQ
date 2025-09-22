@@ -474,10 +474,16 @@ def parse_agent_response(response: str) -> Dict[str, Any]:
         "outfits": []  # 3개의 추천 아이템 세트
     }
 
-    # 아이템 세트 추출 (flag와 상관없이 추천이 있으면 추출)
-    outfits = extract_outfit_recommendations(response)
-    parsed["outfits"] = outfits
-    print(f"파싱된 outfits 수: {len(outfits)}")  # 디버깅용
+    # 패션 관련 질문일 때만 아이템 세트 추출
+    if "패션 전문점" in response or "저희 매장에서 도와드릴 수 없어요" in response:
+        # 관련없는 질문에 대한 응답이면 outfits 비워두기
+        parsed["outfits"] = []
+        print("관련없는 질문 - outfits 생성 안함")
+    else:
+        # 패션 관련 질문이면 outfits 추출
+        outfits = extract_outfit_recommendations(response)
+        parsed["outfits"] = outfits
+        print(f"파싱된 outfits 수: {len(outfits)}")  # 디버깅용
 
     # 포맷팅된 응답 반환
     parsed["type"] = "raw_text"
@@ -498,11 +504,24 @@ def determine_response_flag(response: str) -> int:
         "옷을 추천해드리겠습니다",
         "추천해드리겠습니다",
         "코디를 제안",
-        "의상을 추천"
+        "의상을 추천",
+        "**1.",
+        "**2.",
+        "**3.",
+        "1. ",
+        "2. ",
+        "3. ",
+        "상의:",
+        "하의:",
+        "• 상의",
+        "• 하의"
     ]
 
     # 추가 질문을 나타내는 키워드들
     question_keywords = [
+        "패션 취향 분석을 위해",
+        "TPO 정보가 필요해요",
+        "답변해주세요",
         "어떤",
         "언제",
         "어디서",
@@ -512,23 +531,34 @@ def determine_response_flag(response: str) -> int:
         "알려주세요",
         "말씀해주세요",
         "선택해주세요",
-        "?",
         "필요해요",
         "원하시나요",
         "계신가요"
     ]
 
+    # 임시로 모든 조건을 무시하고 0 반환
+    # 숫자로 시작하는 추천 목록이 있으면 최종 추천으로 판단
+    # import re
+    # if re.search(r'\*?\*?\d+\.\s*[가-힣a-zA-Z]', response):
+    #     return 1
+
+    # 상의/하의 구성이 있으면 최종 추천으로 판단
+    # if ("상의:" in response or "하의:" in response or
+    #     "• 상의" in response or "• 하의" in response):
+    #     return 1
+
     # 최종 추천 키워드가 포함되어 있으면 flag = 1
-    for keyword in final_recommendation_keywords:
-        if keyword in response:
-            return 1
+    # for keyword in final_recommendation_keywords:
+    #     if keyword in response:
+    #         return 1
 
     # 질문 키워드가 포함되어 있으면 flag = 0
-    for keyword in question_keywords:
-        if keyword in response:
-            return 0
+    # for keyword in question_keywords:
+    #     if keyword in response:
+    #         return 0
 
     # 기본값은 추가 질문으로 간주
+    # 임시로 모든 응답에 대해 0 반환
     return 0
 
 def format_ai_response(response: str) -> str:
@@ -607,35 +637,38 @@ def extract_outfit_recommendations(response: str) -> List[Dict[str, Any]]:
         for i, (outfit_num, title) in enumerate(title_matches[:3]):  # 최대 3개만
             # 해당 섹션의 내용 가져오기 (인덱스 조정 필요)
             content = sections[i + 1] if i + 1 < len(sections) else ""
-            outfit = {
-                "outfit_id": int(outfit_num),
-                "title": title.strip(),
-                "top": "",
-                "bottom": "",
-                "description": content.strip()
-            }
 
-            # 상의/하의 정보 추출 (가격 정보는 제외)
-            # "상의:" 또는 "- 상의:" 패턴 찾기
+            # 상의 정보 추출
+            top_info = {"category_name": "", "color": "", "material": ""}
             top_pattern = r'[-•]\s*상의:?\s*([^-\n\r]+?)(?:\s*-\s*가격.*?$|\s*$)'
             top_match = re.search(top_pattern, content, re.IGNORECASE | re.MULTILINE)
             if top_match:
                 top_text = top_match.group(1).strip()
                 # 가격 관련 정보 제거
                 top_text = re.sub(r'\s*-\s*가격.*', '', top_text)
-                outfit["top"] = top_text
 
-            # "하의:" 또는 "- 하의:" 패턴 찾기
+                # 상의 정보 파싱 (카테고리, 색상, 소재 추출)
+                top_info = parse_clothing_item(top_text)
+
+            # 하의 정보 추출
+            bottom_info = {"category_name": "", "color": "", "material": ""}
             bottom_pattern = r'[-•]\s*하의:?\s*([^-\n\r]+?)(?:\s*-\s*가격.*?$|\s*$)'
             bottom_match = re.search(bottom_pattern, content, re.IGNORECASE | re.MULTILINE)
             if bottom_match:
                 bottom_text = bottom_match.group(1).strip()
                 # 가격 관련 정보 제거
                 bottom_text = re.sub(r'\s*-\s*가격.*', '', bottom_text)
-                outfit["bottom"] = bottom_text
 
-            # 아이템이 하나라도 있거나 제목이 있으면 추가
-            if outfit["top"] or outfit["bottom"] or outfit["title"]:
+                # 하의 정보 파싱 (카테고리, 색상, 소재 추출)
+                bottom_info = parse_clothing_item(bottom_text)
+
+            outfit = {
+                "top": top_info,
+                "bottom": bottom_info
+            }
+
+            # 아이템이 하나라도 있으면 추가
+            if top_info["category_name"] or bottom_info["category_name"]:
                 outfits.append(outfit)
                 print(f"추가된 outfit: {outfit}")  # 디버깅용
 
@@ -643,11 +676,16 @@ def extract_outfit_recommendations(response: str) -> List[Dict[str, Any]]:
         while len(outfits) < 3:
             outfit_num = len(outfits) + 1
             outfits.append({
-                "outfit_id": outfit_num,
-                "title": f"추천 코디 {outfit_num}",
-                "top": f"추천 상의 {outfit_num}",
-                "bottom": f"추천 하의 {outfit_num}",
-                "description": f"코디 {outfit_num} 설명"
+                "top": {
+                    "category_name": "shirt",
+                    "color": "Gray",
+                    "material": "Cotton"
+                },
+                "bottom": {
+                    "category_name": "pants",
+                    "color": "Black",
+                    "material": "Cotton"
+                }
             })
 
     except Exception as e:
@@ -655,14 +693,135 @@ def extract_outfit_recommendations(response: str) -> List[Dict[str, Any]]:
         # 기본 3개 세트 반환
         for i in range(3):
             outfits.append({
-                "outfit_id": i + 1,
-                "title": f"추천 코디 {i + 1}",
-                "top": f"추천 상의 {i + 1}",
-                "bottom": f"추천 하의 {i + 1}",
-                "description": f"코디 {i + 1} 설명"
+                "top": {
+                    "category_name": "shirt",
+                    "color": "Gray",
+                    "material": "Cotton"
+                },
+                "bottom": {
+                    "category_name": "pants",
+                    "color": "Black",
+                    "material": "Cotton"
+                }
             })
 
     return outfits
+
+def parse_clothing_item(item_text: str) -> Dict[str, str]:
+    """의류 아이템 텍스트에서 카테고리, 색상, 소재 추출"""
+    item_info = {"category_name": "", "color": "", "material": ""}
+
+    # 색상 패턴 (일반적인 색상들)
+    colors = ["빨간", "파란", "노란", "초록", "검은", "흰", "회색", "갈색", "분홍", "보라", "주황", "베이지", "네이비", "카키", "아이보리"]
+    color_pattern = r'(' + '|'.join(colors) + r'|Black|White|Gray|Blue|Red|Green|Yellow|Brown|Pink|Purple|Orange|Beige|Navy|Khaki|Ivory)'
+
+    # 소재 패턴
+    materials = ["면", "코튼", "폴리에스터", "데님", "울", "실크", "린넨", "Cotton", "Polyester", "Denim", "Wool", "Silk", "Linen", "Viscose", "Rayon"]
+    material_pattern = r'(' + '|'.join(materials) + r')'
+
+    # 카테고리 패턴 (우선순위 순으로 배치)
+    categories = {
+        "블레이저": "blazer",
+        "재킷": "jacket",
+        "코트": "coat",
+        "수트": "suit",
+        "터틀넥": "turtleneck",
+        "셔츠": "shirt",
+        "블라우스": "blouse",
+        "티셔츠": "t-shirt",
+        "맨투맨": "sweatshirt",
+        "후드": "hoodie",
+        "니트": "knit",
+        "스웨터": "sweater",
+        "바지": "pants",
+        "청바지": "jeans",
+        "치마": "skirt",
+        "반바지": "shorts",
+        "트라우저": "trousers",
+        "슬랙스": "slacks",
+        # 영어 카테고리
+        "blazer": "blazer",
+        "jacket": "jacket",
+        "coat": "coat",
+        "suit": "suit",
+        "turtleneck": "turtleneck",
+        "shirt": "shirt",
+        "blouse": "blouse",
+        "t-shirt": "t-shirt",
+        "pants": "pants",
+        "jeans": "jeans",
+        "skirt": "skirt",
+        "knit": "knit",
+        "sweater": "sweater"
+    }
+
+    # 카테고리 추출
+    for korean_cat, english_cat in categories.items():
+        if korean_cat in item_text:
+            item_info["category_name"] = english_cat
+            break
+
+    # 색상 추출
+    color_match = re.search(color_pattern, item_text, re.IGNORECASE)
+    if color_match:
+        color = color_match.group(1)
+        # 한글 색상을 영어로 변환
+        color_mapping = {
+            "빨간": "Red", "파란": "Blue", "노란": "Yellow", "초록": "Green",
+            "검은": "Black", "흰": "White", "회색": "Gray", "갈색": "Brown",
+            "분홍": "Pink", "보라": "Purple", "주황": "Orange", "베이지": "Beige",
+            "네이비": "Navy", "카키": "Khaki", "아이보리": "Ivory"
+        }
+        item_info["color"] = color_mapping.get(color, color)
+
+    # 소재 추출
+    material_match = re.search(material_pattern, item_text, re.IGNORECASE)
+    if material_match:
+        material = material_match.group(1)
+        # 한글 소재를 영어로 변환
+        material_mapping = {
+            "면": "Cotton", "코튼": "Cotton", "폴리에스터": "Polyester",
+            "데님": "Denim", "울": "Wool", "실크": "Silk", "린넨": "Linen"
+        }
+        item_info["material"] = material_mapping.get(material, material)
+
+    # 스타일 형용사 처리 (category_name이 비어있을 때)
+    if not item_info["category_name"]:
+        style_keywords = {
+            "모던": "modern",
+            "세련된": "elegant",
+            "우아한": "elegant",
+            "클래식": "classic",
+            "캐주얼": "casual",
+            "스포티": "sporty",
+            "빈티지": "vintage"
+        }
+
+        # 스타일 키워드가 있으면 해당 스타일로 설정
+        for korean_style, english_style in style_keywords.items():
+            if korean_style in item_text:
+                item_info["category_name"] = english_style
+                break
+
+        # 그래도 없으면 상의/하의 판단
+        if not item_info["category_name"]:
+            top_keywords = ["블레이저", "재킷", "셔츠", "블라우스", "티셔츠", "니트", "터틀넥", "수트"]
+            bottom_keywords = ["바지", "청바지", "치마", "반바지", "트라우저", "슬랙스"]
+
+            if any(keyword in item_text for keyword in top_keywords):
+                item_info["category_name"] = "top"
+            elif any(keyword in item_text for keyword in bottom_keywords):
+                item_info["category_name"] = "bottom"
+            else:
+                item_info["category_name"] = "top"  # 기본값
+
+    # 기본값 설정
+    if not item_info["color"]:
+        item_info["color"] = "Gray"
+    if not item_info["material"]:
+        item_info["material"] = "Cotton"
+
+    return item_info
 
 def check_database_connection() -> bool:
     """데이터베이스 연결 상태 확인"""

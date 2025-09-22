@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { StyleCategory, StylePreferenceRequest, StylePreferenceResponse } from '../types/api';
 
 interface StyleCategorySelectorProps {
@@ -14,6 +15,7 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   const BASE_URL = import.meta.env.VITE_API_BASE_URL;
   const accessToken = localStorage.getItem("accessToken");
@@ -119,7 +121,7 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
     }
 
     if (!accessToken) {
-      setError('로그인이 필요합니다');
+      navigate('/login');
       return;
     }
 

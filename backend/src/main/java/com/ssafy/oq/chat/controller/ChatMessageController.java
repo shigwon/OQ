@@ -32,11 +32,15 @@ public class ChatMessageController {
     @GetMapping("/session/{session-id}/messages")
     public ResponseEntity<List<ChatMessage>> getUserChatMessage(
             @PathVariable(name = "session-id") int sessionId, @AuthenticationPrincipal User user) {
-        ChatSessionResponseDto chatSession = chatSessionService.getChatSessionById(sessionId);
-        if (chatSession.getUserId() != user.getUserId()) {
-
+        try {
+            ChatSessionResponseDto chatSession = chatSessionService.getChatSessionById(sessionId);
+            if (chatSession.getUserId() != user.getUserId()) {
+                return ResponseEntity.status(403).build();
+            }
+            return ResponseEntity.ok(chatMessageService.getUserChatMessage(sessionId));
+        } catch (Exception e) {
+            return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(chatMessageService.getUserChatMessage(sessionId));
     }
 
     /**
