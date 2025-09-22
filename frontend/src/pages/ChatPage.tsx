@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import useAuthStore from '../stores/authStore';
 import ClothingRecommendationModal from '../components/ChatPage/ClothingRecommendationModal';
+import ChatHistorySidebar from '../components/ChatPage/ChatHistorySidebar';
 import api from '../utils/api';
 
 interface ChatMessage {
@@ -41,13 +43,21 @@ function ChatPage() {
   const [recommendations, setRecommendations] = useState<ClothingRecommendation[]>([]);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const { user } = useAuthStore();
+  const { user, isInitialized } = useAuthStore();
+  const navigate = useNavigate();
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
   useEffect(scrollToBottom, [messages]);
+
+  // 사용자 인증 상태 확인
+  useEffect(() => {
+    if (isInitialized && !user) {
+      navigate('/login');
+    }
+  }, [user, isInitialized, navigate]);
 
   // 페이지 로드 시 채팅 세션 생성
   useEffect(() => {
@@ -64,13 +74,48 @@ function ChatPage() {
         }
       } catch (error) {
         console.error('채팅 세션 생성 실패:', error);
-        // 채팅 세션 생성 실패 시 사용자에게 알림
         alert('채팅 세션을 생성할 수 없습니다. 페이지를 새로고침해주세요.');
       }
     };
 
     createChatSession();
   }, [user]);
+
+  const handleSelectSession = async (selectedSessionId: number) => {
+    setSessionId(selectedSessionId);
+    setMessages([]);
+
+    try {
+      const response = await api.get(`/api/chat/session/${selectedSessionId}/messages`);
+      if (response.data) {
+        const formattedMessages = response.data.map((msg: any) => ({
+          id: msg.id || msg.chatMessageId?.toString() || Date.now().toString(),
+          message: msg.message || msg.content,
+          sender: msg.sender === 'USER' ? 'user' : 'ai',
+          timestamp: new Date(msg.createdAt || msg.timestamp),
+        }));
+        setMessages(formattedMessages);
+      }
+    } catch (error) {
+      console.error('채팅 메시지 로드 실패:', error);
+    }
+  };
+
+  const handleNewChat = async () => {
+    if (!user) return;
+
+    try {
+      const response = await api.post('/api/chat-sessions');
+      if (response.data && response.data.chatSessionId) {
+        setSessionId(response.data.chatSessionId);
+        setMessages([]);
+        console.log('새 채팅 세션 생성 완료:', response.data.chatSessionId);
+      }
+    } catch (error) {
+      console.error('새 채팅 세션 생성 실패:', error);
+      alert('새 채팅을 시작할 수 없습니다.');
+    }
+  };
 
   const extractRecommendationsFromMessage = (message: string): ClothingRecommendation[] | null => {
     try {
@@ -202,7 +247,7 @@ function ChatPage() {
   const sendMessage = async () => {
     if (!inputMessage.trim() || isLoading) return;
     if (!user?.name) {
-      alert('로그인이 필요합니다.');
+      navigate('/login');
       return;
     }
     if (!sessionId) {
@@ -422,99 +467,27 @@ function ChatPage() {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-white font-sans flex">
-      {/* 사이드바 */}
-      <div className={` ${sidebarExpanded ? 'w-64' : 'w-16'}  bg-gray-50 border-r border-gray-200 flex flex-col transition-all duration-300 ease-in-out`}>
-        {/* 사이드바 토글 버튼 */}
-        <div className="pl-2.5 py-4 flex">
-          <button
-            onClick={toggleSidebar}
-            className="w-12 h-8 hover:bg-gray-300 rounded-lg flex items-center justify-center text-gray-600 transition-colors relative group cursor-pointer"
-          >
-            {sidebarExpanded ? (
-              <>
-                {/* 기본 사이드바 아이콘 */}
-                <img 
-                  src="/src/assets/sidebar.png" 
-                  alt="sidebar" 
-                  className="w-5 h-5 opacity-100 group-hover:opacity-0 transition-opacity duration-200"
-                />
-                {/* Hover 시 나타나는 화살표 아이콘 */}
-                <svg 
-                  className="w-5 h-5 absolute opacity-0 group-hover:opacity-100 transition-opacity duration-200" 
-                  fill="none" 
-                  stroke="currentColor" 
-                  viewBox="0 0 24 24"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
-              </>
-            ) : (
-              <img 
-                src="/src/assets/sidebar.png" 
-                alt="sidebar" 
-                className="w-5 h-5"
-              />
-            )}
-          </button>
-        </div>
-
-        {/* 새 채팅 버튼 */}
-        <div className="pl-2.5 pr-2.5">
-          <div className={`flex items-center cursor-pointer ${sidebarExpanded ? 'gap-3 p-3 hover:bg-gray-200 rounded-lg transition-colors' : 'justify-center'}`}>
-            <button className="w-10 h-10 bg-stone-700 rounded-full flex items-center justify-center hover:bg-stone-600 transition-all duration-300 hover:scale-105">
-              <svg className="w-4 h-6 transition-transform duration-300 hover:scale-110 hover:-rotate-12" fill="none" stroke="white" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 2v20m10-10H2" />
-              </svg>
-            </button>
-            {sidebarExpanded && (
-              <span className="text-stone-700 font-medium">새 채팅</span>
-            )}
-          </div>
-        </div>
-
-        {/* 사이드바 메뉴 아이템들 */}
-        <div className="flex-1 pl-2.5 pr-2.5 space-y-2 flex flex-col items-center">
-          <button className={`w-full flex items-center ${sidebarExpanded ? 'gap-3' : 'justify-center'} p-3 text-gray-600 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer`}>
-            <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-            </svg>
-            {sidebarExpanded && <span>채팅 기록</span>}
-          </button>
-          <button className={`w-full flex items-center ${sidebarExpanded ? 'gap-3' : 'justify-center'} p-3 text-gray-600 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer`}>
-            <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z" />
-            </svg>
-            {sidebarExpanded && <span>폴더</span>}
-          </button>
-          <button className={`w-full flex items-center ${sidebarExpanded ? 'gap-3' : 'justify-center'} p-3 text-gray-600 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer`}>
-            <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-            </svg>
-            {sidebarExpanded && <span>빠른 액세스</span>}
-          </button>
-        </div>
-
-        {/* 하단 프로필 */}
-        <div className="p-4 ">
-          <div className={`flex items-center ${sidebarExpanded ? 'gap-3' : 'justify-center'} p-2 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer`}>
-            <div className="w-8 h-8 bg-gray-800 rounded-full flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
-              {user?.name?.charAt(0) || '지'}
-            </div>
-            {sidebarExpanded && (
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-900 truncate">
-                  {user?.name || '지원'}
-                </p>
-                <p className="text-xs text-gray-500 truncate">
-                  {user?.email || 'user@example.com'}
-                </p>
-              </div>
-            )}
-          </div>
+  // 초기화가 완료되지 않았으면 로딩 표시
+  if (!isInitialized) {
+    return (
+      <div className="min-h-screen bg-white font-sans flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+          <p className="text-gray-600">로딩 중...</p>
         </div>
       </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-white font-sans flex">
+      <ChatHistorySidebar
+        isExpanded={sidebarExpanded}
+        onToggle={toggleSidebar}
+        currentSessionId={sessionId}
+        onSelectSession={handleSelectSession}
+        onNewChat={handleNewChat}
+      />
 
       {/* 메인 컨텐츠 영역 */}
       <div className="flex-1 flex flex-col">

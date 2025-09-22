@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import './App.css'
 
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import useAuthStore from './stores/authStore';
 import Signup from './pages/Signup';
 import SurveyPage from './pages/SurveyPage';
 import Landing from './pages/LandingPage';
@@ -20,6 +21,7 @@ import SelectModel from './pages/SelecteModel';
 function AppContent() {
   const location = useLocation();
   const [isDarkMode, setIsDarkMode] = useState(false);
+  const { initializeFromToken } = useAuthStore();
 
   useEffect(() => {
     const savedDarkMode = localStorage.getItem('darkMode');
@@ -40,6 +42,10 @@ function AppContent() {
     }
     localStorage.setItem('darkMode', isDarkMode.toString());
   }, [isDarkMode]);
+
+  useEffect(() => {
+    initializeFromToken();
+  }, [initializeFromToken]);
 
   return (
     <div className="min-h-screen bg-white dark:bg-dark-bg text-black dark:text-white transition-colors duration-200">
