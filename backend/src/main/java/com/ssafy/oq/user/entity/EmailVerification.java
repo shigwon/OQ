@@ -37,7 +37,7 @@ public class EmailVerification {
     @PrePersist
     public void prePersist() {
         if (expiresAt == null) {
-            expiresAt = createdAt.plusMinutes(30);
+            expiresAt = createdAt.plusMinutes(5);
         }
     }
     

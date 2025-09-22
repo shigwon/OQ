@@ -122,6 +122,28 @@ public class UserController {
         }
     }
 
+    @GetMapping("/check-loginid")
+    @Operation(summary = "로그인 ID 중복 검사", description = "로그인 ID가 이미 사용 중인지 확인합니다.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "사용 가능한 아이디"),
+            @ApiResponse(responseCode = "409", description = "이미 사용 중인 아이디")
+    })
+    public ResponseEntity<Map<String, String>> checkLoginId(@RequestParam String loginId) {
+        log.info("로그인 ID 중복 검사 요청: {}", loginId);
+
+        try {
+            userService.validateLoginIdDuplicate(loginId);
+            Map<String, String> response = new HashMap<>();
+            response.put("message", "사용 가능한 아이디입니다.");
+            return ResponseEntity.ok(response);
+        } catch (DuplicateUserException e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("error", "DUPLICATE_LOGINID");
+            error.put("message", "이미 사용 중인 아이디입니다.");
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+        }
+    }
+
     @GetMapping("/me")
     @SecurityRequirement(name = "JWT")
     @Operation(summary = "내 정보 조회", description = "현재 로그인한 사용자의 정보를 조회합니다.")

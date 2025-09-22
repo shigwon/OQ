@@ -35,7 +35,7 @@ public class EmailService {
     private String applicationName;
     
     private static final int VERIFICATION_CODE_LENGTH = 6;
-    private static final int VERIFICATION_EXPIRY_MINUTES = 30;
+    private static final int VERIFICATION_EXPIRY_MINUTES = 5;
     private static final SecureRandom secureRandom = new SecureRandom();
     
     /**
