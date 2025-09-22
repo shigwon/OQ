@@ -37,6 +37,7 @@ interface AuthState {
   accessToken: string | null; // 액세스 토큰
   refreshToken: string | null; // 리프레시 토큰
   user: User | null; // ✅ 사용자 정보를 저장할 상태 추가
+  isInitialized: boolean; // 초기화 완료 여부
 
   setIsEmailVerified: (isVerified: boolean) => void;
   setSubmitting: (isSubmitting: boolean) => void;
@@ -56,6 +57,7 @@ const useAuthStore = create<AuthState>((set, get) => ({
   accessToken: null,
   refreshToken: null,
   user: null, // ✅ 초기 상태는 null
+  isInitialized: false,
 
   setIsEmailVerified: (isVerified) => set({ isEmailVerified: isVerified }),
   setSubmitting: (isSubmitting) => set({ isSubmitting }),
@@ -74,12 +76,15 @@ const useAuthStore = create<AuthState>((set, get) => ({
     localStorage.removeItem('user');
     localStorage.removeItem('rememberedPassword');
     localStorage.setItem('autoLogin', 'false');
-    set({ isLoggedIn: false, accessToken: null, refreshToken: null, user: null });
+    set({ isLoggedIn: false, accessToken: null, refreshToken: null, user: null, isInitialized: true });
   },
 
   initializeFromToken: async () => {
     const token = localStorage.getItem('accessToken');
-    if (!token) return;
+    if (!token) {
+      set({ isInitialized: true });
+      return;
+    }
 
     try {
       const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/users/me`, {
@@ -96,18 +101,19 @@ const useAuthStore = create<AuthState>((set, get) => ({
           accessToken: token,
           refreshToken: localStorage.getItem('refreshToken'),
           user: user,
+          isInitialized: true,
         });
       } else {
         // 토큰이 유효하지 않으면 로그아웃
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
-        set({ isLoggedIn: false, accessToken: null, refreshToken: null, user: null });
+        set({ isLoggedIn: false, accessToken: null, refreshToken: null, user: null, isInitialized: true });
       }
     } catch (error) {
       console.error('토큰으로부터 사용자 정보 초기화 실패:', error);
       localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
-      set({ isLoggedIn: false, accessToken: null, refreshToken: null, user: null });
+      set({ isLoggedIn: false, accessToken: null, refreshToken: null, user: null, isInitialized: true });
     }
   },
 
