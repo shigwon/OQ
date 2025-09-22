@@ -67,6 +67,7 @@ public class AiController {
             Map<String, Object> requestBody = convertToMap(requestDto, user);
             log.info("AI 서버로 전송할 요청 데이터: {}", requestBody);
 
+            // 일반 JSON 응답으로 처리
             Map<String, Object> response = aiService.forwardRequest(requestBody);
             log.info("AI 서버 응답 받음: {}", response);
 
@@ -106,7 +107,7 @@ public class AiController {
 
         log.info("AI 스트리밍 요청 받음: userId={}, sessionId={}", user.getUserId(), requestDto.getSessionId());
 
-        SseEmitter emitter = new SseEmitter(300000L); // 5분 타임아웃
+        SseEmitter emitter = new SseEmitter(600000L); // 10분 타임아웃으로 증가
 
         // 사용자 메시지 저장
         ChatSession chatSession = chatSessionService.getChatSessionEntityById(requestDto.getSessionId());
@@ -124,10 +125,8 @@ public class AiController {
                 Map<String, Object> requestBody = convertToMap(requestDto, user);
                 log.info("AI 서버로 전송할 요청 데이터: {}", requestBody);
 
+                // AI 서버로 요청 전달하고 응답을 스트리밍으로 처리
                 Map<String, Object> response = aiService.forwardRequest(requestBody);
-                log.info("AI 서버 응답 받음: {}", response);
-
-                // AI 응답을 스트리밍으로 전송
                 streamAiResponse(emitter, response, chatSession);
 
             } catch (Exception e) {
@@ -156,47 +155,78 @@ public class AiController {
                 log.info("Full response 길이: {}", fullResponse != null ? fullResponse.length() : 0);
 
                 if (fullResponse != null && !fullResponse.isEmpty()) {
-                    // 응답을 단어 단위로 분할하여 스트리밍
-                    String[] words = fullResponse.split("\\s+");
-                    StringBuilder currentChunk = new StringBuilder();
-                    log.info("총 단어 수: {}", words.length);
+                    // 줄바꿈을 고려한 스트리밍
+                    String[] lines = fullResponse.split("\\r?\\n");
+                    log.info("총 라인 수: {}", lines.length);
 
-                    for (int i = 0; i < words.length; i++) {
-                        currentChunk.append(words[i]).append(" ");
+                    for (int lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+                        String line = lines[lineIndex];
 
-                        // 4-6 단어마다 또는 문장 부호에서 청크 전송
-                        if ((i + 1) % 5 == 0 ||
-                            words[i].endsWith(".") || words[i].endsWith("!") ||
-                            words[i].endsWith("?") || words[i].endsWith(",") ||
-                            words[i].endsWith(":")) {
-
-                            // SSE 이벤트 전송
-                            log.info("청크 전송: {}", currentChunk.toString().trim());
+                        if (line.trim().isEmpty()) {
+                            // 빈 줄은 바로 전송
                             try {
-                                String jsonData = "{\"content\": \"" + escapeJson(currentChunk.toString()) + "\", \"done\": false}";
-                                log.info("전송할 JSON 데이터: {}", jsonData);
                                 emitter.send(SseEmitter.event()
                                         .name("message")
-                                        .data(jsonData));
+                                        .data("{\"content\": \"\\n\", \"done\": false}"));
+                                Thread.sleep(30);
                             } catch (Exception sendError) {
-                                log.warn("청크 전송 실패 (클라이언트 연결 끊어짐): {}", sendError.getMessage());
-                                return; // 클라이언트가 연결을 끊었으면 스트리밍 중단
+                                log.warn("빈 줄 전송 실패: {}", sendError.getMessage());
+                                return;
                             }
-
-                            currentChunk = new StringBuilder();
-                            Thread.sleep(50); // 50ms 딜레이
+                            continue;
                         }
-                    }
 
-                    // 남은 텍스트 전송
-                    if (currentChunk.length() > 0) {
-                        try {
-                            emitter.send(SseEmitter.event()
-                                    .name("message")
-                                    .data("{\"content\": \"" + escapeJson(currentChunk.toString()) + "\", \"done\": false}"));
-                        } catch (Exception sendError) {
-                            log.warn("마지막 청크 전송 실패 (클라이언트 연결 끊어짐): {}", sendError.getMessage());
-                            return;
+                        // 각 줄을 단어 단위로 분할하여 스트리밍
+                        String[] words = line.split("\\s+");
+                        StringBuilder currentChunk = new StringBuilder();
+
+                        for (int i = 0; i < words.length; i++) {
+                            currentChunk.append(words[i]).append(" ");
+
+                            // 3-4 단어마다 또는 문장 부호에서 청크 전송
+                            if ((i + 1) % 3 == 0 ||
+                                words[i].endsWith(".") || words[i].endsWith("!") ||
+                                words[i].endsWith("?") || words[i].endsWith(",") ||
+                                words[i].endsWith(":") || words[i].endsWith(";")) {
+
+                                try {
+                                    String jsonData = "{\"content\": \"" + escapeJson(currentChunk.toString()) + "\", \"done\": false}";
+                                    emitter.send(SseEmitter.event()
+                                            .name("message")
+                                            .data(jsonData));
+                                } catch (Exception sendError) {
+                                    log.warn("청크 전송 실패 (클라이언트 연결 끊어짐): {}", sendError.getMessage());
+                                    return;
+                                }
+
+                                currentChunk = new StringBuilder();
+                                Thread.sleep(40); // 40ms 딜레이
+                            }
+                        }
+
+                        // 남은 텍스트 전송
+                        if (currentChunk.length() > 0) {
+                            try {
+                                emitter.send(SseEmitter.event()
+                                        .name("message")
+                                        .data("{\"content\": \"" + escapeJson(currentChunk.toString()) + "\", \"done\": false}"));
+                            } catch (Exception sendError) {
+                                log.warn("라인 마지막 청크 전송 실패: {}", sendError.getMessage());
+                                return;
+                            }
+                        }
+
+                        // 라인 끝에 줄바꿈 추가 (마지막 라인 제외)
+                        if (lineIndex < lines.length - 1) {
+                            try {
+                                emitter.send(SseEmitter.event()
+                                        .name("message")
+                                        .data("{\"content\": \"\\n\", \"done\": false}"));
+                                Thread.sleep(30);
+                            } catch (Exception sendError) {
+                                log.warn("줄바꿈 전송 실패: {}", sendError.getMessage());
+                                return;
+                            }
                         }
                     }
                 }
