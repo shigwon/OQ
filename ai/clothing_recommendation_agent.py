@@ -300,13 +300,11 @@ class ClothingRecommendationAgent:
             if not self.chat_session_id:
                 return
 
-            # 사용자 메시지 저장
-            self.db.save_chat_message(self.chat_session_id, 'User', user_message)
-
-            # AI 응답 저장
+            # 사용자 메시지는 프론트엔드에서 이미 저장되었을 수 있으므로 체크
+            # AI 응답만 저장하여 중복 방지
             self.db.save_chat_message(self.chat_session_id, 'AI', ai_response)
 
-            print(f"메시지 저장 완료: session_id={self.chat_session_id}")
+            print(f"AI 메시지 저장 완료: session_id={self.chat_session_id}")
 
         except Exception as e:
             print(f"메시지 저장 실패: {e}")
@@ -1928,12 +1926,9 @@ class ClothingRecommendationAgent:
         # 인코딩 문제를 일으키는 모든 특수 문자 및 이모지 제거
         content = self.clean_text_for_encoding(content)
 
-        # 대화 메시지를 데이터베이스에 저장
+        # 로컬 히스토리만 업데이트 (DB 저장은 백엔드에서 처리)
         try:
-            print(f"저장할 메시지: user_input='{user_input}', content='{content[:100]}...'")
-            self.save_message_to_db(user_input, content)
-
-            # 로컬 히스토리도 업데이트
+            # 로컬 히스토리 업데이트
             self.conversation_history.append({
                 'role': 'user',
                 'content': user_input,
