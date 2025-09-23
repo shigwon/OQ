@@ -3,6 +3,7 @@ package com.ssafy.oq.ai.controller;
 import com.ssafy.oq.ai.dto.AiRequestDto;
 import com.ssafy.oq.ai.dto.AiResponseDto;
 import com.ssafy.oq.ai.service.AiService;
+import com.ssafy.oq.ai.service.KafkaAiService;
 import com.ssafy.oq.ai.service.HadoopService;
 import com.ssafy.oq.ai.util.ImageCompressor;
 import com.ssafy.oq.chat.dto.SaveRecommendationRequestDto;
@@ -40,6 +41,7 @@ import java.util.concurrent.CompletableFuture;
 public class AiController {
 
     private final AiService aiService;
+    private final KafkaAiService kafkaAiService;
     private final ChatMessageService chatMessageService;
     private final ChatSessionService chatSessionService;
     private final HadoopService hadoopService;
@@ -59,7 +61,7 @@ public class AiController {
     public ResponseEntity<AiResponseDto> forwardToAiServer(
             @Parameter(hidden = true) @AuthenticationPrincipal User user,
             @Valid @RequestBody AiRequestDto requestDto) {
-        log.info("AI 요청 받음: userId={}, sessionId={}", user.getUserId(), requestDto.getSessionId());
+        log.info("AI 요청 받음 (Kafka): userId={}, sessionId={}", user.getUserId(), requestDto.getSessionId());
         ChatSession chatSession = chatSessionService.getChatSessionEntityById(requestDto.getSessionId());
         ChatMessage chatMessage = ChatMessage.builder()
                 .chatSession(chatSession)
@@ -68,21 +70,18 @@ public class AiController {
                 .build();
         chatMessageService.createChatMessage(chatMessage);
         try {
-            // DTO를 Map으로 변환하여 기존 서비스 호출
             Map<String, Object> requestBody = convertToMap(requestDto, user);
-            log.info("AI 서버로 전송할 요청 데이터: {}", requestBody);
+            log.info("Kafka로 전송할 요청 데이터: {}", requestBody);
 
-            // 일반 JSON 응답으로 처리
-            Map<String, Object> response = aiService.forwardRequest(requestBody);
-            log.info("AI 서버 응답 받음: {}", response);
+            Map<String, Object> response = kafkaAiService.forwardRequestViaKafka(requestBody);
+            log.info("Kafka에서 응답 받음: {}", response);
 
-            // 응답을 DTO로 변환
             AiResponseDto responseDto = convertToResponseDto(response);
             log.info("변환된 응답 DTO: {}", responseDto);
 
             return ResponseEntity.ok(responseDto);
         } catch (Exception e) {
-            log.error("AI 서버 요청 실패", e);
+            log.error("Kafka AI 요청 실패", e);
 
             AiResponseDto errorResponse = AiResponseDto.builder()
                     .success(false)
