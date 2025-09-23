@@ -4,6 +4,7 @@ import com.ssafy.oq.ai.dto.AiRequestDto;
 import com.ssafy.oq.ai.dto.AiResponseDto;
 import com.ssafy.oq.ai.service.AiService;
 import com.ssafy.oq.ai.service.HadoopService;
+import com.ssafy.oq.ai.util.ImageCompressor;
 import com.ssafy.oq.chat.dto.SaveRecommendationRequestDto;
 import com.ssafy.oq.chat.entity.ChatMessage;
 import com.ssafy.oq.chat.entity.ChatSession;
@@ -249,11 +250,13 @@ public class AiController {
                     }
                 }
 
+                boolean isRecommendation = hasOutfits && (outfitsList != null && !outfitsList.isEmpty());
+
                 ChatMessage aiMessage = ChatMessage.builder()
                         .chatSession(chatSession)
                         .messageContent(aiResponseContent)
                         .senderType(SenderType.AI)
-                        .isRecommendation(hasOutfits)
+                        .isRecommendation(isRecommendation)
                         .build();
                 ChatMessage savedMessage = chatMessageService.createChatMessage(aiMessage);
 
@@ -371,12 +374,13 @@ public class AiController {
 
                     // Hadoop에 이미지 요청 (실제로는 더미 base64 사용)
                     String imageBase64 = getDummyImageBase64();
+                    String compressedImage = ImageCompressor.compressBase64Image(imageBase64);
 
                     SaveRecommendationRequestDto.RecommendationItemRequestDto topItem =
                             SaveRecommendationRequestDto.RecommendationItemRequestDto.builder()
                                     .clothingType("상의")
                                     .filename(String.format("%s_%s_%s.jpg", categoryName, color, material))
-                                    .imageBase64(imageBase64)
+                                    .imageBase64(compressedImage)
                                     .build();
                     items.add(topItem);
                 }
@@ -389,12 +393,13 @@ public class AiController {
                     String material = (String) bottom.get("material");
 
                     String imageBase64 = getDummyImageBase64();
+                    String compressedImage = ImageCompressor.compressBase64Image(imageBase64);
 
                     SaveRecommendationRequestDto.RecommendationItemRequestDto bottomItem =
                             SaveRecommendationRequestDto.RecommendationItemRequestDto.builder()
                                     .clothingType("하의")
                                     .filename(String.format("%s_%s_%s.jpg", categoryName, color, material))
-                                    .imageBase64(imageBase64)
+                                    .imageBase64(compressedImage)
                                     .build();
                     items.add(bottomItem);
                 }

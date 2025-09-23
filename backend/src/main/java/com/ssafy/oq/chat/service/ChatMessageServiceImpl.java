@@ -55,9 +55,6 @@ public class ChatMessageServiceImpl implements ChatMessageService {
         ChatMessage chatMessage = chatMessageRepository.findById(requestDto.getChatMessageId())
                 .orElseThrow(() -> new RuntimeException("Message not found"));
 
-        chatMessage.setIsRecommendation(true);
-        chatMessageRepository.save(chatMessage);
-
         for (SaveRecommendationRequestDto.RecommendationSetDto setDto : requestDto.getSets()) {
             ClothingRecommendation recommendation = ClothingRecommendation.builder()
                     .chatMessage(chatMessage)
