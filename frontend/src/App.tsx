@@ -18,6 +18,9 @@ import EditUserInfoPage from './pages/EditUserInfoPage';
 import AdminPage from './pages/AdminPage';
 import ChatPage from './pages/ChatPage';
 import SelectModel from './pages/SelecteModel';
+import CommunityPage from './pages/CommunityPage';
+import CommunityPostDetailPage from './pages/CommunityPostDetailPage';
+import CreateCommunityPostPage from './pages/CreateCommunityPostPage';
 
 import TryOnPage from './pages/TryOnPage';
 
@@ -74,8 +77,10 @@ function AppContent() {
         <Route path="/admin" element={<AdminPage />}/>
         <Route path="/chat" element={<ChatPage />}/>
         <Route path="/select-model" element={<SelectModel />}/>
-
         <Route path="/tryon" element={<TryOnPage />}/>
+        <Route path="/community" element={<CommunityPage />}/>
+        <Route path="/community/post/:postId" element={<CommunityPostDetailPage />}/>
+        <Route path="/community/create" element={<CreateCommunityPostPage />}/>
       </Routes>
 
     </div>
