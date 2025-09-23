@@ -1,5 +1,6 @@
 package com.ssafy.oq.chat.entity;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -32,6 +33,7 @@ public class ChatMessage {
 
     @ManyToOne
     @JoinColumn(name = "chat_session_id")
+    @JsonBackReference
     private ChatSession chatSession;
 
     @Enumerated(EnumType.STRING)
