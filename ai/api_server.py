@@ -511,22 +511,93 @@ def parse_agent_response(response: str) -> Dict[str, Any]:
         "outfits": []  # 3개의 추천 아이템 세트
     }
 
-    # 패션 관련 질문일 때만 아이템 세트 추출
-    if "패션 전문점" in response or "저희 매장에서 도와드릴 수 없어요" in response:
-        # 관련없는 질문에 대한 응답이면 outfits 비워두기
+    # 패션 관련 질문인지 컨텍스트를 고려해서 판단
+    is_irrelevant_response = determine_irrelevant_response(response)
+
+    if is_irrelevant_response:
+        # 완전히 관련없는 질문에 대한 응답이면 outfits 비워두기
         parsed["outfits"] = []
         print("관련없는 질문 - outfits 생성 안함")
     else:
-        # 패션 관련 질문이면 outfits 추출
-        outfits = extract_outfit_recommendations(response)
-        parsed["outfits"] = outfits
-        print(f"파싱된 outfits 수: {len(outfits)}")  # 디버깅용
+        # 패션 관련 질문이거나 패션 상담 중간의 정보 교환이면 outfits 추출
+        outfits_data = extract_outfit_recommendations(response)
+        parsed["outfits"] = {"outfits": outfits_data}
+        print(f"파싱된 outfits 수: {len(outfits_data)}")  # 디버깅용
 
     # 포맷팅된 응답 반환
     parsed["type"] = "raw_text"
     parsed["full_response"] = formatted_response
 
     return parsed
+
+def determine_irrelevant_response(response: str) -> bool:
+    """응답이 완전히 관련없는 질문에 대한 거부 응답인지 판단"""
+
+    # 명확한 거부 응답 패턴들
+    rejection_patterns = [
+        "저희 매장에서 도와드릴 수 없어요",
+        "저희는 패션 전문점이라서요",
+        "패션 전문점이라서",
+        "그런 건 저희 매장에서",
+        "옷 관련해서만 도와드릴",
+        "의류 추천만 가능합니다"
+    ]
+
+    # 완전한 거부 응답의 전형적인 구조 패턴들
+    full_rejection_indicators = [
+        "어머, 손님!",
+        "그런 건 저희 매장에서 도와드릴 수 없어요",
+        "이런 걸로 도와드릴 수 있답니다:",
+        "옷 관련해서 뭐든지 편하게"
+    ]
+
+    # 패션 상담 중간의 자연스러운 정보 교환 패턴들 (허용해야 함)
+    natural_info_patterns = [
+        "레스토랑",
+        "이탈리안",
+        "카페",
+        "실내", "실외",
+        "오전", "오후", "저녁", "밤",
+        "회사", "학교", "집",
+        "친구", "연인", "가족",
+        "공식", "비공식",
+        "따뜻한", "시원한", "추운",
+        "예산", "가격",
+        "브랜드",
+        "색상", "컬러"
+    ]
+
+    # 짧은 응답들 (자연스러운 대답들) - 허용
+    if len(response.strip()) < 20:
+        has_rejection = any(pattern in response for pattern in rejection_patterns)
+        return has_rejection
+
+    # 완전한 거부 응답 구조인지 확인
+    full_rejection_count = sum(1 for pattern in full_rejection_indicators if pattern in response)
+
+    if full_rejection_count >= 2:
+        # 전형적인 거부 응답 구조가 2개 이상 포함되면 거부 응답으로 판단
+        print(f"완전한 거부 응답 구조 감지 (패턴 {full_rejection_count}개)")
+        return True
+
+    # 명확한 거부 응답이 있는지 확인
+    has_clear_rejection = any(pattern in response for pattern in rejection_patterns)
+
+    if not has_clear_rejection:
+        # 거부 키워드가 없으면 관련 질문으로 간주
+        return False
+
+    # 거부 키워드가 있지만 자연스러운 정보 교환인지 확인
+    has_natural_info = any(pattern in response for pattern in natural_info_patterns)
+
+    # 자연스러운 정보가 있고, 완전한 거부 구조가 아니면 허용
+    if has_natural_info and full_rejection_count < 2:
+        print(f"거부 키워드 있지만 자연스러운 정보 교환으로 허용")
+        return False
+
+    # 단순한 거부 키워드만 있는 경우 거부로 판단
+    print(f"단순 거부 응답으로 판단")
+    return True
 
 def determine_response_flag(response: str) -> int:
     """응답 내용을 분석해서 flag 결정"""
@@ -654,7 +725,7 @@ def format_ai_response(response: str) -> str:
     return response
 
 def extract_outfit_recommendations(response: str) -> List[Dict[str, Any]]:
-    """AI 응답에서 3개의 추천 아이템 세트 추출"""
+    """AI 응답에서 3개의 추천 아이템 세트 추출 (요청된 JSON 형식으로)"""
     import re
 
     outfits = []
@@ -699,9 +770,19 @@ def extract_outfit_recommendations(response: str) -> List[Dict[str, Any]]:
                 # 하의 정보 파싱 (카테고리, 색상, 소재 추출)
                 bottom_info = parse_clothing_item(bottom_text)
 
+            # 요청된 JSON 형식으로 outfit 구성
             outfit = {
-                "top": top_info,
-                "bottom": bottom_info
+                "set-index": i + 1,
+                "top": {
+                    "category_name": top_info["category_name"],
+                    "color": top_info["color"],
+                    "material": top_info["material"]
+                },
+                "bottom": {
+                    "category_name": bottom_info["category_name"],
+                    "color": bottom_info["color"],
+                    "material": bottom_info["material"]
+                }
             }
 
             # 아이템이 하나라도 있으면 추가
@@ -711,15 +792,16 @@ def extract_outfit_recommendations(response: str) -> List[Dict[str, Any]]:
 
         # 3개가 안 되면 기본 구조로 채우기
         while len(outfits) < 3:
-            outfit_num = len(outfits) + 1
+            set_index = len(outfits) + 1
             outfits.append({
+                "set-index": set_index,
                 "top": {
                     "category_name": "shirt",
                     "color": "Gray",
                     "material": "Cotton"
                 },
                 "bottom": {
-                    "category_name": "pants",
+                    "category_name": "bottom",
                     "color": "Black",
                     "material": "Cotton"
                 }
@@ -730,13 +812,14 @@ def extract_outfit_recommendations(response: str) -> List[Dict[str, Any]]:
         # 기본 3개 세트 반환
         for i in range(3):
             outfits.append({
+                "set-index": i + 1,
                 "top": {
                     "category_name": "shirt",
                     "color": "Gray",
                     "material": "Cotton"
                 },
                 "bottom": {
-                    "category_name": "pants",
+                    "category_name": "bottom",
                     "color": "Black",
                     "material": "Cotton"
                 }

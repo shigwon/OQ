@@ -1,145 +1,569 @@
-import React from "react";
+import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { useNavigate } from 'react-router-dom';
-import heroImage from '../assets/source/hero-1.png'; // 히어로 이미지
-import tvImage from '../assets/source/Image2.png'; // TV 이미지
-import brandsImage from '../assets/source/Image3.png'; // 브랜드 이미지
-import reviewImage1 from '../assets/source/Image4.png'; // 리뷰 이미지1
-import reviewImage2 from '../assets/source/Image5.png'; // 리뷰 이미지2
-import reviewImage3 from '../assets/source/Rectangle.png'; // 리뷰 이미지3
+import { useInView } from 'react-intersection-observer';
+import { motion, useScroll, useTransform } from 'framer-motion';
+import {
+  motion as motionNew,
+  useScroll as useScrollNew,
+  useSpring,
+  useTransform as useTransformNew,
+  useMotionValue,
+  useVelocity,
+  useAnimationFrame
+} from 'motion/react';
+import chatgptImage202599104155 from '../assets/source/ChatGPT Image 2025년 9월 9일 오전 10_41_55.png';
+import hero1 from '../assets/source/hero_2.jpg';
+import image2 from '../assets/source/Image2.png';
+import image3 from '../assets/source/Image3.png';
+import image4 from '../assets/source/Image4.png';
+import image from '../assets/source/Image2.png';
+import image5 from '../assets/source/Image5.png';
+import rectangle2 from '../assets/source/Rectangle.png';
+import rectangle from '../assets/source/Rectangle.png';
+import 고민 from '../assets/source/고민.png';
+import 선택하는중 from '../assets/source/선택하는중.png';
+import 추천받아행복 from '../assets/source/추천받아행복.png';
+import Noise from '../components/Noise';
+
+// ScrollVelocity 컴포넌트 인터페이스
+interface VelocityMapping {
+  input: [number, number];
+  output: [number, number];
+}
+
+interface VelocityTextProps {
+  children: React.ReactNode;
+  baseVelocity: number;
+  scrollContainerRef?: React.RefObject<HTMLElement>;
+  className?: string;
+  damping?: number;
+  stiffness?: number;
+  numCopies?: number;
+  velocityMapping?: VelocityMapping;
+  parallaxClassName?: string;
+  scrollerClassName?: string;
+  parallaxStyle?: React.CSSProperties;
+  scrollerStyle?: React.CSSProperties;
+}
+
+interface ScrollVelocityProps {
+  scrollContainerRef?: React.RefObject<HTMLElement>;
+  texts: string[];
+  velocity?: number;
+  className?: string;
+  damping?: number;
+  stiffness?: number;
+  numCopies?: number;
+  velocityMapping?: VelocityMapping;
+  parallaxClassName?: string;
+  scrollerClassName?: string;
+  parallaxStyle?: React.CSSProperties;
+  scrollerStyle?: React.CSSProperties;
+}
+
+function useElementWidth<T extends HTMLElement>(ref: React.RefObject<T | null>): number {
+  const [width, setWidth] = useState(0);
+
+  useLayoutEffect(() => {
+    function updateWidth() {
+      if (ref.current) {
+        setWidth(ref.current.offsetWidth);
+      }
+    }
+    updateWidth();
+    window.addEventListener('resize', updateWidth);
+    return () => window.removeEventListener('resize', updateWidth);
+  }, [ref]);
+
+  return width;
+}
+
+const ScrollVelocity: React.FC<ScrollVelocityProps> = ({
+  scrollContainerRef,
+  texts = [],
+  velocity = 500,
+  className = '',
+  damping = 50,
+  stiffness = 400,
+  numCopies = 6,
+  velocityMapping = { input: [0, 1000], output: [0, 5] },
+  parallaxClassName,
+  scrollerClassName,
+  parallaxStyle,
+  scrollerStyle
+}) => {
+  function VelocityText({
+    children,
+    baseVelocity = velocity,
+    scrollContainerRef,
+    className = '',
+    damping,
+    stiffness,
+    numCopies,
+    velocityMapping,
+    parallaxClassName,
+    scrollerClassName,
+    parallaxStyle,
+    scrollerStyle
+  }: VelocityTextProps) {
+    const baseX = useMotionValue(0);
+    const scrollOptions = scrollContainerRef ? { container: scrollContainerRef } : {};
+    const { scrollY } = useScrollNew(scrollOptions);
+    const scrollVelocity = useVelocity(scrollY);
+    const smoothVelocity = useSpring(scrollVelocity, {
+      damping: damping ?? 50,
+      stiffness: stiffness ?? 400
+    });
+    const velocityFactor = useTransformNew(
+      smoothVelocity,
+      velocityMapping?.input || [0, 1000],
+      velocityMapping?.output || [0, 5],
+      { clamp: false }
+    );
+
+    const copyRef = useRef<HTMLSpanElement>(null);
+    const copyWidth = useElementWidth(copyRef);
+
+    function wrap(min: number, max: number, v: number): number {
+      const range = max - min;
+      const mod = (((v - min) % range) + range) % range;
+      return mod + min;
+    }
+
+    const x = useTransformNew(baseX, v => {
+      if (copyWidth === 0) return '0px';
+      return `${wrap(-copyWidth, 0, v)}px`;
+    });
+
+    const directionFactor = useRef<number>(1);
+    useAnimationFrame((t, delta) => {
+      let moveBy = directionFactor.current * baseVelocity * (delta / 1000);
+
+      if (velocityFactor.get() < 0) {
+        directionFactor.current = -1;
+      } else if (velocityFactor.get() > 0) {
+        directionFactor.current = 1;
+      }
+
+      moveBy += directionFactor.current * moveBy * velocityFactor.get();
+      baseX.set(baseX.get() + moveBy);
+    });
+
+    const spans = [];
+    for (let i = 0; i < numCopies!; i++) {
+      spans.push(
+        <span className={`flex-shrink-0 ${className}`} key={i} ref={i === 0 ? copyRef : null}>
+          {children}
+        </span>
+      );
+    }
+
+    return (
+      <div className={`${parallaxClassName} relative overflow-hidden`} style={parallaxStyle}>
+        <motionNew.div
+          className={`${scrollerClassName} flex whitespace-nowrap text-center font-sans text-4xl font-bold tracking-[-0.02em] drop-shadow md:text-[5rem] md:leading-[5rem]`}
+          style={{ x, ...scrollerStyle }}
+        >
+          {spans}
+        </motionNew.div>
+      </div>
+    );
+  }
+
+  return (
+    <section>
+      {texts.map((text: string, index: number) => (
+        <VelocityText
+              key={index}
+          className={className}
+          baseVelocity={index % 2 !== 0 ? -velocity : velocity}
+          scrollContainerRef={scrollContainerRef}
+          damping={damping}
+          stiffness={stiffness}
+          numCopies={numCopies}
+          velocityMapping={velocityMapping}
+          parallaxClassName={parallaxClassName}
+          scrollerClassName={scrollerClassName}
+          parallaxStyle={parallaxStyle}
+          scrollerStyle={scrollerStyle}
+        >
+          {text}
+          <span style={{ marginRight: '300px' }}>&nbsp;</span>
+        </VelocityText>
+      ))}
+    </section>
+  );
+};
 
 export const LandingPage = () => {
   const navigate = useNavigate();
 
-  return (
-    <div className="flex flex-col min-h-screen items-center relative bg-[#F5F5F5] font-sans">
-      <img
-        className="relative self-stretch w-full h-[750px] object-cover"
-        alt="DFY Hero Section"
-        src={heroImage}
+  // Intersection Observer Hooks for sections (testimonial과 OQ Real 섹션용)
+  const [testimonialRef, testimonialInView] = useInView({ threshold: 0.3, triggerOnce: true });
+  const [card1Ref, card1InView] = useInView({ threshold: 0.3, triggerOnce: true });
+  const [card2Ref, card2InView] = useInView({ threshold: 0.3, triggerOnce: true });
+  const [card3Ref, card3InView] = useInView({ threshold: 0.3, triggerOnce: true });
+  const [oqRealRef, oqRealInView] = useInView({ threshold: 0.5, triggerOnce: true });
+
+  // Animation classes
+  const fadeIn = "transition-opacity ease-in duration-1000 opacity-100";
+  const fadeOut = "opacity-0";
+  const slideInFromLeft = "transition-transform ease-in duration-1000 translate-x-0";
+  const slideOutToLeft = "-translate-x-full";
+  const slideInFromRight = "transition-transform ease-in duration-1000 translate-x-0";
+  const slideOutToRight = "translate-x-full";
+  const slideUp = "transition-transform ease-in duration-1000 translate-y-0";
+  const slideUpOut = "translate-y-8";
+  const scaleIn = "transition-transform ease-in duration-1000 scale-100";
+  const scaleOut = "scale-95";
+
+    return (
+    <div className="flex flex-col min-h-screen items-center relative bg-amber-50 overflow-hidden">
+      {/* Noise Effect */}
+      <Noise 
+        patternRefreshInterval={3}
+        patternAlpha={15}
+        patternSize={300}
       />
-
-      <div className="flex flex-col items-center justify-center relative self-stretch w-full py-[120px] px-16">
-        <div className="flex items-center justify-center gap-16 relative self-stretch w-full">
-          <div className="flex flex-col items-start justify-center gap-12 relative flex-1 grow">
-            <div className="flex flex-col items-start gap-6 relative self-stretch w-full">
-              <div className="relative self-stretch mt-[-1px] font-bold text-black text-4xl tracking-[-0.72px] leading-[43.2px]">
-                A really compelling headline
-              </div>
-              <p className="relative self-stretch font-medium text-[#333333] text-lg tracking-[-0.09px] leading-[26.1px]">
-                Call out a feature, benefit, or value of your site, then link to a page where people can learn more about it.
-              </p>
-            </div>
-            <button
-              className="all-[unset] box-border inline-flex items-center justify-center gap-2 px-6 py-3 relative bg-black rounded-full text-white font-medium text-lg transition-all duration-300 hover:bg-gray-800"
-              onClick={() => navigate('/signup')}
-            >
-              <div className="relative whitespace-nowrap">
-                Call to action
-              </div>
-            </button>
-          </div>
-          <img
-            className="relative w-[544px] h-[432px] object-cover rounded-xl shadow-lg"
-            alt="Product Image"
-            src={tvImage}
-          />
-        </div>
-
-        <div className="flex items-center justify-center gap-16 relative self-stretch w-full mt-[120px]">
-          <img
-            className="relative flex-1 grow h-[432px] object-cover rounded-xl shadow-lg"
-            alt="Image of brands"
-            src={brandsImage}
-          />
-          <div className="flex flex-col items-start justify-center gap-12 relative flex-1 self-stretch grow">
-            <div className="flex flex-col items-start gap-6 relative self-stretch w-full">
-              <div className="relative self-stretch mt-[-1px] font-bold text-black text-4xl tracking-[-0.72px] leading-[43.2px]">
-                Another scroll-stopper
-              </div>
-              <p className="relative self-stretch font-medium text-[#333333] text-lg tracking-[-0.09px] leading-[26.1px]">
-                When there's one great thing, there's usually another. What's your second thing to showcase?
-              </p>
-            </div>
-            <button
-              className="all-[unset] box-border inline-flex items-center justify-center gap-2 px-6 py-3 relative bg-black rounded-full text-white font-medium text-lg transition-all duration-300 hover:bg-gray-800"
-              onClick={() => navigate('/login')}
-            >
-              <div className="relative whitespace-nowrap">
-                Another button
-              </div>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Testimonials Section */}
-      <div className="flex flex-col w-full max-w-[1280px] px-16 py-12">
-        <header className="flex flex-col items-start gap-4 relative self-stretch w-full mb-12">
-          <h2 className="mt-[-1px] font-bold text-black text-5xl tracking-[-0.96px] leading-[57.6px] text-center w-full">
-            우리는 이렇게 작업해요 :)
-          </h2>
-          <p className="font-medium text-[#666666] text-xl tracking-[-0.1px] leading-[29px] text-center w-full">
-            만능 agent 쿤 간바레!
-          </p>
-        </header>
-
-        <div className="flex items-center justify-center gap-8 relative self-stretch w-full flex-wrap">
-          <div className="flex flex-col max-w-[388px] h-[280px] items-start justify-between p-8 relative bg-white rounded-2xl border border-solid border-[#E0E0E0] shadow-[0px_12px_32px_rgba(0,0,0,0.05),0px_4px_8px_rgba(0,0,0,0.02)]">
-            <p className="relative self-stretch mt-[-1px] font-medium text-[#333333] text-lg tracking-[-0.09px] leading-[26.1px]">
-              In the garden of life, some things are just very sweet. This is one of them.
-            </p>
-            <div className="flex items-center gap-4 relative self-stretch w-full">
-              <img className="relative w-12 h-12 rounded-full object-cover" alt="Reviewer image" src={reviewImage1} />
-              <div className="flex flex-col items-start gap-0.5 relative flex-1 grow">
-                <div className="mt-[-1px] font-semibold text-black leading-6 text-base tracking-[-0.08px]">
-                  Andi Antennae
-                </div>
-                <div className="font-medium text-[#666666] leading-[22.4px] text-base tracking-[-0.08px]">
-                  Transport at Suite Nectar
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-col max-w-[388px] h-[280px] items-start justify-between p-8 relative bg-white rounded-2xl border border-solid border-[#E0E0E0] shadow-[0px_12px_32px_rgba(0,0,0,0.05),0px_4px_8px_rgba(0,0,0,0.02)]">
-            <p className="relative self-stretch mt-[-1px] font-medium text-[#333333] text-lg tracking-[-0.09px] leading-[26.1px]">
-              Your expectations will fly sky high. I felt like I was soaring.
-            </p>
-            <div className="flex items-center gap-4 relative self-stretch w-full">
-              <img className="relative w-12 h-12 rounded-full object-cover" alt="Reviewer image" src={reviewImage2} />
-              <div className="flex flex-col items-start gap-0.5 relative flex-1 grow">
-                <div className="mt-[-1px] font-semibold text-black leading-6 text-base tracking-[-0.08px]">
-                  Wanda Wingleton
-                </div>
-                <div className="font-medium text-[#666666] leading-[22.4px] text-base tracking-[-0.08px]">
-                  Lepidopterist at Butterflai
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-col max-w-[388px] h-[280px] items-start justify-between p-8 relative bg-white rounded-2xl border border-solid border-[#E0E0E0] shadow-[0px_12px_32px_rgba(0,0,0,0.05),0px_4px_8px_rgba(0,0,0,0.02)]">
-            <p className="relative self-stretch mt-[-1px] font-medium text-[#333333] text-lg tracking-[-0.09px] leading-[26.1px]">
-              Using this felt like it transformed me completely.
-            </p>
-            <div className="flex items-center gap-4 relative self-stretch w-full">
-              <img className="relative w-12 h-12 rounded-full object-cover" alt="Reviewer image" src={reviewImage3} />
-              <div className="flex flex-col items-start gap-0.5 relative flex-1 grow">
-                <div className="mt-[-1px] font-semibold text-black leading-6 text-base tracking-[-0.08px]">
-                  Carl Caterpillar
-                </div>
-                <p className="font-medium text-[#666666] leading-[22.4px] text-base tracking-[-0.08px]">
-                  Growth at Cocoon & Co.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
       
-      <div className="relative w-full max-w-[1280px] h-[821px] bg-white mt-12">
-        {/* 기존 코드 유지 */}
+      {/* Hero Image */}
+      <div className="relative w-full h-[800px] overflow-hidden">
+        <img
+          className="w-full h-full object-cover"
+          alt="Hero"
+          src={hero1}
+          style={{ objectPosition: 'center', opacity: 0.8 }}
+        />
+        {/* 어두운 오버레이 */}
+        <div className="absolute inset-0 bg-black bg-opacity-20 opacity-30"></div>
+        
+        {/* Hero 텍스트 오버레이 */}
+        <div className="absolute top-0 left-0 w-full h-full flex items-center justify-center pointer-events-none z-10">
+          <div className="w-full overflow-hidden">
+            <ScrollVelocity
+              texts={["Curation Service For us! OQ :)"]}
+              velocity={80}
+                className="text-orange-50"
+              numCopies={4}
+              parallaxStyle={{ 
+                height: '120px', 
+                width: '100vw', 
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                marginBottom: '600px'
+              }}
+              scrollerStyle={{ 
+                fontSize: '8rem', 
+                lineHeight: '7rem',
+                fontFamily: 'Inter-Bold, Helvetica',
+                fontWeight: 'bold',
+                color: '#fffaf0',
+                
+                letterSpacing: '0.05em'
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex-[0_0_auto] flex flex-col items-center justify-center relative self-stretch w-full">
+        {/* 첫 번째 섹션 */}
+        <div className="pt-[120px] pb-[120px] px-[10px] relative self-stretch w-full flex-[0_0_auto] overflow-hidden">
+          {/* 이미지를 절대 위치로 배치 */}
+          <div className="absolute top-1/2 right-[10px] transform -translate-y-1/2 w-[400px] h-[320px] flex-shrink-0 z-10">
+            <img
+              className="w-full h-full object-cover rounded-3xl shadow-lg"
+              alt="고민"
+              src={고민}
+            />
+          </div>
+          
+          {/* 전체 화면 너비를 사용하는 텍스트 */}
+          <div className="flex flex-col justify-center gap-12 relative w-full">
+            {/* 무한 흐르는 텍스트 - 전체 너비 */}
+             <ScrollVelocity
+               texts={["Step1. 당신의 스타일을 알려주세요!"]}
+               velocity={100}
+               className="text-black"
+               numCopies={3}
+               parallaxStyle={{ height: '50px', width: '100vw', position: 'relative', left: '-10px' }}
+               scrollerStyle={{ 
+                 fontSize: '2.5rem', 
+                 lineHeight: '3rem',
+                 fontFamily: 'Inter-Bold, Helvetica',
+                 fontWeight: 'bold',
+                 color: '#000000',
+                 marginRight: '200px'
+               }}
+             />
+             <ScrollVelocity
+               texts={["텍스트 프롬프트, 이미지, 혹은 음성으로", "당신이 원하는 스타일을 자유롭게 입력해 주세요."]}
+               velocity={-80}
+               className="text-black"
+               numCopies={3}
+               parallaxStyle={{ height: '100px', width: '100vw', position: 'relative', left: '-10px' }}
+               scrollerStyle={{ 
+                 fontSize: '1.8rem', 
+                 lineHeight: '2.5rem',
+                 fontFamily: 'Inter-Bold, Helvetica',
+                 fontWeight: 'normal',
+                 color: '#666666',
+                 marginRight: '150px'
+               }}
+             />
+          </div>
+        </div>
+
+        {/* 두 번째 섹션 */}
+        <div className="pt-[120px] pb-[120px] px-[10px] relative self-stretch w-full flex-[0_0_auto] overflow-hidden">
+          {/* 이미지를 절대 위치로 배치 (좌측) */}
+          <div className="absolute top-1/2 left-[10px] transform -translate-y-1/2 w-[400px] h-[320px] flex-shrink-0 z-10">
+            <img
+              className="w-full h-full object-cover rounded-3xl shadow-lg"
+              alt="선택하는중"
+              src={선택하는중}
+            />
+          </div>
+          
+          {/* 전체 화면 너비를 사용하는 텍스트 */}
+          <div className="flex flex-col justify-center gap-12 relative w-full">
+            {/* 무한 흐르는 텍스트 - 전체 너비 */}
+             <ScrollVelocity
+               texts={["Step 2. AI가 의도를 분석합니다."]}
+               velocity={-105}
+               className="text-black"
+               numCopies={3}
+               parallaxStyle={{ height: '50px', width: '100vw', position: 'relative', left: '-10px' }}
+               scrollerStyle={{ 
+                 fontSize: '2.5rem', 
+                 lineHeight: '3rem',
+                 fontFamily: 'Inter-Bold, Helvetica',
+                 fontWeight: 'bold',
+                 color: '#000000'
+               }}
+             />
+             <ScrollVelocity
+               texts={["AI 에이전트가 TPO, 날씨, 스타일, 컬러 등 다양한 요소를", "종합적으로 분석하여 당신의 의도를 정확히 파악합니다."]}
+
+               velocity={70}
+               className="text-black"
+               numCopies={3}
+               parallaxStyle={{ height: '100px', width: '100vw', position: 'relative', left: '-10px' }}
+               scrollerStyle={{ 
+                 fontSize: '1.8rem', 
+                 lineHeight: '2.5rem',
+                 fontFamily: 'Inter-Bold, Helvetica',
+                 fontWeight: 'normal',
+                 color: '#666666'
+               }}
+             />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex-1 flex flex-col items-center justify-center relative self-stretch w-full">
+        {/* 세 번째 섹션 */}
+        <div className="pt-[120px] pb-[120px] px-[10px] relative self-stretch w-full flex-[0_0_auto] overflow-hidden">
+          {/* 이미지를 절대 위치로 배치 (우측) */}
+          <div className="absolute top-1/2 right-[10px] transform -translate-y-1/2 w-[400px] h-[320px] flex-shrink-0 z-10">
+            <img
+              className="w-full h-full object-cover rounded-3xl shadow-lg"
+              alt="추천받아행복"
+              src={추천받아행복}
+            />
+          </div>
+          
+          {/* 전체 화면 너비를 사용하는 텍스트 */}
+          <div className="flex flex-col justify-center gap-12 relative w-full">
+            {/* 무한 흐르는 텍스트 - 전체 너비 */}
+             <ScrollVelocity
+               texts={["Step 3. 최적의 코디를 추천합니다."]}
+               velocity={105}
+               className="text-black"
+               numCopies={3}
+               parallaxStyle={{ height: '50px', width: '100vw', position: 'relative', left: '-10px' }}
+               scrollerStyle={{ 
+                 fontSize: '2.5rem', 
+                 lineHeight: '3rem',
+                 fontFamily: 'Inter-Bold, Helvetica',
+                 fontWeight: 'bold',
+                 color: '#000000'
+               }}
+             />
+             <ScrollVelocity
+               texts={["분석된 정보를 바탕으로 당신에게 가장 잘 어울리는", "코디를 즉시 생성하고 제안해 드립니다."]}
+               velocity={-85}
+               className="text-black"
+               numCopies={3}
+               parallaxStyle={{ height: '100px', width: '100vw', position: 'relative', left: '-10px' }}
+               scrollerStyle={{ 
+                 fontSize: '1.8rem', 
+                 lineHeight: '2.5rem',
+                 fontFamily: 'Inter-Bold, Helvetica',
+                 fontWeight: 'normal',
+                 color: '#666666'
+               }}
+             />
+            </div>
+        </div>
+
+        {/* Testimonial Section */}
+        <div
+          ref={testimonialRef}
+          className={`flex flex-col w-[1280px] h-[584px] items-start gap-12 px-16 py-12 relative
+            ${testimonialInView ? fadeIn : fadeOut}
+          `}
+        >
+          <header className="flex flex-col items-start gap-4 relative self-stretch w-full flex-[0_0_auto] bg-transparent">
+            <div className="mt-[-1.00px] [font-family:'Inter-Bold',Helvetica] font-bold text-black text-5xl tracking-[-0.96px] leading-[57.6px] relative flex items-center justify-center self-stretch">
+              우리는 이렇게 작업해요 :)
+            </div>
+
+            <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-[#0000008c] text-xl tracking-[-0.10px] leading-[29.0px] relative flex items-center justify-center self-stretch">
+              만능 agent 쿤 간바레!
+          </div>
+          </header>
+
+          <div className="flex items-center justify-center gap-8 pl-8 pr-0 py-0 relative self-stretch w-full flex-[0_0_auto]">
+            {/* Card 1 */}
+            <div
+              ref={card1Ref}
+              className={`flex flex-col max-w-[388px] w-[336px] h-[280px] items-start justify-between p-8 relative bg-white rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300
+                ${card1InView ? `${fadeIn} ${scaleIn}` : `${fadeOut} ${scaleOut}`}
+              `}
+            >
+              <p className="relative self-stretch mt-[-1.00px] [font-family:'Inter-Medium',Helvetica] font-medium text-black text-lg tracking-[-0.09px] leading-[26.1px]">
+                In the garden of life, some things are just very sweet. This is
+                one of them.
+              </p>
+
+              <div className="flex items-center gap-4 relative self-stretch w-full flex-[0_0_auto]">
+                <img
+                  className={`relative w-12 h-12 aspect-[1] object-cover transition-transform duration-500 hover:rotate-3
+                    ${card1InView ? 'rotate-0' : 'rotate-12'}
+                  `}
+                  alt="Image"
+                  src={image3}
+                />
+
+                <div className="flex flex-col items-start gap-0.5 relative flex-1 grow">
+                  <div className="mt-[-1.00px] [font-family:'Inter-SemiBold',Helvetica] font-semibold text-black leading-6 relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
+                    Andi Antennae
+                  </div>
+
+                  <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-[#0000008c] leading-[22.4px] relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
+                    Transport at Suite Nectar
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Card 2 */}
+            <div
+              ref={card2Ref}
+              className={`flex flex-col max-w-[388px] w-[336px] h-[280px] items-start justify-between p-8 relative bg-white rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300
+                ${card2InView ? `${fadeIn} ${scaleIn}` : `${fadeOut} ${scaleOut}`}
+              `}
+            >
+              <p className="relative flex items-center justify-center w-[272px] mt-[-1.00px] [font-family:'Inter-Medium',Helvetica] font-medium text-black text-lg tracking-[-0.09px] leading-[26.1px]">
+                Your expectations will fly sky high. I felt like I was soaring.
+              </p>
+
+              <div className="flex items-center gap-4 relative self-stretch w-full flex-[0_0_auto]">
+                <img
+                  className={`relative w-12 h-12 aspect-[1] object-cover transition-transform duration-500 hover:rotate-3
+                    ${card2InView ? 'rotate-0' : 'rotate-12'}
+                  `}
+                  alt="Image"
+                  src={image4}
+                />
+
+                <div className="flex flex-col items-start gap-0.5 relative flex-1 grow">
+                  <div className="mt-[-1.00px] [font-family:'Inter-SemiBold',Helvetica] font-semibold text-black leading-6 relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
+                    Wanda Wingleton
+                  </div>
+
+                  <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-[#0000008c] leading-[22.4px] relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
+                    Lepidopterist at Butterflai
+                  </div>
+                </div>
+            </div>
+          </div>
+
+            {/* Card 3 */}
+            <div
+              ref={card3Ref}
+              className={`flex flex-col max-w-[388px] w-[336px] h-[280px] items-start justify-between p-8 relative bg-white rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300
+                ${card3InView ? `${fadeIn} ${scaleIn}` : `${fadeOut} ${scaleOut}`}
+              `}
+            >
+              <p className="relative flex items-center justify-center w-[272px] mt-[-1.00px] [font-family:'Inter-Medium',Helvetica] font-medium text-black text-lg tracking-[-0.09px] leading-[26.1px]">
+                Using this felt like it transformed me completely.
+              </p>
+
+              <div className="flex items-center gap-4 relative self-stretch w-full flex-[0_0_auto]">
+                <img
+                  className={`relative w-12 h-12 aspect-[1] object-cover transition-transform duration-500 hover:rotate-3
+                    ${card3InView ? 'rotate-0' : 'rotate-12'}
+                  `}
+                  alt="Image"
+                  src={image}
+                />
+
+                <div className="flex flex-col items-start gap-0.5 relative flex-1 grow">
+                  <div className="mt-[-1.00px] [font-family:'Inter-SemiBold',Helvetica] font-semibold text-black leading-6 relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
+                    Carl Caterpillar
+                  </div>
+
+                  <p className="[font-family:'Inter-Medium',Helvetica] font-medium text-[#0000008c] leading-[22.4px] relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
+                    Growth at Cocoon &amp; Co.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* OQ is Real Section */}
+      <div className="relative w-[1280px] h-[821px] bg-amber-50">
+        <div className="absolute top-[111px] left-[calc(50.00%_-_562px)] w-[1124px] h-[187px] flex bg-white rounded-[999px] overflow-hidden border border-solid border-black">
+          <p className="flex items-center justify-center mt-[67.5px] w-[634px] h-[52px] ml-[245px] [font-family:'Inter-Medium',Helvetica] font-medium text-black text-4xl tracking-[-0.18px] leading-[52.2px] whitespace-nowrap">
+            궁금하지 않나요? OQ 이후 당신의 모습이?
+          </p>
+        </div>
+
+        <div
+          ref={oqRealRef}
+          className={`absolute top-[426px] left-[calc(50.00%_-_393px)] h-[186px] flex items-center justify-center [font-family:'Inter-Medium',Helvetica] font-medium text-black text-9xl tracking-[-0.64px] leading-[185.6px] whitespace-nowrap transition-all duration-1000
+            ${oqRealInView ? 'opacity-100 transform scale-100' : 'opacity-0 transform scale-95'}
+          `}
+        >
+          OQ&nbsp;&nbsp;&nbsp;&nbsp;is&nbsp;&nbsp;&nbsp;&nbsp;real
+        </div>
+
+        <div className="absolute top-[436px] left-[825px] w-[213px] h-[18px] flex gap-[41px]">
+          <div className="w-[18px] h-[18px] bg-[#000000d6] rounded-[9px] border border-solid border-[#33302e91]" />
+
+          <div className="w-[18px] h-[18px] bg-[#000000d6] rounded-[9px] border border-solid border-[#33302e91]" />
+
+          <div className="w-[18px] h-[18px] bg-[#000000d6] rounded-[9px] border border-solid border-[#33302e91]" />
+
+          <div className="w-[18px] h-[18px] bg-[#000000d6] rounded-[9px] border border-solid border-[#33302e91]" />
+        </div>
+
+        <img
+          className="absolute top-[263px] left-[calc(50.00%_-_38px)] w-[50px] h-[75px] aspect-[0.67] object-cover"
+          alt="Chatgpt image"
+          src={chatgptImage202599104155}
+        />
       </div>
     </div>
   );
-};
+}
+
+
 
 export default LandingPage;
+

@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import { useNavigate } from 'react-router-dom';
-import OQ_Logo from '../assets/logos/OQ_Logo_2.png';
+import OQ_Logo from '../assets/logos/OQ_Logo_white.png';
 import LoginImage from '../assets/source/로그인이미지.png';
 import useUserStore from '../stores/userStore';
 
@@ -22,7 +22,7 @@ const styles = `
     align-items: center;
     padding: 60px 80px;
     height: 100vh;
-    background-color: #050635;
+    background-color: #023534;
   }
 
   .login-image-section {
@@ -38,13 +38,13 @@ const styles = `
   @media (max-width: 768px) {
     .login-container {
       flex-direction: column;
-      background-color: #050635;
+      background-color: #023534;
     }
 
     .login-form-section {
       width: 100%;
       order: 2;
-      padding: 40px 20px;
+      padding: 120px 20px 40px;
       height: auto;
       min-height: calc(100vh - 250px);
     }
@@ -54,6 +54,13 @@ const styles = `
       height: 250px;
       order: 1;
       margin: 0;
+    }
+
+    .mobile-back-button {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      z-index: 10;
     }
   }
 `;
@@ -196,44 +203,71 @@ const LogInPage = () => {
     <div className="login-container">
       {/* 왼쪽 로그인 섹션 */}
       <div className="login-form-section">
-        {/* 로고 영역 */}
-        <div style={{ textAlign: 'center', marginBottom: '60px' }}>
-          <div style={{
-            width: '120px',
-            height: '90px',
-            background: '#ffffff',
-            borderRadius: '20px',
-            margin: '0 auto 30px',
+        {/* 뒤로가기 버튼 */}
+        <button
+          onClick={() => navigate(-1)}
+          className="mobile-back-button"
+          style={{
+            position: 'absolute',
+            top: '30px',
+            left: '30px',
+            width: '40px',
+            height: '40px',
+            backgroundColor: 'rgba(255, 255, 255, 0.1)',
+            border: '1px solid rgba(255, 255, 255, 0.2)',
+            borderRadius: '8px',
+            cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.1)'
+            transition: 'all 0.2s',
+            color: '#ffffff',
+            fontSize: '20px'
+          }}
+          onMouseOver={(e) => {
+            (e.target as HTMLElement).style.backgroundColor = 'rgba(255, 255, 255, 0.2)';
+            (e.target as HTMLElement).style.borderColor = 'rgba(255, 255, 255, 0.3)';
+          }}
+          onMouseOut={(e) => {
+            (e.target as HTMLElement).style.backgroundColor = 'rgba(255, 255, 255, 0.1)';
+            (e.target as HTMLElement).style.borderColor = 'rgba(255, 255, 255, 0.2)';
+          }}
+        >
+          ←
+        </button>
+
+        {/* 로고 영역 */}
+        <div style={{ textAlign: 'center', marginBottom: '50px' }}>
+          <div style={{
+            width: '280px',
+            height: '100px',
+            margin: '0 auto 35px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+//             background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%)',
+            borderRadius: '20px',
+//             border: '1px solid rgba(255, 255, 255, 0.1)',
+            backdropFilter: 'blur(10px)',
+            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)'
           }}>
-            <img src={OQ_Logo} alt="OQ Logo" style={{ width: '80px', height: '60px' }} />
+            <img src={OQ_Logo} alt="OQ Logo" style={{ width: '300px', height: 'auto' }} />
           </div>
-          
-          <p style={{ 
-            color: '#ffffff', 
-            fontSize: '18px',
+
+          <p style={{
+            color: 'rgba(255, 255, 255, 0.7)',
+            fontSize: '16px',
             margin: 0,
-            fontWeight: '500'
+            fontWeight: '400',
+            letterSpacing: '0.3px'
           }}>
-            Hellow! Enjoy Our Curation Service!! :)
+            오늘의 큐레이션을 만나보세요
           </p>
         </div>
 
         {/* 로그인 폼 */}
-        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '24px', width: '100%', maxWidth: '400px' }}>
+        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', maxWidth: '360px' }}>
           <div>
-            <label style={{
-              display: 'block',
-              marginBottom: '8px',
-              fontSize: '14px',
-              fontWeight: '600',
-              color: '#ffffff'
-            }}>
-              ID
-            </label>
             <input
               id="id"
               type="text"
@@ -242,20 +276,20 @@ const LogInPage = () => {
                 setLoginId(e.target.value);
                 if (loginError) setLoginError(''); // 입력 시 에러 초기화
               }}
-              placeholder="Enter your ID"
+              placeholder="아이디"
               style={{
                 width: '100%',
-                padding: '16px 20px',
+                padding: '14px 18px',
                 border: '2px solid #e5e7eb',
-                borderRadius: '12px',
-                fontSize: '16px',
+                borderRadius: '5px',
+                fontSize: '15px',
                 backgroundColor: '#ffffff',
                 outline: 'none',
                 transition: 'border-color 0.2s, box-shadow 0.2s'
               }}
               onFocus={(e) => {
-                (e.target as HTMLElement).style.borderColor = '#2563eb';
-                (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                (e.target as HTMLElement).style.borderColor = '#10b981';
+                (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
               }}
               onBlur={(e) => {
                 (e.target as HTMLElement).style.borderColor = '#e5e7eb';
@@ -265,15 +299,6 @@ const LogInPage = () => {
           </div>
 
           <div>
-            <label style={{ 
-              display: 'block', 
-              marginBottom: '8px', 
-              fontSize: '14px', 
-              fontWeight: '600', 
-              color: '#ffffff' 
-            }}>
-              Password
-            </label>
             <input
               id="pw"
               type="password"
@@ -282,20 +307,20 @@ const LogInPage = () => {
                 setPassword(e.target.value);
                 if (loginError) setLoginError(''); // 입력 시 에러 초기화
               }}
-              placeholder="At least 8 characters"
+              placeholder="비밀번호"
               style={{
                 width: '100%',
-                padding: '16px 20px',
+                padding: '14px 18px',
                 border: '2px solid #e5e7eb',
-                borderRadius: '12px',
-                fontSize: '16px',
+                borderRadius: '5px',
+                fontSize: '15px',
                 backgroundColor: '#ffffff',
                 outline: 'none',
                 transition: 'border-color 0.2s, box-shadow 0.2s'
               }}
               onFocus={(e) => {
-                (e.target as HTMLElement).style.borderColor = '#2563eb';
-                (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                (e.target as HTMLElement).style.borderColor = '#10b981';
+                (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
               }}
               onBlur={(e) => {
                 (e.target as HTMLElement).style.borderColor = '#e5e7eb';
@@ -304,50 +329,7 @@ const LogInPage = () => {
             />
           </div>
 
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center'
-          }}>
-            <label style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              cursor: 'pointer'
-            }}>
-              <input
-                type="checkbox"
-                checked={rememberLoginId}
-                onChange={(e) => setRememberLoginId(e.target.checked)}
-                style={{
-                  width: '20px',
-                  height: '20px',
-                  borderRadius: '4px',
-                  cursor: 'pointer'
-                }}
-              />
-              <span style={{ fontSize: '14px', color: '#ffffff' }}>아이디 저장</span>
-            </label>
-            <label style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              cursor: 'pointer'
-            }}>
-              <input
-                type="checkbox"
-                checked={autoLogin}
-                onChange={(e) => setAutoLogin(e.target.checked)}
-                style={{
-                  width: '20px',
-                  height: '20px',
-                  borderRadius: '4px',
-                  cursor: 'pointer'
-                }}
-              />
-              <span style={{ fontSize: '14px', color: '#ffffff' }}>자동 로그인</span>
-            </label>
-          </div>
+
 
           {/* 로그인 에러 메시지 */}
           {loginError && (
@@ -369,31 +351,86 @@ const LogInPage = () => {
             style={{
               width: '100%',
               padding: '16px',
-              backgroundColor: '#ffffff',
-              color: '#050635',
+              backgroundColor: 'rgba(16, 185, 129, 0.5)',
+              color: '#ffffff',
               border: 'none',
-              borderRadius: '12px',
+              borderRadius: '8px',
               fontSize: '16px',
               fontWeight: '600',
               cursor: 'pointer',
-              transition: 'background-color 0.2s, transform 0.2s'
+              transition: 'background-color 0.2s, transform 0.2s, box-shadow 0.2s',
+              boxShadow: '0 4px 14px rgba(16, 185, 129, 0.3)',
+              backdropFilter: 'blur(10px)'
             }}
             onMouseOver={(e) => {
-              (e.target as HTMLElement).style.backgroundColor = '#f3f4f6';
-              (e.target as HTMLElement).style.transform = 'translateY(-1px)';
+              (e.target as HTMLElement).style.backgroundColor = 'rgba(5, 150, 105, 0.5)';
+              (e.target as HTMLElement).style.transform = 'translateY(-2px)';
+              (e.target as HTMLElement).style.boxShadow = '0 6px 20px rgba(16, 185, 129, 0.4)';
             }}
             onMouseOut={(e) => {
-              (e.target as HTMLElement).style.backgroundColor = '#ffffff';
+              (e.target as HTMLElement).style.backgroundColor = 'rgba(16, 185, 129, 0.5)';
               (e.target as HTMLElement).style.transform = 'translateY(0)';
+              (e.target as HTMLElement).style.boxShadow = '0 4px 14px rgba(16, 185, 129, 0.3)';
             }}
           >
             Sign in
           </button>
+
+          <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center'
+            }}>
+              <label style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                cursor: 'pointer'
+              }}>
+                <input
+                  type="checkbox"
+                  checked={rememberLoginId}
+                  onChange={(e) => setRememberLoginId(e.target.checked)}
+                  style={{
+                    width: '20px',
+                    height: '20px',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    appearance: 'none',
+                    border: '2px solid #ffffff',
+                    backgroundColor: rememberLoginId ? '#ffffff' : '#023534'
+                  }}
+                />
+                <span style={{ fontSize: '14px', color: '#ffffff' }}>아이디 저장</span>
+              </label>
+              <label style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                cursor: 'pointer'
+              }}>
+                <input
+                  type="checkbox"
+                  checked={autoLogin}
+                  onChange={(e) => setAutoLogin(e.target.checked)}
+                  style={{
+                    width: '20px',
+                    height: '20px',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    appearance: 'none',
+                    border: '2px solid #ffffff',
+                    backgroundColor: autoLogin ? '#ffffff' : '#023534'
+                  }}
+                />
+                <span style={{ fontSize: '14px', color: '#ffffff' }}>자동 로그인</span>
+              </label>
+            </div>
         </form>
 
         {/* 하단 링크들 */}
         <div style={{
-          marginTop: '40px',
+          marginTop: '60px',
           textAlign: 'center',
           display: 'flex',
           flexDirection: 'column',
@@ -411,43 +448,43 @@ const LogInPage = () => {
             <button
               onClick={() => navigate('/reset-password')}
               style={{
-                color: '#ffffff',
+                color: '#d1d5db',
                 backgroundColor: 'transparent',
                 border: 'none',
                 cursor: 'pointer',
                 transition: 'color 0.2s',
                 fontSize: '14px'
               }}
-              onMouseOver={(e) => (e.target as HTMLElement).style.color = '#e5e7eb'}
-              onMouseOut={(e) => (e.target as HTMLElement).style.color = '#ffffff'}
+              onMouseOver={(e) => (e.target as HTMLElement).style.color = '#10b981'}
+              onMouseOut={(e) => (e.target as HTMLElement).style.color = '#d1d5db'}
             >
               Forgot Password?
             </button>
-            <span style={{ color: '#ffffff' }}>|</span>
+            <span style={{ color: '#d1d5db' }}>|</span>
             <button
               onClick={() => navigate('/find-id')}
               style={{
-                color: '#ffffff',
+                color: '#d1d5db',
                 backgroundColor: 'transparent',
                 border: 'none',
                 cursor: 'pointer',
                 transition: 'color 0.2s',
                 fontSize: '14px'
               }}
-              onMouseOver={(e) => (e.target as HTMLElement).style.color = '#e5e7eb'}
-              onMouseOut={(e) => (e.target as HTMLElement).style.color = '#ffffff'}
+              onMouseOver={(e) => (e.target as HTMLElement).style.color = '#10b981'}
+              onMouseOut={(e) => (e.target as HTMLElement).style.color = '#d1d5db'}
             >
               Forgot ID?
             </button>
           </div>
           <div>
-            <span style={{ color: '#ffffff', fontSize: '14px' }}>
+            <span style={{ color: '#d1d5db', fontSize: '14px' }}>
               Don't you have an account?{' '}
             </span>
             <button
               onClick={() => navigate('/signup')}
               style={{
-                color: '#2563eb',
+                color: '#10b981',
                 fontWeight: '600',
                 backgroundColor: 'transparent',
                 border: 'none',

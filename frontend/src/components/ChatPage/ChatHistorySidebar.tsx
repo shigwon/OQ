@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAuthStore from '../../stores/authStore';
 import api from '../../utils/api';
+import OQLogo from '../../assets/logos/OQ_Logo_2.png';
 
 interface ChatSession {
   chatSessionId: number;
@@ -126,90 +127,74 @@ function ChatHistorySidebar({
   };
 
   return (
-    <div className={`${isExpanded ? 'w-64' : 'w-16'} bg-gray-50 border-r border-gray-200 flex flex-col transition-all duration-300 ease-in-out`}>
-      <div className="pl-2.5 py-4 flex">
-        <button
-          onClick={onToggle}
-          className="w-12 h-8 hover:bg-gray-300 rounded-lg flex items-center justify-center text-gray-600 transition-colors relative group cursor-pointer"
-        >
-          {isExpanded ? (
-            <>
-              <img
-                src="/src/assets/sidebar.png"
-                alt="sidebar"
-                className="w-5 h-5 opacity-100 group-hover:opacity-0 transition-opacity duration-200"
-              />
-              <svg
-                className="w-5 h-5 absolute opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-            </>
-          ) : (
-            <img
-              src="/src/assets/sidebar.png"
-              alt="sidebar"
-              className="w-5 h-5"
-            />
-          )}
-        </button>
+    <div className={`${isExpanded ? 'w-64' : 'w-16'} bg-gradient-to-br from-emerald-100 via-teal-100 to-cyan-100 border-r border-emerald-200 flex flex-col transition-all duration-300 ease-in-out shadow-xl`}>
+      <div className="px-3 py-4 flex items-center justify-between border-b border-emerald-100">
+        {isExpanded ? (
+          <>
+            <img src={OQLogo} alt="OQ Logo" className="h-8" />
+            <button
+              onClick={onToggle}
+              className="w-8 h-8 hover:bg-emerald-100 rounded-lg flex items-center justify-center text-emerald-600 transition-colors"
+            >
+              <div className="w-5 h-5 bg-emerald-200 rounded flex items-center justify-center text-[8px] text-emerald-700">IMG</div>
+            </button>
+          </>
+        ) : (
+          <button
+            onClick={onToggle}
+            className="w-10 h-10 hover:bg-emerald-100 rounded-lg flex items-center justify-center text-emerald-600 transition-colors mx-auto"
+          >
+            <div className="w-5 h-5 bg-emerald-200 rounded flex items-center justify-center text-[8px] text-emerald-700">IMG</div>
+          </button>
+        )}
       </div>
 
-      <div className="pl-2.5 pr-2.5">
-        <div
+      <div className="p-3">
+        <button
           onClick={onNewChat}
-          className={`flex items-center cursor-pointer ${isExpanded ? 'gap-3 p-3 hover:bg-gray-200 rounded-lg transition-colors' : 'justify-center p-3'}`}
+          className={`w-full flex items-center justify-center gap-2 px-4 py-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-semibold transition-all hover:shadow-lg ${!isExpanded && 'px-0'}`}
         >
-          <div className="w-10 h-10 bg-stone-700 rounded-full flex items-center justify-center hover:bg-stone-600 transition-all duration-300 hover:scale-105">
-            <svg className="w-4 h-6 transition-transform duration-300 hover:scale-110 hover:-rotate-12" fill="none" stroke="white" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 2v20m10-10H2" />
-            </svg>
-          </div>
-          {isExpanded && (
-            <span className="text-stone-700 font-medium">새 채팅</span>
-          )}
-        </div>
+          <div className="w-5 h-5 bg-white/30 rounded flex items-center justify-center text-[8px]">IMG</div>
+          {isExpanded && <span>새 채팅</span>}
+        </button>
       </div>
 
       {isExpanded && (
         <div className="flex-1 overflow-hidden flex flex-col">
-          <div className="px-2.5 py-2">
-            <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+          <div className="px-3 py-2">
+            <h3 className="text-xs font-semibold text-emerald-600 uppercase tracking-wide">
               채팅 기록
             </h3>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-2.5 space-y-1">
+          <div className="flex-1 overflow-y-auto px-3 space-y-1">
             {isLoading ? (
               <div className="flex items-center justify-center py-8">
-                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-gray-600"></div>
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-emerald-500"></div>
               </div>
             ) : chatSessions.length === 0 ? (
-              <div className="text-center py-8 text-gray-500 text-sm">
+              <div className="text-center py-8 text-gray-400 text-sm">
                 아직 채팅 기록이 없습니다
               </div>
             ) : (
-              chatSessions
+              (Array.isArray(chatSessions) ? chatSessions : [])
                 .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
                 .map((session) => (
                 <div
                   key={session.chatSessionId}
                   onClick={() => onSelectSession(session.chatSessionId)}
-                  className={`group relative flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors ${
+                  className={`group relative flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all ${
                     currentSessionId === session.chatSessionId
-                      ? 'bg-blue-100 border border-blue-200'
-                      : 'hover:bg-gray-200'
+                      ? 'bg-emerald-50 border border-emerald-200 shadow-sm'
+                      : 'hover:bg-emerald-50'
                   }`}
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <svg className="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-4 h-4 text-emerald-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                       </svg>
-                      <p className="text-sm font-medium text-gray-900 truncate">
+                      <p className="text-sm font-medium text-gray-800 truncate">
                         {getTitleOrDefault(session)}
                       </p>
                     </div>
@@ -235,23 +220,23 @@ function ChatHistorySidebar({
       )}
 
       {!isExpanded && (
-        <div className="flex-1 pl-2.5 pr-2.5 space-y-2 flex flex-col items-center">
-          <button className="w-full flex items-center justify-center p-3 text-gray-600 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer">
-            <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="flex-1 p-3 flex flex-col items-center justify-center">
+          <button className="w-10 h-10 flex items-center justify-center text-emerald-500 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
             </svg>
           </button>
         </div>
       )}
 
-      <div className="p-4">
-        <div className={`flex items-center ${isExpanded ? 'gap-3' : 'justify-center'} p-2 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer`}>
-          <div className="w-8 h-8 bg-gray-800 rounded-full flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+      <div className="p-3 border-t border-emerald-100">
+        <div className={`flex items-center ${isExpanded ? 'gap-3' : 'justify-center'} p-2 hover:bg-emerald-100 rounded-lg transition-all cursor-pointer`}>
+          <div className="w-9 h-9 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-full flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
             {user?.nickName?.charAt(0) || '지'}
           </div>
           {isExpanded && (
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-900 truncate">
+              <p className="text-sm font-semibold text-gray-800 truncate">
                 {user?.nickName || '지원'}
               </p>
               <p className="text-xs text-gray-500 truncate">
@@ -264,9 +249,9 @@ function ChatHistorySidebar({
 
       {/* 삭제 확인 모달 */}
       {showDeleteModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-sm w-full mx-4">
-            <h3 className="text-lg font-semibold text-gray-900 mb-3">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
+          <div className="bg-white rounded-2xl p-6 max-w-sm w-full mx-4 shadow-2xl">
+            <h3 className="text-lg font-bold text-gray-900 mb-3">
               채팅 삭제
             </h3>
             <p className="text-gray-600 mb-6">
@@ -275,13 +260,13 @@ function ChatHistorySidebar({
             <div className="flex gap-3 justify-end">
               <button
                 onClick={cancelDelete}
-                className="px-4 py-2 text-gray-600 bg-gray-100 rounded-md hover:bg-gray-200 transition-colors"
+                className="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors font-medium"
               >
                 취소
               </button>
               <button
                 onClick={confirmDelete}
-                className="px-4 py-2 text-white bg-red-600 rounded-md hover:bg-red-700 transition-colors"
+                className="px-4 py-2 text-white bg-red-500 rounded-lg hover:bg-red-600 transition-colors font-medium"
               >
                 삭제
               </button>

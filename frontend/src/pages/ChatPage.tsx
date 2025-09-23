@@ -4,7 +4,7 @@ import useAuthStore from '../stores/authStore';
 import ClothingRecommendationModal from '../components/ChatPage/ClothingRecommendationModal';
 import ChatHistorySidebar from '../components/ChatPage/ChatHistorySidebar';
 import api from '../utils/api';
-import OQLogo2 from '../assets/logos/OQ_Logo_2.png';
+import OQLogoWhite from '../assets/logos/OQ_Logo_white.png';
 
 interface ChatMessage {
   id: string;
@@ -12,6 +12,7 @@ interface ChatMessage {
   sender: 'user' | 'ai';
   timestamp: Date;
   flag?: number; // 0: 추가 질문, 1: 최종 추천
+  isRecommendation?: boolean;
 }
 
 interface RecommendationResponse {
@@ -25,6 +26,7 @@ interface ClothingItem {
   item: string;
   color: string;
   material: string;
+  imageBase64?: string;
 }
 
 interface ClothingRecommendation {
@@ -79,7 +81,7 @@ function ChatPage() {
         const sessionsResponse = await api.get('/api/chat-sessions');
         const sessions = sessionsResponse.data || [];
 
-        if (sessions.length > 0) {
+        if (Array.isArray(sessions) && sessions.length > 0) {
           // 가장 최근 세션 선택 (updatedAt 기준)
           const latestSession = sessions.reduce((latest: any, current: any) => {
             return new Date(current.updatedAt) > new Date(latest.updatedAt) ? current : latest;
@@ -95,10 +97,11 @@ function ChatPage() {
                 const sender = msg.senderType === 'User' ? 'user' : 'ai';
                 const rawMessage = msg.messageContent || msg.message || msg.content || '';
                 return {
-                  id: msg.id || msg.chatMessageId?.toString() || Date.now().toString(),
+                  id: msg.chatMessageId?.toString() || msg.id || Date.now().toString(),
                   message: sender === 'ai' ? processMessageForDisplay(rawMessage) : rawMessage,
                   sender,
                   timestamp: new Date(msg.createdAt || msg.timestamp),
+                  isRecommendation: msg.isRecommendation || false,
                 };
               });
               setMessages(formattedMessages);
@@ -134,10 +137,11 @@ function ChatPage() {
           const sender = msg.senderType === 'User' ? 'user' : 'ai';
           const rawMessage = msg.messageContent || msg.message || msg.content || '';
           return {
-            id: msg.id || msg.chatMessageId?.toString() || Date.now().toString(),
+            id: msg.chatMessageId?.toString() || msg.id || Date.now().toString(),
             message: sender === 'ai' ? processMessageForDisplay(rawMessage) : rawMessage,
             sender,
             timestamp: new Date(msg.createdAt || msg.timestamp),
+            isRecommendation: msg.isRecommendation || false,
           };
         });
         setMessages(formattedMessages);
@@ -231,61 +235,82 @@ function ChatPage() {
   };
 
   const isClothingRecommendation = (message: string): boolean => {
-    const recommendationKeywords = [
+    const mustIncludeKeywords = [
       '추천 코디',
       'TPO 기반 맞춤 추천',
-      '구성 아이템',
-      '스타일링 팁',
-      '피드백 반영 맞춤 추천',
-      '옷을 추천해드리겠습니다',
-      '추천해드리겠습니다'
+      '피드백 반영 맞춤 추천'
     ];
 
-    return recommendationKeywords.some(keyword => message.includes(keyword));
+    const mustIncludeStructure = [
+      '구성 아이템',
+      '스타일링 팁'
+    ];
+
+    const hasMustInclude = mustIncludeKeywords.some(keyword => message.includes(keyword));
+    const hasStructure = mustIncludeStructure.filter(keyword => message.includes(keyword)).length >= 2;
+
+    return hasMustInclude || hasStructure;
   };
 
   const handleRecommendationClick = (message: string) => {
     const extracted = parseRecommendations(message);
 
-    if (extracted) {
-      setRecommendations(extracted);
-      setIsModalOpen(true);
-    } else {
-      // 테스트 데이터로 모달 열기
-      const testRecommendations: ClothingRecommendation[] = [
-        {
-          title: "테스트 추천 1",
-          description: "첫 번째 추천",
-          items: [
-            { category: "상의", item: "화이트 셔츠", color: "화이트", material: "면" },
-            { category: "하의", item: "네이비 슬랙스", color: "네이비", material: "울" }
-          ],
-          styling_tips: "깔끔하고 단정한 스타일",
-          tpo_reason: "비즈니스 상황에 적합"
-        },
-        {
-          title: "테스트 추천 2",
-          description: "두 번째 추천",
-          items: [
-            { category: "상의", item: "블랙 후드티", color: "블랙", material: "먄" },
-            { category: "하의", item: "네이비 진", color: "네이비", material: "진" }
-          ],
-          styling_tips: "겨울에 따뜻하고 세련됨",
-          tpo_reason: "격식 있는 자리"
-        },
-        {
-          title: "테스트 추천 3",
-          description: "세 번째 추천",
-          items: [
-            { category: "상의", item: "니트", color: "그레이", material: "울" },
-            { category: "하의", item: "청바지", color: "블루", material: "데님" }
-          ],
-          styling_tips: "캐주얼하고 편안함",
-          tpo_reason: "주말 나들이"
+    try {
+      if (messageId && messageId.length < 13) {
+        console.log('추천 데이터 요청 시작:', messageId);
+        const response = await api.get(`/api/chat/messages/${messageId}/recommendations`);
+        console.log('백엔드 응답:', response.data);
+
+        if (response.data?.recommendations && response.data.recommendations.length > 0) {
+          const backendRecommendations = response.data.recommendations.map((rec: any, index: number) => {
+            const items = rec.items || [];
+            const topItem = items.find((item: any) => item.clothingType === "상의");
+            const bottomItem = items.find((item: any) => item.clothingType === "하의");
+
+            console.log('추천 세트:', rec.setNumber, 'topItem:', topItem, 'bottomItem:', bottomItem);
+
+            return {
+              title: `추천 ${rec.setNumber || index + 1}`,
+              description: `세트 ${rec.setNumber || index + 1}`,
+              items: [
+                topItem && {
+                  category: "상의",
+                  item: topItem.filename || "상의",
+                  color: "",
+                  material: "",
+                  imageBase64: topItem.imageBase64
+                },
+                bottomItem && {
+                  category: "하의",
+                  item: bottomItem.filename || "하의",
+                  color: "",
+                  material: "",
+                  imageBase64: bottomItem.imageBase64
+                }
+              ].filter(Boolean),
+              styling_tips: "",
+              tpo_reason: ""
+            };
+          });
+
+          console.log('변환된 추천 데이터:', backendRecommendations);
+          setRecommendations(backendRecommendations);
+          setIsModalOpen(true);
+          return;
+        } else {
+          console.warn('백엔드에서 추천 데이터가 없음');
+          alert('추천 데이터가 없습니다.');
+          return;
         }
-      ];
-      setRecommendations(testRecommendations);
-      setIsModalOpen(true);
+      }
+
+      console.warn('유효하지 않은 메시지 ID:', messageId, '(길이:', messageId?.length, ')');
+      console.warn('현재 messages 상태:', messages);
+      console.warn('각 메시지 ID:', messages.map(m => ({ id: m.id, sender: m.sender, isRecommendation: m.isRecommendation })));
+      alert('추천 데이터를 불러올 수 없습니다. 메시지 ID가 유효하지 않습니다.');
+    } catch (error) {
+      console.error('추천 데이터 로드 실패:', error);
+      alert('추천 데이터를 불러오는 중 오류가 발생했습니다.');
     }
   };
 
@@ -384,6 +409,7 @@ function ChatPage() {
       while (true) {
         const { done, value } = await reader.read();
         if (done) {
+          console.log('SSE 스트림 종료');
           break;
         }
 
@@ -392,13 +418,16 @@ function ChatPage() {
         const lines = buffer.split('\n');
         buffer = lines.pop() || '';
 
+        console.log('청크 수신, 라인 수:', lines.length);
+
         for (const line of lines) {
-          if (line.startsWith('event: ')) {
-            currentEventType = line.slice(7).trim();
+          if (line.startsWith('event:')) {
+            currentEventType = line.slice(6).trim();
+            console.log('이벤트 타입 변경:', currentEventType);
             continue;
           }
 
-          if (line.startsWith('data: ') || line.startsWith('data:')) {
+          if (line.startsWith('data:')) {
             try {
               // 'data: ' 또는 'data:' 이후의 JSON 데이터 추출
               const jsonString = line.startsWith('data: ') ? line.slice(6) : line.slice(5);
@@ -408,6 +437,7 @@ function ChatPage() {
               }
 
               const data = JSON.parse(jsonString);
+              console.log('SSE 데이터 수신:', { eventType: currentEventType, data });
 
               if (data.error) {
                 throw new Error(data.error);
@@ -445,7 +475,9 @@ function ChatPage() {
                 }
 
                 setIsLoading(false);
-                setTimeout(() => inputRef.current?.focus(), 100);
+                setTimeout(() => {
+                  inputRef.current?.focus();
+                }, 100);
                 return;
               }
               // error 이벤트
@@ -532,10 +564,8 @@ function ChatPage() {
     <div
       className="h-screen font-sans flex overflow-hidden"
       style={{
-        backgroundImage: 'url(/src/assets/background/gradation.png)',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
+        backgroundColor: '#023534',
+        backgroundImage: 'linear-gradient(135deg, #023534 0%, #024a4a 100%)',
       }}
     >
       <ChatHistorySidebar
@@ -549,18 +579,19 @@ function ChatPage() {
       {/* 메인 컨텐츠 영역 */}
       <div className="flex-1 flex flex-col h-full overflow-hidden">
         {/* 헤더 */}
-        <header className="bg-white border-b border-indigo-200 px-6 py-4 shadow-sm flex-shrink-0">
-          <div className="flex items-center justify-between">
+        <header className="bg-[#01282a] border-b border-white/10 px-6 py-3 flex-shrink-0">
+          <div className="flex items-center justify-between max-w-5xl mx-auto">
             <div className="flex items-center gap-3">
-              <div>
-                <h1 className="text-lg font-semibold text-gray-900">Fashion AI</h1>
-                <p className="text-xs text-gray-500">AI 패션 컨설턴트</p>
-              </div>
+              <h1 className="text-lg font-bold text-white">스타일 추천</h1>
+              <div className="border-l border-gray-600 h-6 mx-2"></div>
+              <p className="text-gray-300 text-sm font-semibold">
+                {sessionId ? `대화 #${sessionId}` : '새로운 대화'}
+              </p>
             </div>
             <div className="flex gap-2">
               <button
                 onClick={() => window.history.back()}
-                className="px-4 py-2 bg-transparent border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                className="px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-xs text-gray-300 hover:bg-white/10 hover:border-white/20 transition-all"
               >
                 뒤로가기
               </button>
@@ -571,53 +602,66 @@ function ChatPage() {
       {/* 메인 채팅 영역 */}
         <main className="flex-1 flex flex-col w-full overflow-hidden">
           {isWaitingForChat ? (
-            /* 대화 대기 화면 - GPT 스타일 중앙 정렬 */
+            /* 대화 대기 화면 - Claude 스타일 */
             <div className="flex-1 flex flex-col items-center justify-center px-6">
-              <div className="text-center mb-8">
-                <h2 className="text-3xl font-semibold text-gray-900 mb-4">
-                  안녕하세요! AI 패션 컨설턴트입니다
+              <div className="text-center mb-12 max-w-2xl">
+                <div className="w-16 h-16 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                  <svg className="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
+                  </svg>
+                </div>
+                <h2 className="text-4xl font-bold text-white mb-3">
+                  안녕하세요!
                 </h2>
-                <p className="text-lg text-gray-600 mb-6 leading-relaxed">
-                  상황에 맞는 완벽한 옷차림을 추천해드릴게요
+                <p className="text-lg text-gray-400 mb-8 leading-relaxed">
+                  AI 패션 컨설턴트가 상황에 맞는 완벽한 스타일을 제안해드립니다
                 </p>
-                <div className="bg-gray-50 border border-gray-200 rounded-xl p-6 max-w-lg mx-auto">
-                  <p className="text-base text-gray-700 font-medium mb-3">
-                    이렇게 물어보세요:
-                  </p>
-                  <p className="text-base text-gray-600 leading-relaxed">
-                    "오늘 저녁 강남역에서 데이트할 때 입을 옷 추천해줘"
-                  </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-8">
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
+                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                    <p className="text-sm text-gray-300">"회사 미팅용 정장 추천해줘"</p>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
+                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                    <p className="text-sm text-gray-300">"주말 카페 갈 때 입을 편한 옷"</p>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
+                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                    <p className="text-sm text-gray-300">"겨울 데이트룩 추천"</p>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
+                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                    <p className="text-sm text-gray-300">"친구 결혼식 하객 룩"</p>
+                  </div>
                 </div>
               </div>
 
               {/* 중앙 정렬된 입력 영역 */}
               <div className="w-full max-w-3xl">
-                <div className="flex gap-3 items-end mb-4">
+                <div className="relative">
                   <input
                     ref={inputRef}
                     type="text"
                     value={inputMessage}
                     onChange={(e) => setInputMessage(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    placeholder="패션 조언이 필요한 상황을 자세히 설명해주세요..."
-                    className="flex-1 px-6 py-4 bg-white border border-gray-300 rounded-xl text-base outline-none font-sans disabled:bg-gray-100 disabled:cursor-not-allowed focus:border-blue-500 focus:shadow-lg transition-all"
+                    placeholder="메시지를 입력하세요..."
+                    className="w-full pl-5 pr-12 py-4 bg-[#01282a] border border-white/20 rounded-2xl text-base outline-none font-sans text-white placeholder-gray-500 disabled:bg-gray-900/50 disabled:cursor-not-allowed focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all shadow-lg"
                     disabled={isLoading}
                   />
                   <button
                     onClick={sendMessage}
                     disabled={isLoading || !inputMessage.trim()}
-                    className={`px-6 py-4 rounded-xl text-base font-medium transition-colors ${
+                    className={`absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-xl transition-all ${
                       inputMessage.trim()
-                        ? 'bg-blue-600 text-white hover:bg-blue-700 cursor-pointer'
-                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                        ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-white hover:shadow-lg hover:scale-105 cursor-pointer'
+                        : 'bg-gray-800 text-gray-600 cursor-not-allowed'
                     }`}
                   >
-                    {isLoading ? '전송 중...' : '전송'}
+                    <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center text-[8px]">IMG</div>
                   </button>
                 </div>
-                <p className="text-sm text-gray-500 text-center leading-relaxed">
-                  예시: "회사 미팅용 정장 추천해줘", "주말 친구들과 카페 갈 때 입을 편안한 옷", "겨울 데이트룩 추천"
-                </p>
               </div>
             </div>
           ) : (
@@ -625,22 +669,24 @@ function ChatPage() {
             <div className="flex-1 flex flex-col overflow-hidden relative">
               <div className="flex-1 overflow-y-auto">
                 <div className="max-w-4xl mx-auto w-full pt-6 pb-32 flex-1 flex flex-col">
-                  <div className="flex flex-col gap-4 px-6 flex-1">
+                  <div className="flex flex-col gap-6 px-6 flex-1">
                     {messages.map((message) => (
                       <div
                         key={message.id}
-                        className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'} items-start gap-2`}
+                        className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'} items-start gap-3 group`}
                       >
                         {message.sender === 'ai' && (
-                          <div className="w-7 h-7 bg-orange-500 rounded-lg flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
-                            AI
+                          <div className="w-8 h-8 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-lg flex items-center justify-center text-white flex-shrink-0 shadow-md">
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                            </svg>
                           </div>
                         )}
                         <div
-                          className={`max-w-3xl px-4 py-3 rounded-2xl ${
+                          className={`max-w-3xl ${
                             message.sender === 'user'
-                              ? 'bg-blue-600 text-white'
-                              : 'bg-gray-100 text-gray-900'
+                              ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white px-5 py-3 rounded-sm shadow-lg'
+                              : 'bg-[#01282a] border border-white/10 text-gray-100 px-5 py-4 rounded-2xl shadow-xl'
                           }`}
                         >
                           <div
@@ -655,19 +701,23 @@ function ChatPage() {
                             }}
                           />
 
-                          {message.sender === 'ai' && isClothingRecommendation(message.message || '') && (
-                            <div className="mt-3">
+                          {message.sender === 'ai' && (message.isRecommendation || isClothingRecommendation(message.message || '')) && (
+                            <div className="mt-4 pt-3 border-t border-white/10">
                               <button
-                                onClick={() => handleRecommendationClick(message.message || '')}
-                                className="bg-orange-500 hover:bg-orange-600 text-white border-none rounded-lg px-4 py-2 text-xs font-medium cursor-pointer flex items-center gap-1.5 transition-colors"
+                                onClick={() => handleRecommendationClick(message.message || '', message.id)}
+                                className="bg-gradient-to-br from-emerald-400 to-teal-500 hover:from-emerald-500 hover:to-teal-600 text-white border-none rounded-xl px-4 py-2.5 text-sm font-semibold cursor-pointer flex items-center gap-2 transition-all hover:shadow-lg hover:scale-105"
                               >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                </svg>
                                 옷 추천 보기
                               </button>
                             </div>
                           )}
 
-                          <p className="text-xs opacity-70 mt-2 m-0">
-                            {message.timestamp.toLocaleTimeString()}
+                          <p className="text-xs opacity-50 mt-2.5 m-0">
+                            {message.timestamp.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
                           </p>
                         </div>
                       </div>
@@ -678,35 +728,31 @@ function ChatPage() {
               </div>
 
             {/* 입력 영역 - 하단 고정 */}
-            <div className="absolute bottom-0 left-0 right-0">
-              <div className="max-w-4xl mx-auto w-full px-6 py-4">
-              <div className="flex gap-3 items-end mb-2">
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={inputMessage}
-                  onChange={(e) => setInputMessage(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="패션 조언이 필요한 상황을 자세히 설명해주세요..."
-                  className="flex-1 px-4 py-3 bg-gray-50 rounded-lg text-sm outline-none resize-none font-sans disabled:bg-gray-200 disabled:cursor-not-allowed border-3 border-white rounded-sm focus:bg-white focus:border-indigo-600 transition-all"
-                  disabled={isLoading}
-                />
-                <button
-                  onClick={sendMessage}
-                  disabled={isLoading || !inputMessage.trim()}
-                  className={`px-5 py-3 rounded-sm text-sm font-medium transition-colors border-0 ${
-                    inputMessage.trim()
-                      // ? 'bg-gray-600 text-white hover:bg-blue-950 cursor-pointer'
-                      ? 'bg-gray-500 border-3 border-white text-gray-50 hover:border-gray-500 cursor-pointer'
-                      : 'bg-white border-3 border-white text-gray-500 cursor-not-allowed'
-                  }`}
-                >
-                  전송
-                </button>
-              </div>
-              <p className="text-xs text-gray-400 leading-relaxed px-1">
-                예시: "회사 미팅용 정장 추천해줘", "주말 친구들과 카페 갈 때 입을 편안한 옷", "겨울 데이트룩 추천"
-              </p>
+            <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#023534] via-[#023534]/95 to-transparent pt-8 pb-4">
+              <div className="max-w-4xl mx-auto w-full px-6">
+                <div className="relative">
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    value={inputMessage}
+                    onChange={(e) => setInputMessage(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="메시지를 입력하세요..."
+                    className="w-full pl-5 pr-12 py-4 bg-[#01282a] border border-white/20 rounded-2xl text-base outline-none font-sans text-white placeholder-gray-500 disabled:bg-gray-900/50 disabled:cursor-not-allowed focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all shadow-lg"
+                    disabled={isLoading}
+                  />
+                  <button
+                    onClick={sendMessage}
+                    disabled={isLoading || !inputMessage.trim()}
+                    className={`absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-xl transition-all ${
+                      inputMessage.trim()
+                        ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-white hover:shadow-lg hover:scale-105 cursor-pointer'
+                        : 'bg-gray-800 text-gray-600 cursor-not-allowed'
+                    }`}
+                  >
+                    <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center text-[8px]">IMG</div>
+                  </button>
+                </div>
               </div>
             </div>
             </div>

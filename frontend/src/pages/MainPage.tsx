@@ -9,6 +9,7 @@ import { Swiper, SwiperSlide } from 'swiper/react';
 import { EffectCoverflow, Pagination, Navigation } from 'swiper/modules';
 import type { Swiper as SwiperType } from 'swiper';
 
+
 // 기능 구현 후 삭제요망
 import top1 from '../assets/samples/top1.png';
 import bot1 from '../assets/samples/bot1.png';
@@ -595,7 +596,7 @@ const MainPage = () => {
 
 
     return (
-        <div style={{ minHeight: '100vh', backgroundColor: '#ffffff', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}>
+        <div style={{ minHeight: '100vh', backgroundColor: '#050635', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}>
             {/* === 상단 네비게이션 바 === */}
             <header style={{
                 backgroundColor: '#ffffff',
@@ -961,6 +962,28 @@ const MainPage = () => {
                                     🤖 AI 스타일 추천
                                 </button>
 
+                                <button
+                                    onClick={() => { navigate('/community'); setIsMenuOpen(false); }}
+                                    style={{
+                                        width: '100%',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '12px',
+                                        padding: '12px',
+                                        border: 'none',
+                                        borderRadius: '8px',
+                                        backgroundColor: 'transparent',
+                                        textAlign: 'left',
+                                        cursor: 'pointer',
+                                        fontSize: '14px',
+                                        color: '#374151'
+                                    }}
+                                    onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
+                                    onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
+                                >
+                                    👥 커뮤니티
+                                </button>
+
                                 {user && user.role === 'admin' && (
                                     <button
                                         onClick={() => { handleAdminPage(); setIsMenuOpen(false); }}
@@ -1153,11 +1176,13 @@ const MainPage = () => {
 
                 {/* === 가상 피팅 섹션 === */}
                 <section style={{
-                    backgroundColor: '#f8fafc',
+                    position: 'relative',
+                    backgroundColor: '#ffffff',
                     borderRadius: '16px',
                     padding: '40px',
                     marginBottom: '48px',
-                    textAlign: 'center'
+                    textAlign: 'center',
+                    overflow: 'hidden'
                 }}>
                     {/* === 추천 스타일 스와이프 영역 === */}
                     <div style={{
@@ -1244,20 +1269,20 @@ const MainPage = () => {
                                 {recommendedSets.map((set) => (
                                     <SwiperSlide key={`style-${set.id}`}>
                                         <div
-                                            style={{
+                                        style={{
                                                 width: '100%',
-                                                backgroundColor: '#ffffff',
-                                                borderRadius: '12px',
-                                                padding: '16px',
-                                                border: selectedSet?.id === set.id ? '2px solid #2563eb' : '2px solid #e2e8f0',
-                                                transition: 'all 0.3s',
-                                                cursor: 'pointer',
+                                            backgroundColor: '#ffffff',
+                                            borderRadius: '12px',
+                                            padding: '16px',
+                                            border: selectedSet?.id === set.id ? '2px solid #2563eb' : '2px solid #e2e8f0',
+                                            transition: 'all 0.3s',
+                                            cursor: 'pointer',
                                                 boxShadow: selectedSet?.id === set.id ? '0 8px 24px rgba(37, 99, 235, 0.15)' : '0 2px 8px rgba(0, 0, 0, 0.05)',
                                                 height: '100%',
                                                 minHeight: '280px'
-                                            }}
-                                            onClick={() => setSelectedSet(set)}
-                                        >
+                                        }}
+                                        onClick={() => setSelectedSet(set)}
+                                    >
                                         {/* 스타일 제목 */}
                                         <div style={{
                                             display: 'flex',
@@ -1293,7 +1318,7 @@ const MainPage = () => {
                                             }}>
                                                 <div style={{
                                                     width: '100%',
-                                                    height: '80px',
+                                                    height: '120px',
                                                     borderRadius: '8px',
                                                     overflow: 'hidden',
                                                     marginBottom: '6px',
@@ -1325,7 +1350,7 @@ const MainPage = () => {
                                             }}>
                                                 <div style={{
                                                     width: '100%',
-                                                    height: '80px',
+                                                    height: '120px',
                                                     borderRadius: '8px',
                                                     overflow: 'hidden',
                                                     marginBottom: '6px',
@@ -1353,27 +1378,7 @@ const MainPage = () => {
                                         </div>
 
                                         {/* 선택 버튼 */}
-                                        <button
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                setSelectedSet(set);
-                                            }}
-                                            style={{
-                                                width: '100%',
-                                                marginTop: '12px',
-                                                padding: '10px',
-                                                backgroundColor: selectedSet?.id === set.id ? '#2563eb' : 'white',
-                                                color: selectedSet?.id === set.id ? 'white' : '#2563eb',
-                                                border: '2px solid #2563eb',
-                                                borderRadius: '8px',
-                                                fontSize: '12px',
-                                                fontWeight: '600',
-                                                cursor: 'pointer',
-                                                transition: 'all 0.2s'
-                                            }}
-                                        >
-                                            {selectedSet?.id === set.id ? '✓ 선택됨' : '가상 피팅 해보기'}
-                                        </button>
+                                       
                                     </div>
                                 </SwiperSlide>
                                 ))}
@@ -1392,13 +1397,14 @@ const MainPage = () => {
                     <div style={{
                         position: 'relative',
                         width: '100%',
-                        maxWidth: '400px',
-                        height: '600px',
+                        maxWidth: '368px',
+                        height: '650px',
                         margin: '0 auto',
-                        backgroundColor: 'white',
+                        backgroundColor: '#ffffff',
                         borderRadius: '16px',
                         overflow: 'hidden',
-                        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)'
+                        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+                        zIndex: 20
                     }}>
                         {/* 사용자 이미지 배경 */}
                         {imageLoading ? (
@@ -1440,16 +1446,17 @@ const MainPage = () => {
                         {/* 선택된 세트의 완성된 피팅 이미지 */}
                         {selectedSet && (
                             <img 
-                                src={selectedSet.fittedImageUrl} // <-- 여기를 변경합니다!
-                                
+                                src={selectedSet.fittedImageUrl}
+                                alt="피팅 결과"
                                 style={{
                                     position: 'absolute',
-                                    top: 0,
-                                    left: 0,
+                                    top: '50%',
+                                    left: '50%',
+                                    transform: 'translate(-50%, -50%)',
                                     width: '100%',
                                     height: '100%',
-                                    objectFit: 'cover', // 전체 영역을 채우도록 cover 사용
-                                    zIndex: 10,
+                                    objectFit: 'contain',
+                                    zIndex: 40
                                 }}
                             />
                         )}
@@ -1461,7 +1468,10 @@ const MainPage = () => {
                             left: 0,
                             width: '100%',
                             height: '100%',
-                            background: 'linear-gradient(rgba(0,0,0,0.1), rgba(0,0,0,0.3))'
+                            borderRadius: '16px',
+                            border: '1px solid #e2e8f0',
+                            background: 'linear-gradient(rgba(35, 35, 37, 0.05), rgba(0,0,0,0.1))',
+                            zIndex: 1
                         }} />
 
                         {/* 가로 스크롤 세트 선택 영역 */}
@@ -1490,77 +1500,89 @@ const MainPage = () => {
                             </div>
                         </div>
 
-                        {/* 사용자 이름 */}
-                        <div style={{
-                            position: 'absolute',
-                            top: '20px',
-                            left: '50%',
-                            transform: 'translateX(-50%)',
-                            backgroundColor: 'rgba(255, 255, 255, 0.9)',
-                            backdropFilter: 'blur(10px)',
-                            padding: '8px 16px',
-                            borderRadius: '20px',
-                            color: '#1e293b',
-                            fontSize: '14px',
-                            fontWeight: '600'
-                        }}>
-                            {user?.nickName || '사용자'}님의 스타일
-                        </div>
+                        
 
-                        {/* 이미지 업로드 버튼 */}
+                        {/* 이미지 업로드 버튼들 - 우상단 */}
                         <div style={{
                             position: 'absolute',
                             top: '20px',
                             right: '20px',
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: '8px'
+                            gap: '8px',
+                            zIndex: 50
                         }}>
                             <button
                                 onClick={() => document.getElementById('imageUpload')?.click()}
                                 style={{
-                                    backgroundColor: 'rgba(37, 99, 235, 0.9)',
+                                    backgroundColor: '#2563eb',
                                     color: 'white',
                                     border: 'none',
-                                    borderRadius: '12px',
+                                    borderRadius: '8px',
                                     padding: '8px 12px',
                                     fontSize: '12px',
                                     fontWeight: '500',
                                     cursor: 'pointer',
-                                    backdropFilter: 'blur(10px)',
                                     display: 'flex',
                                     alignItems: 'center',
                                     gap: '6px',
-                                    transition: 'all 0.2s'
+                                    transition: 'all 0.2s',
+                                    minWidth: '80px',
+                                    justifyContent: 'center'
                                 }}
-                                onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = 'rgba(37, 99, 235, 1)'}
-                                onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'rgba(37, 99, 235, 0.9)'}
+                                onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#1d4ed8'}
+                                onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#2563eb'}
                             >
                                 내 사진
                             </button>
                             <button
                                 onClick={() => setShowMannequinModal(true)}
                                 style={{
-                                    backgroundColor: 'rgba(75, 85, 99, 0.9)',
+                                    backgroundColor: '#6b7280',
                                     color: 'white',
                                     border: 'none',
-                                    borderRadius: '12px',
+                                    borderRadius: '8px',
                                     padding: '8px 12px',
                                     fontSize: '12px',
                                     fontWeight: '500',
                                     cursor: 'pointer',
-                                    backdropFilter: 'blur(10px)',
                                     display: 'flex',
                                     alignItems: 'center',
                                     gap: '6px',
-                                    transition: 'all 0.2s'
+                                    transition: 'all 0.2s',
+                                    minWidth: '80px',
+                                    justifyContent: 'center'
                                 }}
-                                onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = 'rgba(75, 85, 99, 1)'}
-                                onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'rgba(75, 85, 99, 0.9)'}
+                                onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#4b5563'}
+                                onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#6b7280'}
                             >
                                 마네킹
                             </button>
+                            <button
+                                onClick={() => setSelectedSet(null)}
+                                style={{
+                                    backgroundColor: '#dc2626',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    padding: '8px 12px',
+                                    fontSize: '12px',
+                                    fontWeight: '500',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    transition: 'all 0.2s',
+                                    minWidth: '80px',
+                                    justifyContent: 'center'
+                                }}
+                                onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#b91c1c'}
+                                onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#dc2626'}
+                            >
+                                🔄 초기화
+                            </button>
                         </div>
+
 
                     </div>
 
@@ -1568,61 +1590,27 @@ const MainPage = () => {
                     <div style={{
                         marginTop: '2px',
                         padding: '20px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: '16px'
                     }}>
-                        <button
-                                onClick={() => setSelectedSet(null)}
-                                style={{
-                                    padding: '12px 40px',
-                                    backgroundColor: '#f3f4f6',
-                                    color: '#374151',
-                                    border: 'none',
-                                    borderRadius: '6px',
-                                    fontSize: '20px',
-                                    cursor: 'pointer',
-                                    transition: 'background-color 0.2s'
-                                }}
-                                onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#e5e7eb'}
-                                onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#f3f4f6'}
-                            >
-                                <span style={{fontSize: '24px'}}>초기화</span>
-                        </button>
+                        
+                        
                     </div>
                 </section>
 
                 {/* === AI 추천 배너 === */}
-                <div style={{
-                    backgroundColor: '#2563eb',
-                    borderRadius: '12px',
-                    padding: '32px',
-                    marginBottom: '48px',
-                    textAlign: 'center'
-                }}>
-                    <h2 style={{
-                        fontSize: '28px',
-                        fontWeight: 'bold',
-                        color: 'white',
-                        margin: '0 0 8px 0'
-                    }}>새로운 AI 스타일 추천</h2>
-                    <p style={{
-                        color: 'rgba(255, 255, 255, 0.8)',
-                        marginBottom: '24px',
-                        fontSize: '16px'
-                    }}>AI와 대화하며 더 많은 스타일을 발견해보세요</p>
+                <div className="bg-blue-600 rounded-xl p-8 mb-12 text-center shadow-lg">
+                    <h2 className="text-3xl font-bold text-white mb-2">
+                        새로운 AI 스타일 추천
+                    </h2>
+                    <p className="text-white/80 mb-6 text-base">
+                        AI와 대화하며 더 많은 스타일을 발견해보세요
+                    </p>
                     <button
                         onClick={() => navigate('/chat')}
-                        style={{
-                            backgroundColor: 'white',
-                            color: '#2563eb',
-                            padding: '16px 32px',
-                            border: 'none',
-                            borderRadius: '8px',
-                            fontSize: '16px',
-                            fontWeight: '600',
-                            cursor: 'pointer',
-                            transition: 'transform 0.2s'
-                        }}
-                        onMouseOver={(e) => (e.target as HTMLElement).style.transform = 'translateY(-2px)'}
-                        onMouseOut={(e) => (e.target as HTMLElement).style.transform = 'translateY(0)'}
+                        className="bg-white text-blue-600 px-8 py-4 rounded-lg text-base font-semibold cursor-pointer transition-all duration-200 hover:bg-gray-50 hover:shadow-lg"
                     >
                         지금 추천받기
                     </button>
@@ -1631,96 +1619,8 @@ const MainPage = () => {
                
             </main>
 
-            {/* === 하단 네비게이션 === */}
-            <nav style={{
-                backgroundColor: 'white',
-                borderTop: '1px solid #e5e7eb',
-                padding: '16px 24px',
-                marginTop: '64px'
-            }}>
-                <div style={{
-                    maxWidth: '1200px',
-                    margin: '0 auto',
-                    display: 'flex',
-                    justifyContent: 'center',
-                    gap: '32px'
-                }}>
-                    <button style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        padding: '12px 20px',
-                        backgroundColor: '#2563eb',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '8px',
-                        fontSize: '14px',
-                        fontWeight: '500',
-                        cursor: 'pointer'
-                    }}>
-                        🏠 홈
-                    </button>
-
-                    <button style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        padding: '12px 20px',
-                        backgroundColor: 'transparent',
-                        color: '#6b7280',
-                        border: 'none',
-                        borderRadius: '8px',
-                        fontSize: '14px',
-                        cursor: 'pointer',
-                        transition: 'color 0.2s'
-                    }}
-                    onMouseOver={(e) => (e.target as HTMLElement).style.color = '#111827'}
-                    onMouseOut={(e) => (e.target as HTMLElement).style.color = '#6b7280'}
-                    >
-                        🔍 검색
-                    </button>
-
-                    <button style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        padding: '12px 20px',
-                        backgroundColor: 'transparent',
-                        color: '#6b7280',
-                        border: 'none',
-                        borderRadius: '8px',
-                        fontSize: '14px',
-                        cursor: 'pointer',
-                        transition: 'color 0.2s'
-                    }}
-                    onMouseOver={(e) => (e.target as HTMLElement).style.color = '#111827'}
-                    onMouseOut={(e) => (e.target as HTMLElement).style.color = '#6b7280'}
-                    >
-                        ❤️ 찜
-                    </button>
-
-                    <button
-                        onClick={() => navigate('/me')}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            padding: '12px 20px',
-                            backgroundColor: 'transparent',
-                            color: '#6b7280',
-                            border: 'none',
-                            borderRadius: '8px',
-                            fontSize: '14px',
-                            cursor: 'pointer',
-                            transition: 'color 0.2s'
-                        }}
-                        onMouseOver={(e) => (e.target as HTMLElement).style.color = '#111827'}
-                        onMouseOut={(e) => (e.target as HTMLElement).style.color = '#6b7280'}
-                    >
-                        👤 마이
-                    </button>
-                </div>
-            </nav>
+            
+            
 
             {/* Swiper 커스텀 스타일 */}
             <style>{`

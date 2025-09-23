@@ -3,6 +3,9 @@ package com.ssafy.oq.ai.controller;
 import com.ssafy.oq.ai.dto.AiRequestDto;
 import com.ssafy.oq.ai.dto.AiResponseDto;
 import com.ssafy.oq.ai.service.AiService;
+import com.ssafy.oq.ai.service.HadoopService;
+import com.ssafy.oq.ai.util.ImageCompressor;
+import com.ssafy.oq.chat.dto.SaveRecommendationRequestDto;
 import com.ssafy.oq.chat.entity.ChatMessage;
 import com.ssafy.oq.chat.entity.ChatSession;
 import com.ssafy.oq.chat.entity.SenderType;
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import jakarta.validation.Valid;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +42,7 @@ public class AiController {
     private final AiService aiService;
     private final ChatMessageService chatMessageService;
     private final ChatSessionService chatSessionService;
+    private final HadoopService hadoopService;
 
     /**
      * AI 서버로 추천 요청 전달
@@ -233,20 +238,47 @@ public class AiController {
 
                 // AI 메시지 DB에 저장
                 String aiResponseContent = fullResponse != null ? fullResponse : "응답을 생성할 수 없습니다.";
+
+                boolean hasOutfits = false;
+                List<Map<String, Object>> outfitsList = null;
+
+                if (response.containsKey("data")) {
+                    Map<String, Object> responseData = (Map<String, Object>) response.get("data");
+                    hasOutfits = responseData.containsKey("outfits") && responseData.get("outfits") != null;
+                    if (hasOutfits) {
+                        outfitsList = (List<Map<String, Object>>) responseData.get("outfits");
+                    }
+                }
+
+                boolean isRecommendation = hasOutfits && (outfitsList != null && !outfitsList.isEmpty());
+
                 ChatMessage aiMessage = ChatMessage.builder()
                         .chatSession(chatSession)
                         .messageContent(aiResponseContent)
                         .senderType(SenderType.AI)
+                        .isRecommendation(isRecommendation)
                         .build();
-                chatMessageService.createChatMessage(aiMessage);
+                ChatMessage savedMessage = chatMessageService.createChatMessage(aiMessage);
+
+                // outfits 데이터가 있으면 추천 아이템 저장
+                if (hasOutfits && outfitsList != null) {
+                    saveRecommendationsFromOutfits(savedMessage.getChatMessageId(), outfitsList);
+                }
 
                 // 완료 신호와 함께 구조화된 데이터 전송
                 log.info("스트리밍 완료, complete 이벤트 전송");
                 AiResponseDto responseDto = convertToResponseDto(response);
+
+                // chatMessageId와 isRecommendation 추가
+                Map<String, Object> completeData = new HashMap<>();
+                completeData.put("chatMessageId", savedMessage.getChatMessageId());
+                completeData.put("isRecommendation", savedMessage.getIsRecommendation());
+                completeData.put("response", responseDto);
+
                 try {
                     emitter.send(SseEmitter.event()
                             .name("complete")
-                            .data(responseDto));
+                            .data(completeData));
                 } catch (Exception sendError) {
                     log.warn("완료 이벤트 전송 실패 (클라이언트 연결 끊어짐): {}", sendError.getMessage());
                     return;
@@ -319,5 +351,81 @@ public class AiController {
         }
 
         return builder.build();
+    }
+
+    private void saveRecommendationsFromOutfits(Integer chatMessageId, List<Map<String, Object>> outfits) {
+        try {
+            log.info("추천 아이템 저장 시작: 메시지 ID = {}, outfits = {}", chatMessageId, outfits);
+
+            List<SaveRecommendationRequestDto.RecommendationSetDto> sets = new ArrayList<>();
+
+            for (int i = 0; i < outfits.size(); i++) {
+                Map<String, Object> outfit = outfits.get(i);
+                int setNumber = i + 1;
+
+                List<SaveRecommendationRequestDto.RecommendationItemRequestDto> items = new ArrayList<>();
+
+                // 상의 처리
+                if (outfit.containsKey("top")) {
+                    Map<String, Object> top = (Map<String, Object>) outfit.get("top");
+                    String categoryName = (String) top.get("category_name");
+                    String color = (String) top.get("color");
+                    String material = (String) top.get("material");
+
+                    // Hadoop에 이미지 요청 (실제로는 더미 base64 사용)
+                    String imageBase64 = getDummyImageBase64();
+                    String compressedImage = ImageCompressor.compressBase64Image(imageBase64);
+
+                    SaveRecommendationRequestDto.RecommendationItemRequestDto topItem =
+                            SaveRecommendationRequestDto.RecommendationItemRequestDto.builder()
+                                    .clothingType("상의")
+                                    .filename(String.format("%s_%s_%s.jpg", categoryName, color, material))
+                                    .imageBase64(compressedImage)
+                                    .build();
+                    items.add(topItem);
+                }
+
+                // 하의 처리
+                if (outfit.containsKey("bottom")) {
+                    Map<String, Object> bottom = (Map<String, Object>) outfit.get("bottom");
+                    String categoryName = (String) bottom.get("category_name");
+                    String color = (String) bottom.get("color");
+                    String material = (String) bottom.get("material");
+
+                    String imageBase64 = getDummyImageBase64();
+                    String compressedImage = ImageCompressor.compressBase64Image(imageBase64);
+
+                    SaveRecommendationRequestDto.RecommendationItemRequestDto bottomItem =
+                            SaveRecommendationRequestDto.RecommendationItemRequestDto.builder()
+                                    .clothingType("하의")
+                                    .filename(String.format("%s_%s_%s.jpg", categoryName, color, material))
+                                    .imageBase64(compressedImage)
+                                    .build();
+                    items.add(bottomItem);
+                }
+
+                SaveRecommendationRequestDto.RecommendationSetDto setDto =
+                        SaveRecommendationRequestDto.RecommendationSetDto.builder()
+                                .setNumber(setNumber)
+                                .items(items)
+                                .build();
+                sets.add(setDto);
+            }
+
+            SaveRecommendationRequestDto requestDto = SaveRecommendationRequestDto.builder()
+                    .chatMessageId(chatMessageId)
+                    .sets(sets)
+                    .build();
+
+            chatMessageService.saveRecommendations(requestDto);
+            log.info("추천 아이템 저장 완료");
+
+        } catch (Exception e) {
+            log.error("추천 아이템 저장 실패", e);
+        }
+    }
+
+    private String getDummyImageBase64() {
+        return "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABQODxIPDRQSEBIXFRQYHjIhHhwcHj0sLiQySUBMS0dARkVQWnNiUFVtVkVGZIhlbXd7gYKBTmCNl4x9lnN+gXz/2wBDARUXFx4aHjshITt8U0ZTfHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHz/wAARCAQ4B4ADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCO";
     }
 }
