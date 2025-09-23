@@ -192,7 +192,7 @@ const FindIdPage: React.FC = () => {
 
   // 타이머 관리
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval>;
     if (timeRemaining > 0) {
       interval = setInterval(() => {
         setTimeRemaining((prev) => {
