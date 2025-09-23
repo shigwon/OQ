@@ -10,7 +10,7 @@ import defaultProfile from '../assets/samples/per1.png';
 
 const CommunityPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuthStore();
+  const { user, logout } = useAuthStore();
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -357,7 +357,7 @@ const CommunityPage: React.FC = () => {
                 borderTop: '1px solid #e5e7eb'
               }}>
                 <button
-                  onClick={() => { handleLogOut(); setIsMenuOpen(false); }}
+                  onClick={() => { logout(); navigate('/login'); setIsMenuOpen(false); }}
                   style={{
                     width: '100%',
                     backgroundColor: '#1f2937',
