@@ -159,7 +159,7 @@ const SurveyPage = () => {
   };
 
   return (
-    <div className="min-h-screen p-5">
+    <div className="min-h-screen p-5 bg-blue-950">
       <div className="bg-white min-h-screen rounded-2xl drop-shadow-2xl mx-auto p-8 w-full max-w-6xl flex flex-col">
         {/* 헤더 섹션 */}
         <div className="flex justify-between items-center mb-8">
