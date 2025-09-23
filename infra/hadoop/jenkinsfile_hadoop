@@ -77,7 +77,12 @@ pipeline {
             echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin
             docker pull $IMAGE
             docker rm -f oq-python || true
-            docker run -d --name oq-python -p 8000:8000 $IMAGE
+
+            docker run -d --name oq-python \
+              -p 8000:8000 \
+              -v /home/ubuntu/spark-3.3.4-bin-hadoop3:/home/ubuntu/spark-3.3.4-bin-hadoop3:ro \
+              -v /home/ubuntu/hadoop-3.3.6:/home/ubuntu/hadoop-3.3.6:ro \
+              $IMAGE
           "
         '''
           }
