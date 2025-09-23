@@ -3,6 +3,7 @@ package com.ssafy.oq.chat.controller;
 import com.ssafy.oq.chat.dto.ChatMessageRequestDto;
 import com.ssafy.oq.chat.dto.ChatMessageResponseDto;
 import com.ssafy.oq.chat.dto.ChatSessionResponseDto;
+import com.ssafy.oq.chat.dto.SaveRecommendationRequestDto;
 import com.ssafy.oq.chat.entity.ChatMessage;
 import com.ssafy.oq.chat.service.ChatMessageService;
 import com.ssafy.oq.chat.service.ChatSessionService;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 
@@ -59,9 +61,43 @@ public class ChatMessageController {
         }
 
         chatMessageRequestDto.setChatMessageId(messageId);
-        ChatMessageResponseDto response = chatMessageService.updateMessage(chatMessageRequestDto);
+        ChatMessageRequestDto requestDto = chatMessageRequestDto;
+        requestDto.setChatMessageId(messageId);
+        ChatMessageResponseDto response = chatMessageService.updateMessage(requestDto);
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/recommendations")
+    public ResponseEntity<Void> saveRecommendations(
+            @RequestBody SaveRecommendationRequestDto requestDto,
+            @AuthenticationPrincipal User user) {
+        try {
+            chatMessageService.saveRecommendations(requestDto);
+            return ResponseEntity.ok().build();
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
 
+    @GetMapping("/messages/{message-id}/recommendations")
+    public ResponseEntity<ChatMessageResponseDto> getMessageWithRecommendations(
+            @PathVariable(name = "message-id") String messageId,
+            @AuthenticationPrincipal User user) {
+        try {
+            // String ID를 Integer로 변환 시도
+            Integer realMessageId;
+
+            try {
+                realMessageId = Integer.parseInt(messageId);
+            } catch (NumberFormatException e) {
+                // timestamp 형식의 ID인 경우, 실제 DB ID를 찾을 수 없으므로 404 반환
+                return ResponseEntity.notFound().build();
+            }
+
+            ChatMessageResponseDto response = chatMessageService.getMessageWithRecommendations(realMessageId);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
 }

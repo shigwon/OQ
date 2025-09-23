@@ -10,6 +10,7 @@ interface ClothingItem {
   item: string;
   color: string;
   material: string;
+  imageBase64?: string;
 }
 
 interface ClothingRecommendation {
@@ -177,7 +178,10 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
   };
 
 
-  const getItemImage = (category: string, item: string) => {
+  const getItemImage = (category: string, item: string, imageBase64?: string) => {
+    if (imageBase64) {
+      return `data:image/jpeg;base64,${imageBase64}`;
+    }
     const imageMap: { [key: string]: string } = {
       '상의': top1,
       '하의': bottom1,
@@ -477,7 +481,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                           }}
                         >
                           <img
-                            src={getItemImage(item.category, item.item)}
+                            src={getItemImage(item.category, item.item, item.imageBase64)}
                             alt={item.item}
                             style={{
                               width: "100%",

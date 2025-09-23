@@ -12,6 +12,7 @@ interface ChatMessage {
   sender: 'user' | 'ai';
   timestamp: Date;
   flag?: number; // 0: 추가 질문, 1: 최종 추천
+  isRecommendation?: boolean;
 }
 
 interface RecommendationResponse {
@@ -25,6 +26,7 @@ interface ClothingItem {
   item: string;
   color: string;
   material: string;
+  imageBase64?: string;
 }
 
 interface ClothingRecommendation {
@@ -95,10 +97,11 @@ function ChatPage() {
                 const sender = msg.senderType === 'User' ? 'user' : 'ai';
                 const rawMessage = msg.messageContent || msg.message || msg.content || '';
                 return {
-                  id: msg.id || msg.chatMessageId?.toString() || Date.now().toString(),
+                  id: msg.chatMessageId?.toString() || msg.id || Date.now().toString(),
                   message: sender === 'ai' ? processMessageForDisplay(rawMessage) : rawMessage,
                   sender,
                   timestamp: new Date(msg.createdAt || msg.timestamp),
+                  isRecommendation: msg.isRecommendation || false,
                 };
               });
               setMessages(formattedMessages);
@@ -134,10 +137,11 @@ function ChatPage() {
           const sender = msg.senderType === 'User' ? 'user' : 'ai';
           const rawMessage = msg.messageContent || msg.message || msg.content || '';
           return {
-            id: msg.id || msg.chatMessageId?.toString() || Date.now().toString(),
+            id: msg.chatMessageId?.toString() || msg.id || Date.now().toString(),
             message: sender === 'ai' ? processMessageForDisplay(rawMessage) : rawMessage,
             sender,
             timestamp: new Date(msg.createdAt || msg.timestamp),
+            isRecommendation: msg.isRecommendation || false,
           };
         });
         setMessages(formattedMessages);
@@ -231,61 +235,82 @@ function ChatPage() {
   };
 
   const isClothingRecommendation = (message: string): boolean => {
-    const recommendationKeywords = [
+    const mustIncludeKeywords = [
       '추천 코디',
       'TPO 기반 맞춤 추천',
-      '구성 아이템',
-      '스타일링 팁',
-      '피드백 반영 맞춤 추천',
-      '옷을 추천해드리겠습니다',
-      '추천해드리겠습니다'
+      '피드백 반영 맞춤 추천'
     ];
 
-    return recommendationKeywords.some(keyword => message.includes(keyword));
+    const mustIncludeStructure = [
+      '구성 아이템',
+      '스타일링 팁'
+    ];
+
+    const hasMustInclude = mustIncludeKeywords.some(keyword => message.includes(keyword));
+    const hasStructure = mustIncludeStructure.filter(keyword => message.includes(keyword)).length >= 2;
+
+    return hasMustInclude || hasStructure;
   };
 
-  const handleRecommendationClick = (message: string) => {
-    const extracted = extractRecommendationsFromMessage(message);
+  const handleRecommendationClick = async (message: string, messageId?: string) => {
+    console.log('handleRecommendationClick 호출:', { messageId, messageIdLength: messageId?.length });
 
-    if (extracted) {
-      setRecommendations(extracted);
-      setIsModalOpen(true);
-    } else {
-      // 테스트 데이터로 모달 열기
-      const testRecommendations: ClothingRecommendation[] = [
-        {
-          title: "테스트 추천 1",
-          description: "첫 번째 추천",
-          items: [
-            { category: "상의", item: "화이트 셔츠", color: "화이트", material: "면" },
-            { category: "하의", item: "네이비 슬랙스", color: "네이비", material: "울" }
-          ],
-          styling_tips: "깔끔하고 단정한 스타일",
-          tpo_reason: "비즈니스 상황에 적합"
-        },
-        {
-          title: "테스트 추천 2",
-          description: "두 번째 추천",
-          items: [
-            { category: "상의", item: "블랙 후드티", color: "블랙", material: "먄" },
-            { category: "하의", item: "네이비 진", color: "네이비", material: "진" }
-          ],
-          styling_tips: "겨울에 따뜻하고 세련됨",
-          tpo_reason: "격식 있는 자리"
-        },
-        {
-          title: "테스트 추천 3",
-          description: "세 번째 추천",
-          items: [
-            { category: "상의", item: "니트", color: "그레이", material: "울" },
-            { category: "하의", item: "청바지", color: "블루", material: "데님" }
-          ],
-          styling_tips: "캐주얼하고 편안함",
-          tpo_reason: "주말 나들이"
+    try {
+      if (messageId && messageId.length < 13) {
+        console.log('추천 데이터 요청 시작:', messageId);
+        const response = await api.get(`/api/chat/messages/${messageId}/recommendations`);
+        console.log('백엔드 응답:', response.data);
+
+        if (response.data?.recommendations && response.data.recommendations.length > 0) {
+          const backendRecommendations = response.data.recommendations.map((rec: any, index: number) => {
+            const items = rec.items || [];
+            const topItem = items.find((item: any) => item.clothingType === "상의");
+            const bottomItem = items.find((item: any) => item.clothingType === "하의");
+
+            console.log('추천 세트:', rec.setNumber, 'topItem:', topItem, 'bottomItem:', bottomItem);
+
+            return {
+              title: `추천 ${rec.setNumber || index + 1}`,
+              description: `세트 ${rec.setNumber || index + 1}`,
+              items: [
+                topItem && {
+                  category: "상의",
+                  item: topItem.filename || "상의",
+                  color: "",
+                  material: "",
+                  imageBase64: topItem.imageBase64
+                },
+                bottomItem && {
+                  category: "하의",
+                  item: bottomItem.filename || "하의",
+                  color: "",
+                  material: "",
+                  imageBase64: bottomItem.imageBase64
+                }
+              ].filter(Boolean),
+              styling_tips: "",
+              tpo_reason: ""
+            };
+          });
+
+          console.log('변환된 추천 데이터:', backendRecommendations);
+          setRecommendations(backendRecommendations);
+          setIsModalOpen(true);
+          return;
+        } else {
+          console.warn('백엔드에서 추천 데이터가 없음');
+          alert('추천 데이터가 없습니다.');
+          return;
         }
-      ];
-      setRecommendations(testRecommendations);
-      setIsModalOpen(true);
+      }
+
+      console.warn('유효하지 않은 메시지 ID:', messageId, '(길이:', messageId?.length, ')');
+      console.warn('현재 messages 상태:', messages);
+      console.warn('각 메시지 ID:', messages.map(m => ({ id: m.id, sender: m.sender, isRecommendation: m.isRecommendation })));
+      alert('추천 데이터를 불러올 수 없습니다. 메시지 ID가 유효하지 않습니다.');
+    } catch (error) {
+      console.error('추천 데이터 로드 실패:', error);
+      alert('추천 데이터를 불러오는 중 오류가 발생했습니다.');
     }
   };
 
@@ -382,6 +407,7 @@ function ChatPage() {
       while (true) {
         const { done, value } = await reader.read();
         if (done) {
+          console.log('SSE 스트림 종료');
           break;
         }
 
@@ -390,13 +416,16 @@ function ChatPage() {
         const lines = buffer.split('\n');
         buffer = lines.pop() || '';
 
+        console.log('청크 수신, 라인 수:', lines.length);
+
         for (const line of lines) {
-          if (line.startsWith('event: ')) {
-            currentEventType = line.slice(7).trim();
+          if (line.startsWith('event:')) {
+            currentEventType = line.slice(6).trim();
+            console.log('이벤트 타입 변경:', currentEventType);
             continue;
           }
 
-          if (line.startsWith('data: ') || line.startsWith('data:')) {
+          if (line.startsWith('data:')) {
             try {
               // 'data: ' 또는 'data:' 이후의 JSON 데이터 추출
               const jsonString = line.startsWith('data: ') ? line.slice(6) : line.slice(5);
@@ -406,6 +435,7 @@ function ChatPage() {
               }
 
               const data = JSON.parse(jsonString);
+              console.log('SSE 데이터 수신:', { eventType: currentEventType, data });
 
               if (data.error) {
                 throw new Error(data.error);
@@ -426,29 +456,33 @@ function ChatPage() {
               }
               // complete 이벤트: 스트리밍 완료 및 최종 데이터
               else if (currentEventType === 'complete') {
-                let finalMessage = '';
+                const finalMessage = processMessageForDisplay(currentMessage);
+                const realMessageId = data.chatMessageId?.toString() || aiMessageId;
+                const isRecommendation = Boolean(data.isRecommendation);
 
-                if (data.fullResponse) {
-                  finalMessage = processMessageForDisplay(data.fullResponse);
-                } else if (currentMessage) {
-                  finalMessage = processMessageForDisplay(currentMessage);
-                } else {
-                  finalMessage = '응답을 받을 수 없습니다.';
-                }
+                console.log('Complete 이벤트 수신:', {
+                  realMessageId,
+                  isRecommendation,
+                  messageLength: currentMessage.length
+                });
 
                 setMessages(prev =>
                   prev.map(msg =>
                     msg.id === aiMessageId
-                      ? { ...msg, message: finalMessage }
+                      ? {
+                          ...msg,
+                          id: realMessageId,
+                          message: finalMessage,
+                          isRecommendation: isRecommendation
+                        }
                       : msg
                   )
                 );
                 setIsLoading(false);
-                // AI 답장 완료 시 입력 필드로 포커스 이동
                 setTimeout(() => {
                   inputRef.current?.focus();
                 }, 100);
-                return; // while 루프 종료
+                return;
               }
               // error 이벤트
               else if (currentEventType === 'error') {
@@ -657,10 +691,10 @@ function ChatPage() {
                             }}
                           />
 
-                          {message.sender === 'ai' && isClothingRecommendation(message.message || '') && (
+                          {message.sender === 'ai' && (message.isRecommendation || isClothingRecommendation(message.message || '')) && (
                             <div className="mt-3">
                               <button
-                                onClick={() => handleRecommendationClick(message.message || '')}
+                                onClick={() => handleRecommendationClick(message.message || '', message.id)}
                                 className="bg-orange-500 hover:bg-orange-600 text-white border-none rounded-lg px-4 py-2 text-xs font-medium cursor-pointer flex items-center gap-1.5 transition-colors"
                               >
                                 옷 추천 보기
