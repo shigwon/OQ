@@ -1,5 +1,6 @@
 import { useScroll, useTransform, MotionValue, useMotionValue } from 'framer-motion';
-import { RefObject, useEffect } from 'react';
+import { useEffect } from 'react';
+import type { RefObject } from 'react';
 
 interface ScrollProgressConfig {
   container?: RefObject<HTMLElement>;
