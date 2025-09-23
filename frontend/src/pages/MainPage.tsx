@@ -962,6 +962,28 @@ const MainPage = () => {
                                     🤖 AI 스타일 추천
                                 </button>
 
+                                <button
+                                    onClick={() => { navigate('/community'); setIsMenuOpen(false); }}
+                                    style={{
+                                        width: '100%',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '12px',
+                                        padding: '12px',
+                                        border: 'none',
+                                        borderRadius: '8px',
+                                        backgroundColor: 'transparent',
+                                        textAlign: 'left',
+                                        cursor: 'pointer',
+                                        fontSize: '14px',
+                                        color: '#374151'
+                                    }}
+                                    onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
+                                    onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
+                                >
+                                    👥 커뮤니티
+                                </button>
+
                                 {user && user.role === 'admin' && (
                                     <button
                                         onClick={() => { handleAdminPage(); setIsMenuOpen(false); }}
