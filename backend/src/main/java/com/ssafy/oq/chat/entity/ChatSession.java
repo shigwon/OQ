@@ -1,6 +1,7 @@
 package com.ssafy.oq.chat.entity;
 
 
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import com.ssafy.oq.user.entity.User;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -53,5 +54,10 @@ public class ChatSession {
     @Column(name = "updated_at")
     @Builder.Default
     private LocalDateTime updatedAt = LocalDateTime.now();
+
+    @OneToMany(mappedBy = "chatSession", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonManagedReference
+    @Builder.Default
+    private List<ChatMessage> chatMessages = new ArrayList<>();
 
 }

@@ -192,7 +192,7 @@ function ChatHistorySidebar({
                 아직 채팅 기록이 없습니다
               </div>
             ) : (
-              chatSessions
+              (Array.isArray(chatSessions) ? chatSessions : [])
                 .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
                 .map((session) => (
                 <div

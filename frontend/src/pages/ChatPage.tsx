@@ -79,7 +79,7 @@ function ChatPage() {
         const sessionsResponse = await api.get('/api/chat-sessions');
         const sessions = sessionsResponse.data || [];
 
-        if (sessions.length > 0) {
+        if (Array.isArray(sessions) && sessions.length > 0) {
           // 가장 최근 세션 선택 (updatedAt 기준)
           const latestSession = sessions.reduce((latest: any, current: any) => {
             return new Date(current.updatedAt) > new Date(latest.updatedAt) ? current : latest;
