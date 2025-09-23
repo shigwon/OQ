@@ -590,38 +590,7 @@ function ChatPage() {
                     "오늘 저녁 강남역에서 데이트할 때 입을 옷 추천해줘"
                   </p>
                 </div>
-              ) : (
-                <div className="flex flex-col gap-4 px-6 flex-1">
-                  {messages.map((message) => (
-                    <div
-                      key={message.id}
-                      className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'} items-start gap-2`}
-                    >
-                      {message.sender === 'ai' && (
-                        <div className="w-7 h-7 bg-indigo-500 rounded-xl flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
-                          AI
-                        </div>
-                      )}
-                      <div
-                        className={`max-w-3xl px-4 py-3 rounded-sm ${
-                          message.sender === 'user'
-                            ? 'bg-indigo-50 text-blue-950'
-                            : 'bg-purple-100 text-purple-950'
-                        }`}
-                      >
-                        <div
-                          className="text-sm leading-relaxed whitespace-pre-wrap m-0"
-                          dangerouslySetInnerHTML={{
-                            __html: (message.message || '')
-                              // 줄바꿈 처리만 추가로 수행 (markdown은 이미 처리됨)
-                              .replace(/\\n/g, '<br />')  // 이스케이프된 \n 처리
-                              .replace(/\n/g, '<br />')   // 실제 줄바꿈 처리
-                              .replace(/\r\n/g, '<br />')
-                              .replace(/\r/g, '<br />')
-                              // 연속된 <br /> 정리
-                              .replace(/(<br\s?\/?>\s*){2,}/g, '<br />')
-                          }}
-                        />
+              </div>
 
               {/* 중앙 정렬된 입력 영역 */}
               <div className="w-full max-w-3xl">
@@ -741,6 +710,7 @@ function ChatPage() {
                 예시: "회사 미팅용 정장 추천해줘", "주말 친구들과 카페 갈 때 입을 편안한 옷", "겨울 데이트룩 추천"
               </p>
               </div>
+            </div>
             </div>
           )}
         </main>
