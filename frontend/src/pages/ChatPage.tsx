@@ -4,7 +4,7 @@ import useAuthStore from '../stores/authStore';
 import ClothingRecommendationModal from '../components/ChatPage/ClothingRecommendationModal';
 import ChatHistorySidebar from '../components/ChatPage/ChatHistorySidebar';
 import api from '../utils/api';
-import OQLogo2 from '../assets/logos/OQ_Logo_2.png';
+import OQLogoWhite from '../assets/logos/OQ_Logo_white.png';
 
 interface ChatMessage {
   id: string;
@@ -568,10 +568,8 @@ function ChatPage() {
     <div
       className="h-screen font-sans flex overflow-hidden"
       style={{
-        backgroundImage: 'url(/src/assets/background/gradation.png)',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
+        backgroundColor: '#023534',
+        backgroundImage: 'linear-gradient(135deg, #023534 0%, #024a4a 100%)',
       }}
     >
       <ChatHistorySidebar
@@ -585,18 +583,19 @@ function ChatPage() {
       {/* 메인 컨텐츠 영역 */}
       <div className="flex-1 flex flex-col h-full overflow-hidden">
         {/* 헤더 */}
-        <header className="bg-white border-b border-indigo-200 px-6 py-4 shadow-sm flex-shrink-0">
-          <div className="flex items-center justify-between">
+        <header className="bg-[#01282a] border-b border-white/10 px-6 py-3 flex-shrink-0">
+          <div className="flex items-center justify-between max-w-5xl mx-auto">
             <div className="flex items-center gap-3">
-              <div>
-                <h1 className="text-lg font-semibold text-gray-900">Fashion AI</h1>
-                <p className="text-xs text-gray-500">AI 패션 컨설턴트</p>
-              </div>
+              <h1 className="text-lg font-bold text-white">스타일 추천</h1>
+              <div className="border-l border-gray-600 h-6 mx-2"></div>
+              <p className="text-gray-300 text-sm font-semibold">
+                {sessionId ? `대화 #${sessionId}` : '새로운 대화'}
+              </p>
             </div>
             <div className="flex gap-2">
               <button
                 onClick={() => window.history.back()}
-                className="px-4 py-2 bg-transparent border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                className="px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-xs text-gray-300 hover:bg-white/10 hover:border-white/20 transition-all"
               >
                 뒤로가기
               </button>
@@ -607,53 +606,66 @@ function ChatPage() {
       {/* 메인 채팅 영역 */}
         <main className="flex-1 flex flex-col w-full overflow-hidden">
           {isWaitingForChat ? (
-            /* 대화 대기 화면 - GPT 스타일 중앙 정렬 */
+            /* 대화 대기 화면 - Claude 스타일 */
             <div className="flex-1 flex flex-col items-center justify-center px-6">
-              <div className="text-center mb-8">
-                <h2 className="text-3xl font-semibold text-gray-900 mb-4">
-                  안녕하세요! AI 패션 컨설턴트입니다
+              <div className="text-center mb-12 max-w-2xl">
+                <div className="w-16 h-16 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                  <svg className="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
+                  </svg>
+                </div>
+                <h2 className="text-4xl font-bold text-white mb-3">
+                  안녕하세요!
                 </h2>
-                <p className="text-lg text-gray-600 mb-6 leading-relaxed">
-                  상황에 맞는 완벽한 옷차림을 추천해드릴게요
+                <p className="text-lg text-gray-400 mb-8 leading-relaxed">
+                  AI 패션 컨설턴트가 상황에 맞는 완벽한 스타일을 제안해드립니다
                 </p>
-                <div className="bg-gray-50 border border-gray-200 rounded-xl p-6 max-w-lg mx-auto">
-                  <p className="text-base text-gray-700 font-medium mb-3">
-                    이렇게 물어보세요:
-                  </p>
-                  <p className="text-base text-gray-600 leading-relaxed">
-                    "오늘 저녁 강남역에서 데이트할 때 입을 옷 추천해줘"
-                  </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-8">
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
+                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                    <p className="text-sm text-gray-300">"회사 미팅용 정장 추천해줘"</p>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
+                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                    <p className="text-sm text-gray-300">"주말 카페 갈 때 입을 편한 옷"</p>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
+                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                    <p className="text-sm text-gray-300">"겨울 데이트룩 추천"</p>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
+                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                    <p className="text-sm text-gray-300">"친구 결혼식 하객 룩"</p>
+                  </div>
                 </div>
               </div>
 
               {/* 중앙 정렬된 입력 영역 */}
               <div className="w-full max-w-3xl">
-                <div className="flex gap-3 items-end mb-4">
+                <div className="relative">
                   <input
                     ref={inputRef}
                     type="text"
                     value={inputMessage}
                     onChange={(e) => setInputMessage(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    placeholder="패션 조언이 필요한 상황을 자세히 설명해주세요..."
-                    className="flex-1 px-6 py-4 bg-white border border-gray-300 rounded-xl text-base outline-none font-sans disabled:bg-gray-100 disabled:cursor-not-allowed focus:border-blue-500 focus:shadow-lg transition-all"
+                    placeholder="메시지를 입력하세요..."
+                    className="w-full pl-5 pr-12 py-4 bg-[#01282a] border border-white/20 rounded-2xl text-base outline-none font-sans text-white placeholder-gray-500 disabled:bg-gray-900/50 disabled:cursor-not-allowed focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all shadow-lg"
                     disabled={isLoading}
                   />
                   <button
                     onClick={sendMessage}
                     disabled={isLoading || !inputMessage.trim()}
-                    className={`px-6 py-4 rounded-xl text-base font-medium transition-colors ${
+                    className={`absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-xl transition-all ${
                       inputMessage.trim()
-                        ? 'bg-blue-600 text-white hover:bg-blue-700 cursor-pointer'
-                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                        ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-white hover:shadow-lg hover:scale-105 cursor-pointer'
+                        : 'bg-gray-800 text-gray-600 cursor-not-allowed'
                     }`}
                   >
-                    {isLoading ? '전송 중...' : '전송'}
+                    <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center text-[8px]">IMG</div>
                   </button>
                 </div>
-                <p className="text-sm text-gray-500 text-center leading-relaxed">
-                  예시: "회사 미팅용 정장 추천해줘", "주말 친구들과 카페 갈 때 입을 편안한 옷", "겨울 데이트룩 추천"
-                </p>
               </div>
             </div>
           ) : (
@@ -661,22 +673,24 @@ function ChatPage() {
             <div className="flex-1 flex flex-col overflow-hidden relative">
               <div className="flex-1 overflow-y-auto">
                 <div className="max-w-4xl mx-auto w-full pt-6 pb-32 flex-1 flex flex-col">
-                  <div className="flex flex-col gap-4 px-6 flex-1">
+                  <div className="flex flex-col gap-6 px-6 flex-1">
                     {messages.map((message) => (
                       <div
                         key={message.id}
-                        className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'} items-start gap-2`}
+                        className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'} items-start gap-3 group`}
                       >
                         {message.sender === 'ai' && (
-                          <div className="w-7 h-7 bg-orange-500 rounded-lg flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
-                            AI
+                          <div className="w-8 h-8 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-lg flex items-center justify-center text-white flex-shrink-0 shadow-md">
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                            </svg>
                           </div>
                         )}
                         <div
-                          className={`max-w-3xl px-4 py-3 rounded-2xl ${
+                          className={`max-w-3xl ${
                             message.sender === 'user'
-                              ? 'bg-blue-600 text-white'
-                              : 'bg-gray-100 text-gray-900'
+                              ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white px-5 py-3 rounded-sm shadow-lg'
+                              : 'bg-[#01282a] border border-white/10 text-gray-100 px-5 py-4 rounded-2xl shadow-xl'
                           }`}
                         >
                           <div
@@ -692,18 +706,22 @@ function ChatPage() {
                           />
 
                           {message.sender === 'ai' && (message.isRecommendation || isClothingRecommendation(message.message || '')) && (
-                            <div className="mt-3">
+                            <div className="mt-4 pt-3 border-t border-white/10">
                               <button
                                 onClick={() => handleRecommendationClick(message.message || '', message.id)}
-                                className="bg-orange-500 hover:bg-orange-600 text-white border-none rounded-lg px-4 py-2 text-xs font-medium cursor-pointer flex items-center gap-1.5 transition-colors"
+                                className="bg-gradient-to-br from-emerald-400 to-teal-500 hover:from-emerald-500 hover:to-teal-600 text-white border-none rounded-xl px-4 py-2.5 text-sm font-semibold cursor-pointer flex items-center gap-2 transition-all hover:shadow-lg hover:scale-105"
                               >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                </svg>
                                 옷 추천 보기
                               </button>
                             </div>
                           )}
 
-                          <p className="text-xs opacity-70 mt-2 m-0">
-                            {message.timestamp.toLocaleTimeString()}
+                          <p className="text-xs opacity-50 mt-2.5 m-0">
+                            {message.timestamp.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
                           </p>
                         </div>
                       </div>
@@ -714,35 +732,31 @@ function ChatPage() {
               </div>
 
             {/* 입력 영역 - 하단 고정 */}
-            <div className="absolute bottom-0 left-0 right-0">
-              <div className="max-w-4xl mx-auto w-full px-6 py-4">
-              <div className="flex gap-3 items-end mb-2">
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={inputMessage}
-                  onChange={(e) => setInputMessage(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="패션 조언이 필요한 상황을 자세히 설명해주세요..."
-                  className="flex-1 px-4 py-3 bg-gray-50 rounded-lg text-sm outline-none resize-none font-sans disabled:bg-gray-200 disabled:cursor-not-allowed border-3 border-white rounded-sm focus:bg-white focus:border-indigo-600 transition-all"
-                  disabled={isLoading}
-                />
-                <button
-                  onClick={sendMessage}
-                  disabled={isLoading || !inputMessage.trim()}
-                  className={`px-5 py-3 rounded-sm text-sm font-medium transition-colors border-0 ${
-                    inputMessage.trim()
-                      // ? 'bg-gray-600 text-white hover:bg-blue-950 cursor-pointer'
-                      ? 'bg-gray-500 border-3 border-white text-gray-50 hover:border-gray-500 cursor-pointer'
-                      : 'bg-white border-3 border-white text-gray-500 cursor-not-allowed'
-                  }`}
-                >
-                  전송
-                </button>
-              </div>
-              <p className="text-xs text-gray-400 leading-relaxed px-1">
-                예시: "회사 미팅용 정장 추천해줘", "주말 친구들과 카페 갈 때 입을 편안한 옷", "겨울 데이트룩 추천"
-              </p>
+            <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#023534] via-[#023534]/95 to-transparent pt-8 pb-4">
+              <div className="max-w-4xl mx-auto w-full px-6">
+                <div className="relative">
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    value={inputMessage}
+                    onChange={(e) => setInputMessage(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="메시지를 입력하세요..."
+                    className="w-full pl-5 pr-12 py-4 bg-[#01282a] border border-white/20 rounded-2xl text-base outline-none font-sans text-white placeholder-gray-500 disabled:bg-gray-900/50 disabled:cursor-not-allowed focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all shadow-lg"
+                    disabled={isLoading}
+                  />
+                  <button
+                    onClick={sendMessage}
+                    disabled={isLoading || !inputMessage.trim()}
+                    className={`absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-xl transition-all ${
+                      inputMessage.trim()
+                        ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-white hover:shadow-lg hover:scale-105 cursor-pointer'
+                        : 'bg-gray-800 text-gray-600 cursor-not-allowed'
+                    }`}
+                  >
+                    <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center text-[8px]">IMG</div>
+                  </button>
+                </div>
               </div>
             </div>
             </div>

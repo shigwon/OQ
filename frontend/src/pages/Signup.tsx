@@ -21,7 +21,7 @@ const styles = `
     justify-content: center;
     align-items: center;
     padding: 20px;
-    background-color: #050635;
+    background-color: #023534;
   }
 
   .signup-form-card {
@@ -37,13 +37,26 @@ const styles = `
     box-shadow: 0 3px 15px rgba(0, 0, 0, 0.1);
     max-height: 90vh;
     overflow-y: auto;
-    /* Hide scrollbar */
-    scrollbar-width: none; /* Firefox */
-    -ms-overflow-style: none;  /* Internet Explorer 10+ */
+    position: relative;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(16, 185, 129, 0.3) transparent;
   }
 
-  .signup-form-card::-webkit-scrollbar { /* WebKit */
-    display: none;
+  .signup-form-card::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .signup-form-card::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .signup-form-card::-webkit-scrollbar-thumb {
+    background-color: rgba(16, 185, 129, 0.3);
+    border-radius: 3px;
+  }
+
+  .signup-form-card::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(16, 185, 129, 0.5);
   }
 
   .signup-image-section {
@@ -624,12 +637,12 @@ const Signup = () => {
               }}
               onFocus={(e) => {
                 if (!isEmailVerified) {
-                  (e.target as HTMLElement).style.borderColor = '#2563eb';
-                  (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                  (e.target as HTMLElement).style.borderColor = '#10b981';
+                  (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
                 }
               }}
               onBlur={(e) => {
-                (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                (e.target as HTMLElement).style.borderColor = '#e5e7eb';
                 (e.target as HTMLElement).style.boxShadow = 'none';
               }}
             />
@@ -697,11 +710,11 @@ const Signup = () => {
                   transition: 'border-color 0.2s, box-shadow 0.2s'
                 }}
                 onFocus={(e) => {
-                  (e.target as HTMLElement).style.borderColor = '#2563eb';
-                  (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                  (e.target as HTMLElement).style.borderColor = '#10b981';
+                  (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
                 }}
                 onBlur={(e) => {
-                  (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                  (e.target as HTMLElement).style.borderColor = '#e5e7eb';
                   (e.target as HTMLElement).style.boxShadow = 'none';
                 }}
               />
@@ -760,11 +773,11 @@ const Signup = () => {
               transition: 'border-color 0.2s, box-shadow 0.2s'
             }}
             onFocus={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#2563eb';
-              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+              (e.target as HTMLElement).style.borderColor = '#10b981';
+              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
             }}
             onBlur={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#d1d5db';
+              (e.target as HTMLElement).style.borderColor = '#e5e7eb';
               (e.target as HTMLElement).style.boxShadow = 'none';
             }}
           />
@@ -808,11 +821,11 @@ const Signup = () => {
               transition: 'border-color 0.2s, box-shadow 0.2s'
             }}
             onFocus={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#2563eb';
-              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+              (e.target as HTMLElement).style.borderColor = '#10b981';
+              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
             }}
             onBlur={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#d1d5db';
+              (e.target as HTMLElement).style.borderColor = '#e5e7eb';
               (e.target as HTMLElement).style.boxShadow = 'none';
             }}
           />
@@ -908,11 +921,11 @@ const Signup = () => {
               transition: 'border-color 0.2s, box-shadow 0.2s'
             }}
             onFocus={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#2563eb';
-              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+              (e.target as HTMLElement).style.borderColor = '#10b981';
+              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
             }}
             onBlur={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#d1d5db';
+              (e.target as HTMLElement).style.borderColor = '#e5e7eb';
               (e.target as HTMLElement).style.boxShadow = 'none';
             }}
           />
@@ -937,11 +950,11 @@ const Signup = () => {
               transition: 'border-color 0.2s, box-shadow 0.2s'
             }}
             onFocus={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#2563eb';
-              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+              (e.target as HTMLElement).style.borderColor = '#10b981';
+              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
             }}
             onBlur={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#d1d5db';
+              (e.target as HTMLElement).style.borderColor = '#e5e7eb';
               (e.target as HTMLElement).style.boxShadow = 'none';
             }}
           />
@@ -975,11 +988,11 @@ const Signup = () => {
               transition: 'border-color 0.2s, box-shadow 0.2s'
             }}
             onFocus={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#2563eb';
-              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+              (e.target as HTMLElement).style.borderColor = '#10b981';
+              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
             }}
             onBlur={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#d1d5db';
+              (e.target as HTMLElement).style.borderColor = '#e5e7eb';
               (e.target as HTMLElement).style.boxShadow = 'none';
             }}
           />
@@ -1010,11 +1023,11 @@ const Signup = () => {
               transition: 'border-color 0.2s, box-shadow 0.2s'
             }}
             onFocus={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#2563eb';
-              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+              (e.target as HTMLElement).style.borderColor = '#10b981';
+              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
             }}
             onBlur={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#d1d5db';
+              (e.target as HTMLElement).style.borderColor = '#e5e7eb';
               (e.target as HTMLElement).style.boxShadow = 'none';
             }}
           />
@@ -1049,11 +1062,11 @@ const Signup = () => {
               transition: 'border-color 0.2s, box-shadow 0.2s'
             }}
             onFocus={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#2563eb';
-              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+              (e.target as HTMLElement).style.borderColor = '#10b981';
+              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
             }}
             onBlur={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#d1d5db';
+              (e.target as HTMLElement).style.borderColor = '#e5e7eb';
               (e.target as HTMLElement).style.boxShadow = 'none';
             }}
           />
@@ -1078,11 +1091,11 @@ const Signup = () => {
               transition: 'border-color 0.2s, box-shadow 0.2s'
             }}
             onFocus={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#2563eb';
-              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+              (e.target as HTMLElement).style.borderColor = '#10b981';
+              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
             }}
             onBlur={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#d1d5db';
+              (e.target as HTMLElement).style.borderColor = '#e5e7eb';
               (e.target as HTMLElement).style.boxShadow = 'none';
             }}
           >
@@ -1170,11 +1183,11 @@ const Signup = () => {
               transition: 'border-color 0.2s, box-shadow 0.2s'
             }}
             onFocus={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#2563eb';
-              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+              (e.target as HTMLElement).style.borderColor = '#10b981';
+              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
             }}
             onBlur={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#d1d5db';
+              (e.target as HTMLElement).style.borderColor = '#e5e7eb';
               (e.target as HTMLElement).style.boxShadow = 'none';
             }}
           >
@@ -1203,29 +1216,31 @@ const Signup = () => {
             disabled={isSubmitting}
             style={{
               width: '100%',
-              padding: '12px',
-              fontSize: '14px',
+              padding: '16px',
+              backgroundColor: isSubmitting ? 'rgba(156, 163, 175, 0.5)' : 'rgba(16, 185, 129, 0.5)',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '8px',
+              fontSize: '16px',
               fontWeight: '600',
-              borderRadius: '10px',
-              border: '2px solid #050635',
-              color: isSubmitting ? '#9ca3af' : '#050635',
-              backgroundColor: isSubmitting ? '#f3f4f6' : '#ffffff',
               cursor: isSubmitting ? 'not-allowed' : 'pointer',
-              transition: 'background-color 0.2s, transform 0.2s, border-color 0.2s',
+              transition: 'background-color 0.2s, transform 0.2s, box-shadow 0.2s',
+              boxShadow: '0 4px 14px rgba(16, 185, 129, 0.3)',
+              backdropFilter: 'blur(10px)',
               marginTop: '8px'
             }}
             onMouseOver={(e) => {
               if (!isSubmitting) {
-                (e.target as HTMLElement).style.backgroundColor = '#050635';
-                (e.target as HTMLElement).style.color = '#ffffff';
-                (e.target as HTMLElement).style.transform = 'translateY(-1px)';
+                (e.target as HTMLElement).style.backgroundColor = 'rgba(5, 150, 105, 0.5)';
+                (e.target as HTMLElement).style.transform = 'translateY(-2px)';
+                (e.target as HTMLElement).style.boxShadow = '0 6px 20px rgba(16, 185, 129, 0.4)';
               }
             }}
             onMouseOut={(e) => {
               if (!isSubmitting) {
-                (e.target as HTMLElement).style.backgroundColor = '#ffffff';
-                (e.target as HTMLElement).style.color = '#050635';
+                (e.target as HTMLElement).style.backgroundColor = 'rgba(16, 185, 129, 0.5)';
                 (e.target as HTMLElement).style.transform = 'translateY(0)';
+                (e.target as HTMLElement).style.boxShadow = '0 4px 14px rgba(16, 185, 129, 0.3)';
               }
             }}
           >
@@ -1234,11 +1249,13 @@ const Signup = () => {
         </form>
 
         {/* 로그인 링크 */}
-        <div style={{ 
-          textAlign: 'center', 
+        <div style={{
+          textAlign: 'center',
           marginTop: '20px',
           width: '100%',
-          flexShrink: 0
+          flexShrink: 0,
+          position: 'relative',
+          zIndex: 1
         }}>
           <span style={{ color: '#050635', fontSize: '14px' }}>
             이미 계정이 있으신가요?{' '}
