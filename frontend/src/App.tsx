@@ -19,6 +19,7 @@ import ChatPage from './pages/ChatPage';
 import SelectModel from './pages/SelecteModel';
 
 import TryOnPage from './pages/TryOnPage';
+import TestPage from './components/ChatPage/TestPage'
 
 function AppContent() {
   const location = useLocation();
@@ -66,6 +67,7 @@ function AppContent() {
         <Route path="/select-model" element={<SelectModel />}/>
 
         <Route path="/tryon" element={<TryOnPage />}/>
+        <Route path="/test" element={<TestPage />}/>
       </Routes>
 
     </div>

@@ -160,53 +160,53 @@ function ChatPage() {
     setIsWaitingForChat(true);
   };
 
-  const extractRecommendationsFromMessage = (message: string): ClothingRecommendation[] | null => {
-    try {
-      // ✅ 불필요한 태그와 구분선 제거
-      let cleanMessage = message
-        .replace(/<\/?strong>/g, '')  // <strong> 태그 제거
-        .replace(/---/g, '')          // --- 구분선 제거
-        .trim();
+  // 단일/복수 추천 모두 대응
+  const parseRecommendations = (raw: string): ClothingRecommendation[] => {
+    const clean = raw
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/?strong>/gi, "")
+      .replace(/---+/g,"")
+      .trim();
 
-      const sections = cleanMessage.split(/(?=\d+\.\s+)/g).map(s => s.trim()).filter(Boolean);
-      if (sections.length === 0) return null;
+    const blocks = clean
+      .split(/(?=\d+\.\s+)/g)
+      .map(s => s.trim())
+      .filter(block => block.length > 20 && /구성\s*아이템/.test(block)); 
+      // "구성 아이템" 없는 블록은 버림
 
-      const recommendations: ClothingRecommendation[] = [];
+    return blocks.map((block, idx) => {
+      const lines = block.split("\n").map(l => l.trim()).filter(Boolean);
+      const title = lines[0]?.replace(/^\d+\.\s*/, '') || `추천 ${idx + 1}`;
+      const description = lines[1] || "";
 
-      sections.forEach((section, idx) => {
-        const titleMatch = section.match(/^\d+\.\s+([^\n]+)/);
-        const title = titleMatch ? titleMatch[1].trim() : `추천 ${idx + 1}`;
-
-        const lines = section.split("\n").map(l => l.trim()).filter(Boolean);
-        const description = lines.length > 1 ? lines[1] : "";
-
-        const items: ClothingItem[] = [];
-        const itemMatches = [...section.matchAll(/-\s*([^:]+):\s*([^(]+)\(([^,]+),\s*([^)]+)\)/g)];
-        for (const match of itemMatches) {
-          items.push({
-            category: match[1].trim(),
-            item: match[2].trim(),
-            color: match[3].trim(),
-            material: match[4].trim(),
-          });
+      const items: ClothingItem[] = [];
+      const itemSection = block.match(/구성\s*아이템[:：]([\s\S]*?)(스타일링\s*팁|TPO\s*적합성|$)/i);
+      if (itemSection?.[1]) {
+        const itemLines = itemSection[1].split("\n").map(l => l.trim()).filter(Boolean);
+        for (const line of itemLines) {
+          const match = line.match(/-\s*([^:]+):\s*([^(]+)(?:\(([^,]+)(?:,\s*([^)]+))?\))?/);
+          if (match) {
+            items.push({
+              category: match[1]?.trim() || "",
+              item: match[2]?.trim() || "",
+              color: match[3]?.trim() || "",
+              material: match[4]?.trim() || "",
+            });
+          }
         }
+      }
 
-        const stylingTipsMatch = section.match(/스타일링 팁[:\s]*([\s\S]*?)(?=TPO|$)/);
-        const styling_tips = stylingTipsMatch ? stylingTipsMatch[1].trim() : "";
+      const stylingMatch = block.match(/스타일링\s*팁[:：]([\s\S]*?)(TPO\s*적합성|$)/i);
+      const tpoMatch = block.match(/TPO\s*적합성[:：]([\s\S]*)/i);
 
-        const tpoReasonMatch = section.match(/TPO 적합성[:\s]*([\s\S]*)/);
-        const tpo_reason = tpoReasonMatch ? tpoReasonMatch[1].trim() : "";
-
-        if (items.length > 0) {
-          recommendations.push({ title, description, items, styling_tips, tpo_reason });
-        }
-      });
-
-      return recommendations.length > 0 ? recommendations : null;
-    } catch (error) {
-      console.error("추천 파싱 실패:", error);
-      return null;
-    }
+      return {
+        title,
+        description,
+        items,
+        styling_tips: stylingMatch?.[1]?.trim() || "",
+        tpo_reason: tpoMatch?.[1]?.trim() || "",
+      };
+    });
   };
 
   const processMessageForDisplay = (message: string): string => {
@@ -245,7 +245,7 @@ function ChatPage() {
   };
 
   const handleRecommendationClick = (message: string) => {
-    const extracted = extractRecommendationsFromMessage(message);
+    const extracted = parseRecommendations(message);
 
     if (extracted) {
       setRecommendations(extracted);
@@ -374,6 +374,8 @@ function ChatPage() {
         throw new Error('Response body reader를 가져올 수 없습니다.');
       }
 
+
+
       const decoder = new TextDecoder();
       let buffer = '';
       let currentMessage = '';
@@ -426,29 +428,25 @@ function ChatPage() {
               }
               // complete 이벤트: 스트리밍 완료 및 최종 데이터
               else if (currentEventType === 'complete') {
-                let finalMessage = '';
+                let finalMessage = data.fullResponse || currentMessage || '응답을 받을 수 없습니다.';
 
-                if (data.fullResponse) {
-                  finalMessage = processMessageForDisplay(data.fullResponse);
-                } else if (currentMessage) {
-                  finalMessage = processMessageForDisplay(currentMessage);
-                } else {
-                  finalMessage = '응답을 받을 수 없습니다.';
-                }
-
+                // 메시지 업데이트
                 setMessages(prev =>
                   prev.map(msg =>
-                    msg.id === aiMessageId
-                      ? { ...msg, message: finalMessage }
-                      : msg
+                    msg.id === aiMessageId ? { ...msg, message: processMessageForDisplay(finalMessage) } : msg
                   )
                 );
+
+                // 🟢 여기서 통합 파싱 함수 사용
+                const parsedList = parseRecommendations(finalMessage);
+                if (parsedList.length > 0) {
+                  setRecommendations(parsedList);
+                  setIsModalOpen(true);
+                }
+
                 setIsLoading(false);
-                // AI 답장 완료 시 입력 필드로 포커스 이동
-                setTimeout(() => {
-                  inputRef.current?.focus();
-                }, 100);
-                return; // while 루프 종료
+                setTimeout(() => inputRef.current?.focus(), 100);
+                return;
               }
               // error 이벤트
               else if (currentEventType === 'error') {
