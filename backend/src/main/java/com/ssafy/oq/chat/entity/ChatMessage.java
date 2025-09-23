@@ -1,6 +1,8 @@
 package com.ssafy.oq.chat.entity;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -11,8 +13,11 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -42,6 +47,15 @@ public class ChatMessage {
 
     @Column(name = "message_content", columnDefinition = "TEXT")
     private String messageContent;
+
+    @Column(name = "is_recommendation")
+    @Builder.Default
+    private Boolean isRecommendation = false;
+
+    @OneToMany(mappedBy = "chatMessage", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonManagedReference
+    @Builder.Default
+    private List<ClothingRecommendation> recommendations = new ArrayList<>();
 
     @Column(name = "created_at", updatable = false)
     @Builder.Default
