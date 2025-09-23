@@ -9,6 +9,7 @@ import { Swiper, SwiperSlide } from 'swiper/react';
 import { EffectCoverflow, Pagination, Navigation } from 'swiper/modules';
 import type { Swiper as SwiperType } from 'swiper';
 
+
 // 기능 구현 후 삭제요망
 import top1 from '../assets/samples/top1.png';
 import bot1 from '../assets/samples/bot1.png';
