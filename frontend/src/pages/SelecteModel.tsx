@@ -136,7 +136,7 @@ const SelectModel = () => {
   };
 
   return (
-    <div className="min-h-screen p-5">
+    <div className="min-h-screen p-5 bg-blue-950" >
       <div className="bg-white min-h-screen rounded-2xl drop-shadow-2xl mx-auto p-8 w-full max-w-6xl flex flex-col justify-center items-center">
         {/* 하얀색 컨테이너 내용 */}
         <h1 className="text-2xl font-bold text-center ">모델 선택</h1>
