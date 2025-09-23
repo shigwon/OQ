@@ -4,6 +4,7 @@ import './App.css'
 
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import useAuthStore from './stores/authStore';
+import { initCursorTrail, cleanupCursorTrail } from './utils/cursorTrail';
 import Signup from './pages/Signup';
 import SurveyPage from './pages/SurveyPage';
 import Landing from './pages/LandingPage';
@@ -48,6 +49,15 @@ function AppContent() {
   useEffect(() => {
     initializeFromToken();
   }, [initializeFromToken]);
+
+  // 커서 트레일 효과 초기화
+  useEffect(() => {
+    initCursorTrail();
+
+    return () => {
+      cleanupCursorTrail();
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-white dark:bg-dark-bg text-black dark:text-white transition-colors duration-200">

@@ -5,6 +5,12 @@
 @import 'swiper/css/pagination';
 @import 'swiper/css/navigation';
 
+/* Swiper 스타일 */
+@import 'swiper/css';
+@import 'swiper/css/effect-coverflow';
+@import 'swiper/css/pagination';
+@import 'swiper/css/navigation';
+
 @layer base {
   :root {
     --background: 255 255 255;
@@ -73,6 +79,12 @@ html {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   font-synthesis: none;
+  touch-action: none;
+  cursor: none;
+}
+
+* {
+  cursor: none !important;
 }
 
 body {
@@ -229,4 +241,20 @@ body {
 /* 모바일 최적화 탭 영역 */
 .touch-target {
   @apply min-h-[44px] min-w-[44px];
+}
+
+/* 커서 트레일 효과를 위한 SVG 스타일 */
+svg[data-cursor-trail] {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 100%;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+svg[data-cursor-trail] line {
+  stroke-width: 10;
+  stroke-linecap: round;
 }
