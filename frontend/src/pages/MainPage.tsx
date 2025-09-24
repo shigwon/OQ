@@ -363,55 +363,55 @@ const MainPage = () => {
 
 
     const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+        const file = event.target.files?.[0];
+        if (!file) return;
 
-    event.target.value = ''; // 입력 초기화
-    setImageLoading(true);
+        event.target.value = ''; // 입력 초기화
+        setImageLoading(true);
 
-    try {
-        const formData = new FormData();
-        formData.append('file', file);
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
 
-        // 1. 업로드 요청
-        const uploadResponse = await fetch(`${BASE_URL}/api/images/model-image`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}` },
-        body: formData,
-        });
+            // 1. 업로드 요청
+            const uploadResponse = await fetch(`${BASE_URL}/api/images/model-image`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${accessToken}` },
+            body: formData,
+            });
 
-        if (!uploadResponse.ok) {
-        console.error('업로드 실패', await uploadResponse.text());
-        return;
+            if (!uploadResponse.ok) {
+            console.error('업로드 실패', await uploadResponse.text());
+            return;
+            }
+
+            // 2. 업로드 끝나면 바로 유저 정보 다시 요청
+            const meResponse = await fetch(`${BASE_URL}/api/users/me`, {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${accessToken}`,
+            },
+            });
+
+            if (meResponse.ok) {
+            const latestUser = await meResponse.json();
+
+            // Zustand & localStorage 업데이트
+            updateUserModelImage(latestUser.modelImg);
+
+            localStorage.setItem('user', JSON.stringify(latestUser));
+
+            console.log('최신 유저 정보 갱신 완료:', latestUser);
+            } else {
+            console.error('유저 정보 갱신 실패', meResponse.status);
+            }
+        } catch (error) {
+            console.error('이미지 업로드 중 오류:', error);
+        } finally {
+            setImageLoading(false);
+            setShowImageOptions(false);
         }
-
-        // 2. 업로드 끝나면 바로 유저 정보 다시 요청
-        const meResponse = await fetch(`${BASE_URL}/api/users/me`, {
-        method: 'GET',
-        headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${accessToken}`,
-        },
-        });
-
-        if (meResponse.ok) {
-        const latestUser = await meResponse.json();
-
-        // Zustand & localStorage 업데이트
-        updateUserModelImage(latestUser.modelImg);
-
-        localStorage.setItem('user', JSON.stringify(latestUser));
-
-        console.log('최신 유저 정보 갱신 완료:', latestUser);
-        } else {
-        console.error('유저 정보 갱신 실패', meResponse.status);
-        }
-    } catch (error) {
-        console.error('이미지 업로드 중 오류:', error);
-    } finally {
-        setImageLoading(false);
-        setShowImageOptions(false);
-    }
     };
 
 
@@ -1293,6 +1293,13 @@ const MainPage = () => {
                             gap: '8px',
                             zIndex: 50
                         }}>
+                            <input
+                                id="imageUpload"
+                                type="file"
+                                accept="image/*"
+                                style={{ display: 'none' }}
+                                onChange={handleImageUpload}
+                            />
                             <button
                                 onClick={() => document.getElementById('imageUpload')?.click()}
                                 style={{
