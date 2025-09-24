@@ -1,6 +1,7 @@
 import os
 import json
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 from dotenv import load_dotenv
 from clothing_recommendation_agent import ClothingRecommendationAgent
@@ -23,6 +24,9 @@ class AIKafkaConsumer:
         self.consumer = None
         self.producer = None
         self.agent_instances = {}
+        self.processing_tasks = set()
+        self.max_concurrent_requests = int(os.getenv("MAX_CONCURRENT_REQUESTS", "10"))
+        self.executor = ThreadPoolExecutor(max_workers=self.max_concurrent_requests)
 
     async def start(self):
         self.consumer = AIOKafkaConsumer(
@@ -45,10 +49,15 @@ class AIKafkaConsumer:
         logger.info(f"Kafka Consumer started - Topic: {self.request_topic}, Group: {self.consumer_group}")
 
     async def stop(self):
+        if self.processing_tasks:
+            await asyncio.gather(*self.processing_tasks, return_exceptions=True)
+
         if self.consumer:
             await self.consumer.stop()
         if self.producer:
             await self.producer.stop()
+
+        self.executor.shutdown(wait=True)
 
     def get_agent(self, user_name: str, chat_session_id: int = None) -> ClothingRecommendationAgent:
         agent_key = f"{user_name}_{chat_session_id}" if chat_session_id else user_name
@@ -78,6 +87,9 @@ class AIKafkaConsumer:
         finally:
             db.disconnect()
 
+    def run_agent_sync(self, agent, user_message):
+        return agent.run(user_message)
+
     async def process_request(self, message_data: dict):
         correlation_id = message_data.get("correlationId")
 
@@ -95,7 +107,13 @@ class AIKafkaConsumer:
 
             agent = self.get_agent(user_name, chat_session_id)
 
-            response = agent.run(user_message)
+            loop = asyncio.get_event_loop()
+            response = await loop.run_in_executor(
+                self.executor,
+                self.run_agent_sync,
+                agent,
+                user_message
+            )
 
             from api_server import clean_text_for_encoding, parse_agent_response
 
@@ -132,7 +150,9 @@ class AIKafkaConsumer:
                 message_data = msg.value
                 logger.info(f"Received message from partition {msg.partition}: {message_data.get('correlationId')}")
 
-                await self.process_request(message_data)
+                task = asyncio.create_task(self.process_request(message_data))
+                self.processing_tasks.add(task)
+                task.add_done_callback(self.processing_tasks.discard)
 
         except Exception as e:
             logger.error(f"Error in consume loop: {e}")

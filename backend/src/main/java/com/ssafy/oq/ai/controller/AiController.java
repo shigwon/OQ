@@ -122,15 +122,15 @@ public class AiController {
                 .build();
         chatMessageService.createChatMessage(userMessage);
 
-        // 비동기로 AI 서버 호출 및 스트리밍 처리
+        // 비동기로 Kafka를 통한 AI 요청 및 스트리밍 처리
         CompletableFuture.runAsync(() -> {
             try {
-                // AI 서버로 요청 전달
                 Map<String, Object> requestBody = convertToMap(requestDto, user);
-                log.info("AI 서버로 전송할 요청 데이터: {}", requestBody);
+                log.info("Kafka로 전송할 요청 데이터: {}", requestBody);
 
-                // AI 서버로 요청 전달하고 응답을 스트리밍으로 처리
-                Map<String, Object> response = aiService.forwardRequest(requestBody);
+                Map<String, Object> response = kafkaAiService.forwardRequestViaKafka(requestBody);
+                log.info("Kafka에서 응답 받음: {}", response);
+
                 streamAiResponse(emitter, response, chatSession);
 
             } catch (Exception e) {
