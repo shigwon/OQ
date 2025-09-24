@@ -11,7 +11,7 @@ def find_one_image(spark, category_name, color, fiber_composition):
     HDFS에 미리 처리된 Parquet 데이터를 검색하여 조건에 맞는 이미지 경로를 반환합니다.
     """
     # 1. Parquet 데이터를 불러옵니다. 이 데이터는 작고 정제되어 있어 조회가 매우 빠릅니다.
-    processed_path = "hdfs:///user/ubuntu/processed_data"
+    processed_path = "hdfs://j13c202a.p.ssafy.io:8000/user/ubuntu/processed_data"
     df = spark.read.parquet(processed_path)
 
     # 카테고리 이름을 ID로 변환
