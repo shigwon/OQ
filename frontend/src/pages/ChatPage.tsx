@@ -4,6 +4,7 @@ import useAuthStore from '../stores/authStore';
 import ClothingRecommendationModal from '../components/ChatPage/ClothingRecommendationModal';
 import ChatHistorySidebar from '../components/ChatPage/ChatHistorySidebar';
 import api from '../utils/api';
+import OQLogoWhite from '../assets/logos/OQ_Logo_white.png';
 
 interface ChatMessage {
   id: string;
@@ -11,6 +12,7 @@ interface ChatMessage {
   sender: 'user' | 'ai';
   timestamp: Date;
   flag?: number; // 0: 추가 질문, 1: 최종 추천
+  isRecommendation?: boolean;
 }
 
 interface RecommendationResponse {
@@ -24,6 +26,7 @@ interface ClothingItem {
   item: string;
   color: string;
   material: string;
+  imageBase64?: string;
 }
 
 interface ClothingRecommendation {
@@ -42,6 +45,7 @@ function ChatPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [recommendations, setRecommendations] = useState<ClothingRecommendation[]>([]);
   const [sessionId, setSessionId] = useState<number | null>(null);
+  const [isWaitingForChat, setIsWaitingForChat] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
   // const [selectedTopFile, setSelectedTopFile] = useState<File | null>(null);
@@ -67,70 +71,59 @@ function ChatPage() {
     }
   }, [user, isInitialized, navigate]);
 
-  // 페이지 로드 시 마지막 채팅 세션 조회 또는 새 세션 생성
+  // 페이지 로드 시 마지막 채팅 세션 조회
   useEffect(() => {
-    const loadOrCreateChatSession = async () => {
+    const loadLastChatSession = async () => {
       if (!user) return;
 
       try {
-        // 먼저 기존 채팅 세션 목록을 가져옴
+        // 기존 채팅 세션 목록을 가져옴
         const sessionsResponse = await api.get('/api/chat-sessions');
         const sessions = sessionsResponse.data || [];
 
-        if (sessions.length > 0) {
+        if (Array.isArray(sessions) && sessions.length > 0) {
           // 가장 최근 세션 선택 (updatedAt 기준)
           const latestSession = sessions.reduce((latest: any, current: any) => {
             return new Date(current.updatedAt) > new Date(latest.updatedAt) ? current : latest;
           });
 
           setSessionId(latestSession.chatSessionId);
-          console.log('마지막 채팅 세션 로드:', latestSession.chatSessionId);
 
           // 해당 세션의 메시지 로드
           try {
             const messagesResponse = await api.get(`/api/chat/session/${latestSession.chatSessionId}/messages`);
-            console.log('API 응답 원본 데이터:', messagesResponse.data);
-            if (messagesResponse.data) {
+            if (messagesResponse.data && messagesResponse.data.length > 0) {
               const formattedMessages = messagesResponse.data.map((msg: any) => {
                 const sender = msg.senderType === 'User' ? 'user' : 'ai';
                 const rawMessage = msg.messageContent || msg.message || msg.content || '';
-                console.log('메시지 로드:', { senderType: msg.senderType, sender, rawMessage: rawMessage.substring(0, 50) });
                 return {
-                  id: msg.id || msg.chatMessageId?.toString() || Date.now().toString(),
+                  id: msg.chatMessageId?.toString() || msg.id || Date.now().toString(),
                   message: sender === 'ai' ? processMessageForDisplay(rawMessage) : rawMessage,
                   sender,
                   timestamp: new Date(msg.createdAt || msg.timestamp),
+                  isRecommendation: msg.isRecommendation || false,
                 };
               });
               setMessages(formattedMessages);
+              setIsWaitingForChat(false); // 메시지가 있으면 대화 시작된 상태
+            } else {
+              setIsWaitingForChat(true); // 메시지가 없으면 대기 상태
             }
           } catch (messageError) {
             console.error('메시지 로드 실패:', messageError);
+            setIsWaitingForChat(true);
           }
         } else {
-          // 기존 세션이 없으면 새 세션 생성
-          const response = await api.post('/api/chat-sessions');
-          if (response.data && response.data.chatSessionId) {
-            setSessionId(response.data.chatSessionId);
-            console.log('새 채팅 세션 생성:', response.data.chatSessionId);
-          }
+          // 기존 세션이 없으면 대기 상태
+          setIsWaitingForChat(true);
         }
       } catch (error) {
         console.error('채팅 세션 로드 실패:', error);
-        // 에러 발생 시 새 세션 생성 시도
-        try {
-          const response = await api.post('/api/chat-sessions');
-          if (response.data && response.data.chatSessionId) {
-            setSessionId(response.data.chatSessionId);
-            console.log('에러 후 새 채팅 세션 생성:', response.data.chatSessionId);
-          }
-        } catch (createError) {
-          console.error('새 채팅 세션 생성 실패:', createError);
-        }
+        setIsWaitingForChat(true);
       }
     };
 
-    loadOrCreateChatSession();
+    loadLastChatSession();
   }, [user]);
 
   const handleSelectSession = async (selectedSessionId: number) => {
@@ -139,92 +132,85 @@ function ChatPage() {
 
     try {
       const response = await api.get(`/api/chat/session/${selectedSessionId}/messages`);
-      if (response.data) {
+      if (response.data && response.data.length > 0) {
         const formattedMessages = response.data.map((msg: any) => {
           const sender = msg.senderType === 'User' ? 'user' : 'ai';
           const rawMessage = msg.messageContent || msg.message || msg.content || '';
-          console.log('세션 선택 메시지 로드:', { senderType: msg.senderType, sender, rawMessage: rawMessage.substring(0, 50) });
           return {
-            id: msg.id || msg.chatMessageId?.toString() || Date.now().toString(),
+            id: msg.chatMessageId?.toString() || msg.id || Date.now().toString(),
             message: sender === 'ai' ? processMessageForDisplay(rawMessage) : rawMessage,
             sender,
             timestamp: new Date(msg.createdAt || msg.timestamp),
+            isRecommendation: msg.isRecommendation || false,
           };
         });
         setMessages(formattedMessages);
+        setIsWaitingForChat(false);
+      } else {
+        setIsWaitingForChat(true);
       }
     } catch (error) {
       console.error('채팅 메시지 로드 실패:', error);
+      setIsWaitingForChat(true);
     }
   };
 
   const handleNewChat = async () => {
     if (!user) return;
 
-    try {
-      const response = await api.post('/api/chat-sessions');
-      if (response.data && response.data.chatSessionId) {
-        setSessionId(response.data.chatSessionId);
-        setMessages([]);
-        console.log('새 채팅 세션 생성 완료:', response.data.chatSessionId);
-
-        // 사이드바 새로고침을 위해 ChatHistorySidebar에 알림
-        // 강제로 페이지 새로고침 없이 사이드바만 업데이트하기 위해 이벤트 발생
-        window.dispatchEvent(new CustomEvent('newChatCreated'));
-      }
-    } catch (error) {
-      console.error('새 채팅 세션 생성 실패:', error);
-      alert('새 채팅을 시작할 수 없습니다.');
-    }
+    // 새 채팅은 단순히 대기 상태로 돌아가기
+    setSessionId(null);
+    setMessages([]);
+    setIsWaitingForChat(true);
   };
 
-  const extractRecommendationsFromMessage = (message: string): ClothingRecommendation[] | null => {
-    try {
-      // ✅ 불필요한 태그와 구분선 제거
-      let cleanMessage = message
-        .replace(/<\/?strong>/g, '')  // <strong> 태그 제거
-        .replace(/---/g, '')          // --- 구분선 제거
-        .trim();
+  // 단일/복수 추천 모두 대응
+  const parseRecommendations = (raw: string): ClothingRecommendation[] => {
+    const clean = raw
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/?strong>/gi, "")
+      .replace(/---+/g,"")
+      .trim();
 
-      const sections = cleanMessage.split(/(?=\d+\.\s+)/g).map(s => s.trim()).filter(Boolean);
-      if (sections.length === 0) return null;
+    const blocks = clean
+      .split(/(?=\d+\.\s+)/g)
+      .map(s => s.trim())
+      .filter(block => block.length > 20 && /구성\s*아이템/.test(block)); 
+      // "구성 아이템" 없는 블록은 버림
 
-      const recommendations: ClothingRecommendation[] = [];
+    return blocks.map((block, idx) => {
+      const lines = block.split("\n").map(l => l.trim()).filter(Boolean);
+      const title = lines[0]?.replace(/^\d+\.\s*/, '') || `추천 ${idx + 1}`;
+      const description = lines[1] || "";
 
-      sections.forEach((section, idx) => {
-        const titleMatch = section.match(/^\d+\.\s+([^\n]+)/);
-        const title = titleMatch ? titleMatch[1].trim() : `추천 ${idx + 1}`;
-
-        const lines = section.split("\n").map(l => l.trim()).filter(Boolean);
-        const description = lines.length > 1 ? lines[1] : "";
-
-        const items: ClothingItem[] = [];
-        const itemMatches = [...section.matchAll(/-\s*([^:]+):\s*([^(]+)\(([^,]+),\s*([^)]+)\)/g)];
-        for (const match of itemMatches) {
-          items.push({
-            category: match[1].trim(),
-            item: match[2].trim(),
-            color: match[3].trim(),
-            material: match[4].trim(),
-          });
+      const items: ClothingItem[] = [];
+      const itemSection = block.match(/구성\s*아이템[:：]([\s\S]*?)(스타일링\s*팁|TPO\s*적합성|$)/i);
+      if (itemSection?.[1]) {
+        const itemLines = itemSection[1].split("\n").map(l => l.trim()).filter(Boolean);
+        for (const line of itemLines) {
+          const match = line.match(/-\s*([^:]+):\s*([^(]+)(?:\(([^,]+)(?:,\s*([^)]+))?\))?/);
+          if (match) {
+            items.push({
+              category: match[1]?.trim() || "",
+              item: match[2]?.trim() || "",
+              color: match[3]?.trim() || "",
+              material: match[4]?.trim() || "",
+            });
+          }
         }
+      }
 
-        const stylingTipsMatch = section.match(/스타일링 팁[:\s]*([\s\S]*?)(?=TPO|$)/);
-        const styling_tips = stylingTipsMatch ? stylingTipsMatch[1].trim() : "";
+      const stylingMatch = block.match(/스타일링\s*팁[:：]([\s\S]*?)(TPO\s*적합성|$)/i);
+      const tpoMatch = block.match(/TPO\s*적합성[:：]([\s\S]*)/i);
 
-        const tpoReasonMatch = section.match(/TPO 적합성[:\s]*([\s\S]*)/);
-        const tpo_reason = tpoReasonMatch ? tpoReasonMatch[1].trim() : "";
-
-        if (items.length > 0) {
-          recommendations.push({ title, description, items, styling_tips, tpo_reason });
-        }
-      });
-
-      return recommendations.length > 0 ? recommendations : null;
-    } catch (error) {
-      console.error("추천 파싱 실패:", error);
-      return null;
-    }
+      return {
+        title,
+        description,
+        items,
+        styling_tips: stylingMatch?.[1]?.trim() || "",
+        tpo_reason: tpoMatch?.[1]?.trim() || "",
+      };
+    });
   };
 
   const processMessageForDisplay = (message: string): string => {
@@ -249,67 +235,82 @@ function ChatPage() {
   };
 
   const isClothingRecommendation = (message: string): boolean => {
-    const recommendationKeywords = [
+    const mustIncludeKeywords = [
       '추천 코디',
       'TPO 기반 맞춤 추천',
-      '구성 아이템',
-      '스타일링 팁',
-      '피드백 반영 맞춤 추천',
-      '옷을 추천해드리겠습니다',
-      '추천해드리겠습니다'
+      '피드백 반영 맞춤 추천'
     ];
 
-    return recommendationKeywords.some(keyword => message.includes(keyword));
+    const mustIncludeStructure = [
+      '구성 아이템',
+      '스타일링 팁'
+    ];
+
+    const hasMustInclude = mustIncludeKeywords.some(keyword => message.includes(keyword));
+    const hasStructure = mustIncludeStructure.filter(keyword => message.includes(keyword)).length >= 2;
+
+    return hasMustInclude || hasStructure;
   };
 
-  const handleRecommendationClick = (message: string) => {
-    console.log('옷 추천 버튼 클릭됨');
-    console.log('메시지 내용:', message);
+  const handleRecommendationClick = async (message: string, messageId?: string) => {
+    const extracted = parseRecommendations(message);
 
-    const extracted = extractRecommendationsFromMessage(message);
-    console.log('추출된 추천 정보:', extracted);
+    try {
+      if (messageId && messageId.length < 13) {
+        console.log('추천 데이터 요청 시작:', messageId);
+        const response = await api.get(`/api/chat/messages/${messageId}/recommendations`);
+        console.log('백엔드 응답:', response.data);
 
-    if (extracted) {
-      setRecommendations(extracted);
-      setIsModalOpen(true);
-      console.log('모달 열기 시도');
-    } else {
-      console.log('추천 정보 추출 실패, 테스트 데이터로 모달 열기');
-      // 테스트 데이터로 모달 열기
-      const testRecommendations: ClothingRecommendation[] = [
-        {
-          title: "테스트 추천 1",
-          description: "첫 번째 추천",
-          items: [
-            { category: "상의", item: "화이트 셔츠", color: "화이트", material: "면" },
-            { category: "하의", item: "네이비 슬랙스", color: "네이비", material: "울" }
-          ],
-          styling_tips: "깔끔하고 단정한 스타일",
-          tpo_reason: "비즈니스 상황에 적합"
-        },
-        {
-          title: "테스트 추천 2",
-          description: "두 번째 추천",
-          items: [
-            { category: "상의", item: "블랙 후드티", color: "블랙", material: "먄" },
-            { category: "하의", item: "네이비 진", color: "네이비", material: "진" }
-          ],
-          styling_tips: "겨울에 따뜻하고 세련됨",
-          tpo_reason: "격식 있는 자리"
-        },
-        {
-          title: "테스트 추천 3",
-          description: "세 번째 추천",
-          items: [
-            { category: "상의", item: "니트", color: "그레이", material: "울" },
-            { category: "하의", item: "청바지", color: "블루", material: "데님" }
-          ],
-          styling_tips: "캐주얼하고 편안함",
-          tpo_reason: "주말 나들이"
+        if (response.data?.recommendations && response.data.recommendations.length > 0) {
+          const backendRecommendations = response.data.recommendations.map((rec: any, index: number) => {
+            const items = rec.items || [];
+            const topItem = items.find((item: any) => item.clothingType === "상의");
+            const bottomItem = items.find((item: any) => item.clothingType === "하의");
+
+            console.log('추천 세트:', rec.setNumber, 'topItem:', topItem, 'bottomItem:', bottomItem);
+
+            return {
+              title: `추천 ${rec.setNumber || index + 1}`,
+              description: `세트 ${rec.setNumber || index + 1}`,
+              items: [
+                topItem && {
+                  category: "상의",
+                  item: topItem.filename || "상의",
+                  color: "",
+                  material: "",
+                  imageBase64: topItem.imageBase64
+                },
+                bottomItem && {
+                  category: "하의",
+                  item: bottomItem.filename || "하의",
+                  color: "",
+                  material: "",
+                  imageBase64: bottomItem.imageBase64
+                }
+              ].filter(Boolean),
+              styling_tips: "",
+              tpo_reason: ""
+            };
+          });
+
+          console.log('변환된 추천 데이터:', backendRecommendations);
+          setRecommendations(backendRecommendations);
+          setIsModalOpen(true);
+          return;
+        } else {
+          console.warn('백엔드에서 추천 데이터가 없음');
+          alert('추천 데이터가 없습니다.');
+          return;
         }
-      ];
-      setRecommendations(testRecommendations);
-      setIsModalOpen(true);
+      }
+
+      console.warn('유효하지 않은 메시지 ID:', messageId, '(길이:', messageId?.length, ')');
+      console.warn('현재 messages 상태:', messages);
+      console.warn('각 메시지 ID:', messages.map(m => ({ id: m.id, sender: m.sender, isRecommendation: m.isRecommendation })));
+      alert('추천 데이터를 불러올 수 없습니다. 메시지 ID가 유효하지 않습니다.');
+    } catch (error) {
+      console.error('추천 데이터 로드 실패:', error);
+      alert('추천 데이터를 불러오는 중 오류가 발생했습니다.');
     }
   };
 
@@ -319,9 +320,28 @@ function ChatPage() {
       navigate('/login');
       return;
     }
-    if (!sessionId) {
-      alert('채팅 세션이 아직 생성되지 않았습니다. 잠시 후 다시 시도해주세요.');
-      return;
+
+    // 첫 메시지인 경우 세션 생성
+    let currentSessionId = sessionId;
+    if (!currentSessionId) {
+      try {
+        const response = await api.post('/api/chat-sessions');
+        if (response.data && response.data.chatSessionId) {
+          currentSessionId = response.data.chatSessionId;
+          setSessionId(currentSessionId);
+          setIsWaitingForChat(false);
+
+          // 사이드바 새로고침을 위해 이벤트 발생
+          window.dispatchEvent(new CustomEvent('newChatCreated'));
+        } else {
+          alert('채팅 세션을 생성할 수 없습니다.');
+          return;
+        }
+      } catch (error) {
+        console.error('새 채팅 세션 생성 실패:', error);
+        alert('채팅 세션을 생성할 수 없습니다.');
+        return;
+      }
     }
 
     const userMessage: ChatMessage = {
@@ -349,7 +369,6 @@ function ChatPage() {
     try {
       // fetch를 사용한 SSE 스트리밍 API 호출 (토큰은 localStorage에서 직접 가져옴)
       const token = localStorage.getItem('accessToken');
-      console.log('토큰 확인:', token ? '토큰 존재' : '토큰 없음');
 
       if (!token) {
         throw new Error('인증 토큰이 없습니다.');
@@ -365,7 +384,7 @@ function ChatPage() {
         },
         body: JSON.stringify({
           userId: user.userId,
-          sessionId: sessionId,
+          sessionId: currentSessionId,
           message: currentInput,
         }),
       });
@@ -374,13 +393,13 @@ function ChatPage() {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      console.log('스트리밍 응답 시작');
-
       // ReadableStream 처리
       const reader = response.body?.getReader();
       if (!reader) {
         throw new Error('Response body reader를 가져올 수 없습니다.');
       }
+
+
 
       const decoder = new TextDecoder();
       let buffer = '';
@@ -390,37 +409,35 @@ function ChatPage() {
       while (true) {
         const { done, value } = await reader.read();
         if (done) {
-          console.log('SSE 스트림 완료');
+          console.log('SSE 스트림 종료');
           break;
         }
 
         const chunk = decoder.decode(value, { stream: true });
-        console.log('받은 청크:', JSON.stringify(chunk));
         buffer += chunk;
         const lines = buffer.split('\n');
         buffer = lines.pop() || '';
 
-        console.log('파싱된 라인들:', lines);
+        console.log('청크 수신, 라인 수:', lines.length);
 
         for (const line of lines) {
-          if (line.startsWith('event: ')) {
-            currentEventType = line.slice(7).trim();
-            console.log('SSE 이벤트 타입 설정:', currentEventType);
+          if (line.startsWith('event:')) {
+            currentEventType = line.slice(6).trim();
+            console.log('이벤트 타입 변경:', currentEventType);
             continue;
           }
 
-          if (line.startsWith('data: ') || line.startsWith('data:')) {
+          if (line.startsWith('data:')) {
             try {
               // 'data: ' 또는 'data:' 이후의 JSON 데이터 추출
               const jsonString = line.startsWith('data: ') ? line.slice(6) : line.slice(5);
-              console.log('파싱할 JSON:', jsonString);
 
               if (jsonString.trim() === '') {
                 continue; // 빈 데이터 건너뛰기
               }
 
               const data = JSON.parse(jsonString);
-              console.log('SSE 데이터 받음:', data, '현재 이벤트 타입:', currentEventType);
+              console.log('SSE 데이터 수신:', { eventType: currentEventType, data });
 
               if (data.error) {
                 throw new Error(data.error);
@@ -429,7 +446,6 @@ function ChatPage() {
               // message 이벤트: 스트리밍 텍스트
               if (currentEventType === 'message' && data.content && !data.done) {
                 currentMessage += data.content;
-                console.log('현재 메시지 업데이트:', currentMessage.slice(-50));
 
                 // 실시간으로 메시지 업데이트
                 setMessages(prev =>
@@ -442,31 +458,27 @@ function ChatPage() {
               }
               // complete 이벤트: 스트리밍 완료 및 최종 데이터
               else if (currentEventType === 'complete') {
-                console.log('Complete 이벤트 처리:', data);
-                let finalMessage = '';
+                let finalMessage = data.fullResponse || currentMessage || '응답을 받을 수 없습니다.';
 
-                if (data.fullResponse) {
-                  finalMessage = processMessageForDisplay(data.fullResponse);
-                } else if (currentMessage) {
-                  finalMessage = processMessageForDisplay(currentMessage);
-                } else {
-                  finalMessage = '응답을 받을 수 없습니다.';
-                }
-
+                // 메시지 업데이트
                 setMessages(prev =>
                   prev.map(msg =>
-                    msg.id === aiMessageId
-                      ? { ...msg, message: finalMessage }
-                      : msg
+                    msg.id === aiMessageId ? { ...msg, message: processMessageForDisplay(finalMessage) } : msg
                   )
                 );
+
+                // 🟢 여기서 통합 파싱 함수 사용
+                const parsedList = parseRecommendations(finalMessage);
+                if (parsedList.length > 0) {
+                  setRecommendations(parsedList);
+                  setIsModalOpen(true);
+                }
+
                 setIsLoading(false);
-                console.log('스트리밍 완료');
-                // AI 답장 완료 시 입력 필드로 포커스 이동
                 setTimeout(() => {
                   inputRef.current?.focus();
                 }, 100);
-                return; // while 루프 종료
+                return;
               }
               // error 이벤트
               else if (currentEventType === 'error') {
@@ -485,7 +497,6 @@ function ChatPage() {
               }
               // fullResponse가 있으면 완료 처리
               else if (data.fullResponse) {
-                console.log('fullResponse 감지, 스트리밍 완료:', data);
                 const finalMessage = processMessageForDisplay(data.fullResponse);
                 setMessages(prev =>
                   prev.map(msg =>
@@ -502,7 +513,7 @@ function ChatPage() {
                 return; // while 루프 종료
               }
             } catch (parseError) {
-              console.error('SSE 데이터 파싱 오류:', parseError, '원본 라인:', line);
+              console.error('SSE 데이터 파싱 오류:', parseError);
             }
           }
         }
@@ -550,7 +561,13 @@ function ChatPage() {
   }
 
   return (
-    <div className="h-screen bg-white font-sans flex overflow-hidden">
+    <div
+      className="h-screen font-sans flex overflow-hidden"
+      style={{
+        backgroundColor: '#023534',
+        backgroundImage: 'linear-gradient(135deg, #023534 0%, #024a4a 100%)',
+      }}
+    >
       <ChatHistorySidebar
         isExpanded={sidebarExpanded}
         onToggle={toggleSidebar}
@@ -562,137 +579,184 @@ function ChatPage() {
       {/* 메인 컨텐츠 영역 */}
       <div className="flex-1 flex flex-col h-full overflow-hidden">
         {/* 헤더 */}
-        <header className="bg-white border-b border-gray-200 px-6 py-4 shadow-sm flex-shrink-0">
-          <div className="flex items-center justify-between">
+        <header className="bg-[#01282a] border-b border-white/10 px-6 py-3 flex-shrink-0">
+          <div className="flex items-center justify-between max-w-5xl mx-auto">
             <div className="flex items-center gap-3">
-            <div>
-                <h1 className="text-lg font-semibold text-gray-900">Fashion AI</h1>
-                <p className="text-xs text-gray-500">AI 패션 컨설턴트</p>
+              <h1 className="text-lg font-bold text-white">스타일 추천</h1>
+              <div className="border-l border-gray-600 h-6 mx-2"></div>
+              <p className="text-gray-300 text-sm font-semibold">
+                {sessionId ? `대화 #${sessionId}` : '새로운 대화'}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => window.history.back()}
+                className="px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-xs text-gray-300 hover:bg-white/10 hover:border-white/20 transition-all"
+              >
+                뒤로가기
+              </button>
             </div>
           </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => window.history.back()}
-              className="px-4 py-2 bg-transparent border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-            >
-              뒤로가기
-            </button>
-          </div>
-        </div>
       </header>
 
       {/* 메인 채팅 영역 */}
         <main className="flex-1 flex flex-col w-full overflow-hidden">
-        {/* 메시지 및 입력 통합 영역 */}
-          <div className="flex-1 flex flex-col overflow-hidden relative">
-            <div className="flex-1 overflow-y-auto">
-              <div className="max-w-4xl mx-auto w-full pt-6 pb-32 flex-1 flex flex-col">
-              {messages.length === 0 ? (
-                <div className="flex flex-col items-center justify-center flex-1 text-center text-gray-500">
+          {isWaitingForChat ? (
+            /* 대화 대기 화면 - Claude 스타일 */
+            <div className="flex-1 flex flex-col items-center justify-center px-6">
+              <div className="text-center mb-12 max-w-2xl">
+                <div className="w-16 h-16 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                  <svg className="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
+                  </svg>
+                </div>
+                <h2 className="text-4xl font-bold text-white mb-3">
+                  안녕하세요!
+                </h2>
+                <p className="text-lg text-gray-400 mb-8 leading-relaxed">
+                  AI 패션 컨설턴트가 상황에 맞는 완벽한 스타일을 제안해드립니다
+                </p>
 
-                  <h2 className="text-xl font-semibold text-gray-900 mb-2">
-                    안녕하세요! AI 패션 컨설턴트입니다
-                  </h2>
-                  <p className="text-base text-gray-600 mb-6 leading-relaxed">
-                    상황에 맞는 완벽한 옷차림을 추천해드릴게요
-                  </p>
-                  <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 max-w-md">
-                    <p className="text-sm text-gray-700 font-medium mb-2">
-                      이렇게 물어보세요:
-                    </p>
-                    <p className="text-sm text-gray-600 leading-relaxed">
-                      "오늘 저녁 강남역에서 데이트할 때 입을 옷 추천해줘"
-                    </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-8">
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
+                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                    <p className="text-sm text-gray-300">"회사 미팅용 정장 추천해줘"</p>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
+                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                    <p className="text-sm text-gray-300">"주말 카페 갈 때 입을 편한 옷"</p>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
+                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                    <p className="text-sm text-gray-300">"겨울 데이트룩 추천"</p>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
+                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                    <p className="text-sm text-gray-300">"친구 결혼식 하객 룩"</p>
                   </div>
                 </div>
-              ) : (
-                <div className="flex flex-col gap-4 px-6 flex-1">
-                  {messages.map((message) => (
-                    <div
-                      key={message.id}
-                      className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'} items-start gap-2`}
-                    >
-                      {message.sender === 'ai' && (
-                        <div className="w-7 h-7 bg-orange-500 rounded-lg flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
-                          AI
-                        </div>
-                      )}
-                      <div
-                        className={`max-w-3xl px-4 py-3 rounded-2xl ${
-                          message.sender === 'user'
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-gray-100 text-gray-900'
-                        }`}
-                      >
-                        <div
-                          className="text-sm leading-relaxed whitespace-pre-wrap m-0"
-                          dangerouslySetInnerHTML={{
-                            __html: (message.message || '')
-                              // 줄바꿈 처리만 추가로 수행 (markdown은 이미 처리됨)
-                              .replace(/\\n/g, '<br />')  // 이스케이프된 \n 처리
-                              .replace(/\n/g, '<br />')   // 실제 줄바꿈 처리
-                              .replace(/\r\n/g, '<br />')
-                              .replace(/\r/g, '<br />')
-                              // 연속된 <br /> 정리
-                              .replace(/(<br\s?\/?>\s*){2,}/g, '<br />')
-                          }}
-                        />
+              </div>
 
-                        {message.sender === 'ai' && isClothingRecommendation(message.message || '') && (
-                          <div className="mt-3">
-                            <button
-                              onClick={() => handleRecommendationClick(message.message || '')}
-                              className="bg-orange-500 hover:bg-orange-600 text-white border-none rounded-lg px-4 py-2 text-xs font-medium cursor-pointer flex items-center gap-1.5 transition-colors"
-                            >
-                              👗 옷 추천 보기
-                            </button>
+              {/* 중앙 정렬된 입력 영역 */}
+              <div className="w-full max-w-3xl">
+                <div className="relative">
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    value={inputMessage}
+                    onChange={(e) => setInputMessage(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="메시지를 입력하세요..."
+                    className="w-full pl-5 pr-12 py-4 bg-[#01282a] border border-white/20 rounded-2xl text-base outline-none font-sans text-white placeholder-gray-500 disabled:bg-gray-900/50 disabled:cursor-not-allowed focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all shadow-lg"
+                    disabled={isLoading}
+                  />
+                  <button
+                    onClick={sendMessage}
+                    disabled={isLoading || !inputMessage.trim()}
+                    className={`absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-xl transition-all ${
+                      inputMessage.trim()
+                        ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-white hover:shadow-lg hover:scale-105 cursor-pointer'
+                        : 'bg-gray-800 text-gray-600 cursor-not-allowed'
+                    }`}
+                  >
+                    <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center text-[8px]">IMG</div>
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* 채팅 진행 중 화면 */
+            <div className="flex-1 flex flex-col overflow-hidden relative">
+              <div className="flex-1 overflow-y-auto">
+                <div className="max-w-4xl mx-auto w-full pt-6 pb-32 flex-1 flex flex-col">
+                  <div className="flex flex-col gap-6 px-6 flex-1">
+                    {messages.map((message) => (
+                      <div
+                        key={message.id}
+                        className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'} items-start gap-3 group`}
+                      >
+                        {message.sender === 'ai' && (
+                          <div className="w-8 h-8 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-lg flex items-center justify-center text-white flex-shrink-0 shadow-md">
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                            </svg>
                           </div>
                         )}
+                        <div
+                          className={`max-w-3xl ${
+                            message.sender === 'user'
+                              ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white px-5 py-3 rounded-sm shadow-lg'
+                              : 'bg-[#01282a] border border-white/10 text-gray-100 px-5 py-4 rounded-2xl shadow-xl'
+                          }`}
+                        >
+                          <div
+                            className="text-sm leading-relaxed whitespace-pre-wrap m-0"
+                            dangerouslySetInnerHTML={{
+                              __html: (message.message || '')
+                                .replace(/\\n/g, '<br />')
+                                .replace(/\n/g, '<br />')
+                                .replace(/\r\n/g, '<br />')
+                                .replace(/\r/g, '<br />')
+                                .replace(/(<br\s?\/?>\s*){2,}/g, '<br />')
+                            }}
+                          />
 
-                        <p className="text-xs opacity-70 mt-2 m-0">
-                          {message.timestamp.toLocaleTimeString()}
-                        </p>
+                          {message.sender === 'ai' && (message.isRecommendation || isClothingRecommendation(message.message || '')) && (
+                            <div className="mt-4 pt-3 border-t border-white/10">
+                              <button
+                                onClick={() => handleRecommendationClick(message.message || '', message.id)}
+                                className="bg-gradient-to-br from-emerald-400 to-teal-500 hover:from-emerald-500 hover:to-teal-600 text-white border-none rounded-xl px-4 py-2.5 text-sm font-semibold cursor-pointer flex items-center gap-2 transition-all hover:shadow-lg hover:scale-105"
+                              >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                </svg>
+                                옷 추천 보기
+                              </button>
+                            </div>
+                          )}
+
+                          <p className="text-xs opacity-50 mt-2.5 m-0">
+                            {message.timestamp.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                  <div ref={messagesEndRef} />
+                    ))}
+                    <div ref={messagesEndRef} />
+                  </div>
                 </div>
-              )}
               </div>
-            </div>
 
             {/* 입력 영역 - 하단 고정 */}
-            <div className="absolute bottom-0 left-0 right-0 bg-white">
-              <div className="max-w-4xl mx-auto w-full px-6 pb-6">
-              <div className="flex gap-3 items-end mb-2">
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={inputMessage}
-                  onChange={(e) => setInputMessage(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="패션 조언이 필요한 상황을 자세히 설명해주세요..."
-                  className="flex-1 px-4 py-3 bg-gray-50 rounded-lg text-sm outline-none resize-none font-sans disabled:bg-gray-100 disabled:cursor-not-allowed border-0 focus:bg-white focus:shadow-md transition-all"
-                  disabled={isLoading}
-                />
-                <button
-                  onClick={sendMessage}
-                  disabled={isLoading || !inputMessage.trim()}
-                  className={`px-5 py-3 rounded-lg text-sm font-medium transition-colors ${
-                    inputMessage.trim()
-                      ? 'bg-blue-600 text-white hover:bg-blue-700 cursor-pointer'
-                      : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                  }`}
-                >
-                  전송
-                </button>
-              </div>
-              <p className="text-xs text-gray-500 leading-relaxed px-1">
-                예시: "회사 미팅용 정장 추천해줘", "주말 친구들과 카페 갈 때 입을 편안한 옷", "겨울 데이트룩 추천"
-              </p>
+            <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#023534] via-[#023534]/95 to-transparent pt-8 pb-4">
+              <div className="max-w-4xl mx-auto w-full px-6">
+                <div className="relative">
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    value={inputMessage}
+                    onChange={(e) => setInputMessage(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="메시지를 입력하세요..."
+                    className="w-full pl-5 pr-12 py-4 bg-[#01282a] border border-white/20 rounded-2xl text-base outline-none font-sans text-white placeholder-gray-500 disabled:bg-gray-900/50 disabled:cursor-not-allowed focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all shadow-lg"
+                    disabled={isLoading}
+                  />
+                  <button
+                    onClick={sendMessage}
+                    disabled={isLoading || !inputMessage.trim()}
+                    className={`absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-xl transition-all ${
+                      inputMessage.trim()
+                        ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-white hover:shadow-lg hover:scale-105 cursor-pointer'
+                        : 'bg-gray-800 text-gray-600 cursor-not-allowed'
+                    }`}
+                  >
+                    <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center text-[8px]">IMG</div>
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
+            </div>
+          )}
         </main>
       </div>
 

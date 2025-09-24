@@ -1,6 +1,7 @@
 import os
 import sys
 import locale
+import random
 
 # UTF-8 인코딩 강제 설정
 os.environ['PYTHONIOENCODING'] = 'utf-8'
@@ -353,11 +354,27 @@ class ClothingRecommendationAgent:
 
                 # TPO 정보 추출
                 if msg['sender_type'] == 'User':
-                    # 시간 관련 키워드
-                    time_keywords = ['오후', '저녁', '아침', '낮', '밤', '새벽', '오전']
-                    for keyword in time_keywords:
-                        if keyword in content and keyword not in tpo_info["time"]:
-                            tpo_info["time"].append(keyword)
+                    # 시간 관련 키워드 (더 상세하게)
+                    # 우선순위가 있는 시간 키워드 매핑 (높은 우선순위부터)
+                    priority_time_keywords = [
+                        ('새벽', ['새벽', '새벽녘', '새벽에', '새벽시간']),
+                        ('아침', ['아침', '오전', '모닝', '아침에', '오전에', '아침시간', '오전시간', '점심전']),
+                        ('점심', ['점심', '점심시간', '점심때', '낮', '낮시간', '대낮', '정오', '12시']),
+                        ('오후', ['오후', '애프터눈', '오후시간', '오후에', '낮시간대']),
+                        ('저녁', ['저녁', '밤', '나이트', '저녁시간', '저녁에', '밤에', '저녁식사', '디너']),
+                        ('심야', ['심야', '늦은밤', '새벽전', '밤늦게', '늦은시간']),
+                        ('정보없음', ['내일', '이따', '나중에', '하루종일', '온종일', '종일', '계속'])  # 명확화 필요
+                    ]
+
+                    # 우선순위대로 검사하여 첫 번째 매치되는 것만 사용
+                    for time_category, keywords in priority_time_keywords:
+                        for keyword in keywords:
+                            if keyword in content:
+                                tpo_info["time"] = [time_category]  # 하나만 설정하고 즉시 종료
+                                print(f"🎯 시간 키워드 '{keyword}' → '{time_category}' 매칭 (우선순위 적용)")
+                                break
+                        if tpo_info["time"]:  # 이미 매칭된 경우 외부 루프도 종료
+                            break
 
                     # 장소 관련 키워드
                     place_keywords = ['회사', '학교', '카페', '식당', '데이트', '산책', '쇼핑', '여행', '집', '야외', '실내']
@@ -432,11 +449,12 @@ class ClothingRecommendationAgent:
 
     def _create_workflow(self):
         workflow = StateGraph(AgentState)
-        
+
         workflow.add_node("check_ambiguity", self.check_ambiguity)
         workflow.add_node("ask_clarification", self.ask_clarification)
         workflow.add_node("ask_confirmation", self.ask_confirmation)
         workflow.add_node("handle_irrelevant", self.handle_irrelevant)
+        workflow.add_node("handle_greeting", self.handle_greeting)
         workflow.add_node("check_confirmation", self.check_confirmation)
         workflow.add_node("check_selection", self.check_selection)
         workflow.add_node("process_selection", self.process_selection)
@@ -461,7 +479,8 @@ class ClothingRecommendationAgent:
                 "selection": "check_selection",
                 "feedback": "check_feedback",
                 "continue": "manage_history",
-                "irrelevant": "handle_irrelevant"
+                "irrelevant": "handle_irrelevant",
+                "greeting": "handle_greeting"
             }
         )
         
@@ -495,6 +514,7 @@ class ClothingRecommendationAgent:
         workflow.add_edge("ask_clarification", END)
         workflow.add_edge("ask_confirmation", END)
         workflow.add_edge("handle_irrelevant", END)
+        workflow.add_edge("handle_greeting", END)
         workflow.add_edge("process_selection", END)
         workflow.add_edge("process_feedback", "manage_history")
         workflow.add_edge("manage_history", "analyze_preferences")
@@ -511,6 +531,11 @@ class ClothingRecommendationAgent:
         send_stream = state.get("stream_callback")
 
         print(f"DEBUG - Route decision for: '{user_message}'")
+
+        # 인사말 검사를 가장 먼저 수행
+        if self._is_greeting(user_message):
+            print("DEBUG - Route: greeting")
+            return "greeting"
 
         # 다른 옷/다른 추천 요청인지 확인
         alternative_keywords = ["다른 옷", "다른 추천", "다른 코디", "다른 스타일", "다른거", "다른 것", "바꿔", "변경", "새로운 추천"]
@@ -582,6 +607,14 @@ class ClothingRecommendationAgent:
             except Exception as e:
                 print(f"DEBUG - Error analyzing MySQL context with AI: {e}")
 
+        # 시간 변경 요청 키워드 먼저 확인
+        time_change_keywords = [
+            "하루종일이 아니라", "아니라", "저녁으로", "아침으로", "점심으로", "오후로",
+            "시간은", "시간을", "바꿔", "변경", "수정"
+        ]
+
+        has_time_change_keyword = any(keyword in user_message for keyword in time_change_keywords)
+
         # 먼저 패션/의류 관련 질문인지 확인
         try:
             relevance_check_prompt = f"""
@@ -592,6 +625,13 @@ class ClothingRecommendationAgent:
             - 데이트, 면접, 파티, 회의 등 특정 상황에서 입을 옷에 대한 질문
             - "뭐 입지?", "어떤 옷?", "코디 추천" 등의 표현
             - 특정 장소나 상황을 언급하면서 옷 관련 맥락이 있는 경우
+            - 이전에 패션 추천을 받은 후 시간, 장소, 상황을 수정하는 요청
+            - "시간은 아침이야", "저녁이 아니라 오후야", "장소는 실내야" 등 TPO 수정 요청
+            - 추천받은 옷에 대한 피드백이나 수정 요청
+            - "하루종일이 아니라 저녁으로", "아침으로 바꿔줘" 등 시간 변경 요청
+
+            **중요**: 다음 키워드가 포함된 경우 무조건 패션 관련으로 판단:
+            {time_change_keywords}
 
             메시지: "{user_message}"
 
@@ -620,17 +660,57 @@ class ClothingRecommendationAgent:
 
             print(f"DEBUG - 패션 관련성 검사: {relevance_result}")
 
+            # 시간 변경 키워드가 있으면 강제로 패션 관련으로 처리
+            if has_time_change_keyword:
+                print(f"DEBUG - 시간 변경 키워드 감지, 강제로 패션 관련 처리: {user_message}")
+                relevance_result["is_fashion_related"] = True
+
+            # 이미 TPO 정보가 누적되어 있으면 패션 상담 진행 중으로 간주
+            accumulated_tpo = state.get("accumulated_tpo", {})
+            has_accumulated_tpo = any(v and v != "정보없음" for v in accumulated_tpo.values())
+
+            if has_accumulated_tpo:
+                print(f"DEBUG - 기존 TPO 정보 있음, 패션 관련으로 처리: {accumulated_tpo}")
+                relevance_result["is_fashion_related"] = True
+
             # 패션과 관련없는 질문이면 거부
             if not relevance_result.get("is_fashion_related", False):
                 print("DEBUG - Route: irrelevant (패션 관련 없음)")
                 return "irrelevant"
 
             # 패션 관련 질문이면 TPO 분석 진행
+            # MySQL에서 대화 히스토리 가져오기
+            conversation_context = ""
+            if self.user_info and self.chat_session_id:
+                try:
+                    user_id = self.user_info['user_id']
+                    history = self.db.get_chat_history(user_id, self.chat_session_id, limit=10)
+
+                    if history:
+                        user_messages = []
+                        for msg in history:
+                            if msg['sender_type'] == 'User':
+                                user_messages.append(msg['message_content'])
+
+                        if user_messages:
+                            conversation_context = f"\n\n이전 사용자 메시지들:\n" + "\n".join(user_messages)
+                except Exception as e:
+                    print(f"대화 히스토리 조회 중 오류: {e}")
+
             tpo_analysis_prompt = f"""
-            다음 메시지에서 TPO(Time, Place, Occasion) 정보를 분석해주세요.
+            다음 전체 대화 맥락에서 TPO(Time, Place, Occasion) 정보를 종합적으로 분석해주세요.
             각 항목이 명확하게 언급되었으면 해당 내용을, 없으면 null을 반환하세요.
 
-            메시지: "{user_message}"
+            현재 메시지: "{user_message}"{conversation_context}
+
+            **시간 키워드 매핑 규칙 (반드시 준수):**
+            - "새벽", "새벽녘", "새벽에" → "새벽"
+            - "아침", "오전", "모닝", "아침에", "오전에" → "아침"
+            - "점심", "점심시간", "점심때", "낮", "정오", "12시" → "점심"
+            - "오후", "애프터눈", "오후시간" → "오후"
+            - "저녁", "밤", "나이트", "저녁시간", "디너" → "저녁"
+            - "심야", "늦은밤", "새벽전" → "심야"
+            - "내일", "이따", "나중에", "하루종일", "온종일", "종일" → "하루종일"
 
             다음 JSON 형식으로만 응답하세요:
             {{
@@ -656,19 +736,56 @@ class ClothingRecommendationAgent:
             import json
             detected_tpo = json.loads(response_text)
 
-            # null이 아닌 값들만 카운트
-            tpo_count = sum(1 for v in detected_tpo.values() if v and v != "null")
+            # 기존 accumulated_tpo와 병합
+            accumulated_tpo = state.get("accumulated_tpo", {})
+
+            # 새로 감지된 TPO와 기존 누적 TPO 병합
+            for key, value in detected_tpo.items():
+                if value and value != "null":
+                    # 시간 정보는 기존 값이 있으면 보존 (명시적 변경 요청 제외)
+                    if key == "time" and accumulated_tpo.get(key) and accumulated_tpo.get(key) != "정보없음":
+                        print(f"🔒 기존 시간 정보 보존: {accumulated_tpo.get(key)} (새 분석 {value} 무시)")
+                        continue
+                    accumulated_tpo[key] = value
+
+            # 장소가 없으면 기본값 설정
+            if not accumulated_tpo.get("place"):
+                accumulated_tpo["place"] = "집근처"
+
+            # 상태에 누적 TPO 저장
+            state["accumulated_tpo"] = accumulated_tpo
+
+            # null이 아닌 값들만 카운트 (누적된 정보 기준)
+            tpo_count = sum(1 for v in accumulated_tpo.values() if v and v != "null")
             print(f"DEBUG - AI TPO count: {tpo_count}, detected_tpo: {detected_tpo}")
+            print(f"DEBUG - 누적된 TPO: {accumulated_tpo}")
 
             if send_stream:
-                time_val = detected_tpo.get("time", "null")
-                place_val = detected_tpo.get("place", "null")
-                occasion_val = detected_tpo.get("occasion", "null")
-                send_stream(f"추출된 TPO: 시간({time_val}), 장소({place_val}), 상황({occasion_val})")
+                time_val = accumulated_tpo.get("time", "null")
+                place_val = accumulated_tpo.get("place", "null")
+                occasion_val = accumulated_tpo.get("occasion", "null")
+                send_stream(f"누적된 TPO: 시간({time_val}), 장소({place_val}), 상황({occasion_val})")
                 send_stream(f"TPO 완성도: {tpo_count}/3개 항목 확인됨")
 
             # TPO 3개가 모두 있어야 바로 추천 (더 엄격한 조건)
             if tpo_count >= 3:
+                # 시간 정보가 구체적인지 확인
+                time_val = accumulated_tpo.get("time", "")
+                if time_val in ["하루종일", "온종일", "종일", "정보없음", "null"]:
+                    print(f"DEBUG - Route: clarify (시간 정보가 불명확함: {time_val})")
+                    if send_stream:
+                        send_stream("시간 정보를 더 구체적으로 알려주세요.")
+
+                    # 명확화 질문 설정
+                    state["needs_clarification"] = True
+                    state["missing_tpo"] = ["time"]
+                    state["clarification_questions"] = ["아침, 점심, 저녁 중 언제 데이트하실 예정인가요?"]
+                    state["identified_tpo"] = {
+                        "place": accumulated_tpo.get("place", ""),
+                        "occasion": accumulated_tpo.get("occasion", "")
+                    }
+                    return "clarify"
+
                 print("DEBUG - Route: continue (TPO 3개 모두 충족)")
                 if send_stream:
                     send_stream("TPO 정보 충분함 - 바로 추천 생성 가능")
@@ -676,8 +793,8 @@ class ClothingRecommendationAgent:
 
             # TPO가 2개만 있고, 그 중 하나가 구체적인 place나 occasion인 경우에만 추천
             elif tpo_count == 2:
-                place = detected_tpo.get("place", "")
-                occasion = detected_tpo.get("occasion", "")
+                place = accumulated_tpo.get("place", "")
+                occasion = accumulated_tpo.get("occasion", "")
 
                 # 구체적인 장소나 상황이 있는지 확인
                 specific_keywords = ["공원", "카페", "레스토랑", "회사", "학교", "데이트", "미팅", "면접", "파티", "운동"]
@@ -813,12 +930,19 @@ class ClothingRecommendationAgent:
         2. Place(장소): 어디서 입을지 - 회사, 학교, 집, 집근처, 카페, 레스토랑, 쇼핑몰, 야외, 실내, 공원, 거리 등
         3. Occasion(상황/목적): 무엇을 할 때 입을지 - 데이트, 미팅, 파티, 운동, 쇼핑, 식사, 친구만남, 모임 등
 
-        **시간 인식 강화:**
-        - "점심", "점심시간", "점심때" → time: "점심"
-        - "아침", "오전", "모닝" → time: "아침"
-        - "저녁", "밤", "나이트" → time: "저녁"
-        - "오후", "애프터눈" → time: "오후"
-        - "내일", "이따", "나중에" → time: "하루종일" (구체적 시간 불명시)
+        **시간 키워드 매핑 (정확히 따라야 함):**
+        **구체적 시간대 (우선):**
+        - "새벽", "새벽녘", "새벽에" → "새벽"
+        - "아침", "오전", "모닝", "아침에", "오전에" → "아침"
+        - "점심", "점심시간", "점심때", "낮", "정오", "12시" → "점심"
+        - "오후", "애프터눈", "오후시간" → "오후"
+        - "저녁", "밤", "나이트", "저녁시간", "디너" → "저녁"
+        - "심야", "늦은밤", "새벽전" → "심야"
+
+        **불명확한 시간 (명확화 필요):**
+        - "내일", "이따", "나중에", "하루종일", "온종일", "종일" → "정보없음"
+
+        **중요 규칙:** 구체적 시간대가 명시되지 않으면 "정보없음"으로 처리하여 사용자에게 명확화 요청
 
         ** 중요: 반드시 다음 우선순위 규칙을 따라야 합니다:**
 
@@ -873,9 +997,20 @@ class ClothingRecommendationAgent:
             
             ambiguity_check = json.loads(response_text)
 
-            # 강제로 조건 확인 (AI 응답에 상관없이) - TPO 3개 모두 있으면 바로 추천
-            if collected_tpo_count >= 3 or ai_question_count >= 2:
-                print(f" 강제 추천 진행: TPO {collected_tpo_count}개, AI 질문 {ai_question_count}번")
+            # 시간 정보 필수 체크
+            current_time = accumulated_tpo.get("time")
+            valid_times = ["새벽", "아침", "점심", "오후", "저녁", "심야", "하루종일", "내일", "오늘", "이따", "나중에"]
+
+            if not current_time or current_time == "정보없음" or current_time == "null" or current_time not in valid_times:
+                print(f"⚠️ 시간 정보 부족 (현재: {current_time}) - 반드시 질문 필요")
+                state["needs_clarification"] = True
+                state["needs_confirmation"] = False
+                # 시간 질문을 우선순위로 설정
+                if "clarification_questions" not in state or not state["clarification_questions"]:
+                    state["clarification_questions"] = ["언제 입으실 옷을 찾고 계신가요? (예: 아침, 오후, 저녁 등)"]
+            # 시간이 있으면 기존 로직 적용
+            elif collected_tpo_count >= 3 or ai_question_count >= 2:
+                print(f"✅ 추천 진행: TPO {collected_tpo_count}개, AI 질문 {ai_question_count}번")
                 state["needs_clarification"] = False
                 state["needs_confirmation"] = False
             else:
@@ -887,11 +1022,24 @@ class ClothingRecommendationAgent:
             state["identified_tpo"] = ambiguity_check.get("identified_tpo", {})
             state["missing_tpo"] = ambiguity_check.get("missing_tpo", [])
 
-            # TPO 정보를 누적으로 저장
+            # TPO 정보를 누적으로 저장 (시간 정보는 보존 우선)
             new_tpo = ambiguity_check.get("identified_tpo", {})
             for key, value in new_tpo.items():
                 if value and value != "null":
-                    accumulated_tpo[key] = value
+                    # 시간의 경우 기존 값이 있으면 보존
+                    if key == "time" and accumulated_tpo.get(key) and accumulated_tpo.get(key) != "정보없음":
+                        print(f"🔒 check_ambiguity에서 시간 정보 보존: {accumulated_tpo.get(key)} (새 분석 {value} 무시)")
+                        continue  # 기존 시간 정보 보존
+                    else:
+                        # 시간의 경우 추가 검증
+                        if key == "time":
+                            # "내일"이 포함된 메시지는 항상 "하루종일"
+                            user_message = state.get("messages", [])[-1].content if state.get("messages") else ""
+                            if "내일" in user_message and value != "하루종일":
+                                print(f"🚫 '내일' 키워드 발견으로 시간 강제 보정: {value} → 하루종일")
+                                value = "하루종일"
+                            print(f"🆕 check_ambiguity에서 새로운 시간 정보 적용: {value}")
+                        accumulated_tpo[key] = value
 
             # 장소가 없으면 기본값 "집근처"로 설정
             if not accumulated_tpo.get("place"):
@@ -909,19 +1057,148 @@ class ClothingRecommendationAgent:
 
     def handle_irrelevant(self, state: AgentState) -> AgentState:
         """패션과 관련없는 질문에 대한 응답"""
-        irrelevant_response = """**어머, 손님! 그런 건 저희 매장에서 도와드릴 수 없어요**
+
+        # 다양한 예외처리 응답 템플릿들
+        irrelevant_responses = [
+            """**어머, 손님! 그런 건 저희 매장에서 도와드릴 수 없어요**
 
 저희는 **패션 전문점**이라서요! 이런 걸로 도와드릴 수 있답니다:
 
- **데이트, 면접, 파티** 등 상황별 옷 추천
- **스타일링 팁**과 **컬러 매칭** 조언
- **TPO에 맞는** 완벽한 코디 제안
+• **데이트, 면접, 파티** 등 상황별 옷 추천
+• **스타일링 팁**과 **컬러 매칭** 조언
+• **TPO에 맞는** 완벽한 코디 제안
 ✨ **체형별, 취향별** 맞춤 스타일링
 
 **옷 관련해서 뭐든지 편하게 말씀해주세요!**
-손님한테 딱 맞는 스타일로 코디해드릴게요"""
+손님한테 딱 맞는 스타일로 코디해드릴게요""",
+
+            """**아, 손님! 죄송하지만 그런 건 저희가 도와드리기 어려워요**
+
+저희는 **옷 코디 전문 매장**이거든요! 대신 이런 걸로 도와드릴 수 있어요:
+
+• **상황별 완벽한 코디** (데이트/면접/결혼식 등)
+• **개인 스타일 맞춤 추천**
+• **컬러 조합과 스타일링 노하우**
+• **트렌드 반영한 세련된 룩**
+
+**패션 관련해서라면 뭐든 물어보세요!**
+손님의 매력을 극대화할 코디를 제안해드릴게요""",
+
+            """**안타깝지만 그런 질문은 저희 분야가 아니네요**
+
+저희는 **스타일링 전문가**라서 이런 것들이 특기랍니다:
+
+• **TPO 맞춤 코디 추천**
+• **개성 있는 스타일 제안**
+• **체형 보완 스타일링**
+• **트렌디한 컬러 매칭**
+
+**옷차림이나 스타일링에 대한 고민이 있으시면 언제든지 말씀해주세요!**
+손님만의 특별한 룩을 만들어드릴게요""",
+
+            """**음... 그건 저희 매장에서 다룰 수 없는 분야예요**
+
+하지만 **패션 스타일링**이라면 저희가 최고거든요! 이런 걸 도와드릴 수 있어요:
+
+• **시즌별 트렌드 코디**
+• **특별한 날 완벽한 룩**
+• **퍼스널 컬러 맞춤 스타일**
+• **상황별 드레스 코드 가이드**
+
+**어떤 옷 관련 고민이든 편하게 얘기해주세요!**
+손님의 스타일을 한층 업그레이드해드릴게요""",
+
+            """**아쉽게도 그런 건 저희가 도와드릴 수 없어요**
+
+저희는 **의류 코디네이터**라서 이런 분야가 전문이에요:
+
+• **개인별 맞춤 스타일링**
+• **이벤트별 완벽 코디**
+• **계절감 있는 패션 제안**
+• **매력 포인트 극대화**
+
+**패션이나 스타일에 관한 질문이라면 뭐든 환영이에요!**
+손님께 딱 어울리는 코디를 찾아드릴게요"""
+        ]
+
+        # 랜덤하게 응답 선택
+        irrelevant_response = random.choice(irrelevant_responses)
 
         state["messages"].append(AIMessage(content=irrelevant_response))
+        return state
+
+    def _is_greeting(self, message: str) -> bool:
+        """메시지가 인사말인지 판단"""
+        greeting_patterns = [
+            "안녕", "안녕하세요", "안녕하십니까", "반갑", "처음 뵙겠습니다",
+            "hello", "hi", "hey", "good morning", "good afternoon", "good evening",
+            "어서오세요", "환영", "반가워", "좋은 아침", "좋은 오후", "좋은 저녁",
+            "하이", "헬로", "헬로우", "하위", "방가", "반가워요", "오랜만", "인사드려요",
+            "처음이에요", "처음 와봐요", "처음 왔어요", "처음입니다", "만나뵙겠습니다"
+        ]
+
+        message_lower = message.lower().strip()
+
+        # 단순한 인사말 체크
+        for pattern in greeting_patterns:
+            if pattern.lower() in message_lower:
+                return True
+
+        return False
+
+    def handle_greeting(self, state: AgentState) -> AgentState:
+        """인사말 응답 처리"""
+
+        # 다양한 인사말 응답 템플릿들
+        greeting_responses = [
+            """안녕하세요! 패션 코디 전문 매장에 오신 걸 환영해요!
+
+손님의 완벽한 스타일링을 위해 여기 있답니다.
+
+데이트 코디, 면접 룩, 파티 드레스부터 일상 캐주얼까지
+어떤 상황의 옷차림이든 편하게 말씀해주세요!
+
+오늘 어떤 코디를 도와드릴까요?""",
+
+            """반가워요! 스타일링 전문가가 도와드릴게요!
+
+TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
+뭐든 말씀하시면 최고의 추천을 해드려요!
+
+특별한 날 준비하시나요? 아니면 평소 입을 옷을 찾으세요?
+언제든 편하게 물어보세요!""",
+
+            """환영합니다! 패션 상담사예요!
+
+손님만을 위한 특별한 코디를 준비해드릴게요.
+체형, 취향, 상황에 딱 맞는 스타일링이 저희 전문이거든요!
+
+어떤 옷 관련 고민이나 궁금한 점이 있으시면
+부담 없이 얘기해주세요!""",
+
+            """안녕하세요! 개인 맞춤 스타일리스트입니다!
+
+오늘도 멋진 하루를 위한 완벽한 코디를 찾아드릴게요!
+상황별, 취향별, 체형별 맞춤 추천이 가능해요.
+
+지금 어떤 옷차림을 고민하고 계신가요?
+무엇이든 편하게 물어보세요!""",
+
+            """반갑습니다! 패션 컨설턴트예요!
+
+손님의 매력을 최대한 살릴 수 있는 코디를
+정성껏 추천해드릴게요!
+
+캐주얼, 포멀, 파티룩 등 어떤 스타일이든
+언제나 준비되어 있습니다!
+
+오늘 어떤 도움이 필요하신가요?"""
+        ]
+
+        # 랜덤하게 인사말 응답 선택
+        greeting_response = random.choice(greeting_responses)
+
+        state["messages"].append(AIMessage(content=greeting_response))
         return state
 
     def ask_clarification(self, state: AgentState) -> AgentState:
@@ -942,11 +1219,18 @@ class ClothingRecommendationAgent:
                 clarification_response += f"상황: {identified_tpo['occasion']}\n"
             clarification_response += "\n"
 
-        # 부족한 TPO 정보 안내
+        # 부족한 TPO 정보를 한국어로 명확하게 안내
         if missing_tpo:
-            clarification_response += f"**아직 필요한 정보: {', '.join(missing_tpo)}**\n\n"
+            missing_info_kr = {
+                "time": "시간",
+                "place": "장소",
+                "occasion": "상황"
+            }
+            missing_labels = [missing_info_kr.get(item, item) for item in missing_tpo]
+            clarification_response += f"**🔍 부족한 정보: {', '.join(missing_labels)} 정보가 필요해요!**\n\n"
 
         # 구체적인 질문
+        clarification_response += "**💭 추가로 알려주세요:**\n"
         for i, question in enumerate(questions, 1):
             clarification_response += f"{i}. {question}\n"
 
@@ -1306,15 +1590,47 @@ class ClothingRecommendationAgent:
                         history_context += f"   선호도: {prefs}\n"
             history_context += "\n"
         
+        # 기존에 분석된 시간 정보 추가
+        existing_tpo_context = ""
+        accumulated_tpo = state.get("accumulated_tpo", {})
+        if accumulated_tpo.get("time") and accumulated_tpo.get("time") != "정보없음":
+            existing_tpo_context = f"""
+
+        **이미 확정된 TPO 정보 (변경하지 말고 그대로 사용):**
+        - Time(시간): {accumulated_tpo.get("time")} (이미 분석 완료 - 절대 변경 금지)
+        - Place(장소): {accumulated_tpo.get("place", "분석 필요")}
+        - Occasion(상황): {accumulated_tpo.get("occasion", "분석 필요")}
+        """
+
         prompt = f"""
         패션 감각이 없어서 자신의 패션 취향을 알고자 하는 타겟층을 위한 TPO 기반 분석을 수행하세요.
-        
-        {user_context}{history_context}현재 사용자 메시지: {user_message}
-        
+
+        {user_context}{history_context}{existing_tpo_context}
+
+        **전체 대화 맥락을 고려한 분석:**
+        - 이전 대화에서 언급된 레스토랑, 데이트 등의 정보도 함께 고려해주세요
+        - 사용자가 추가 정보를 제공하는 경우 기존 정보와 연결해서 분석해주세요
+
+        현재 사용자 메시지: {user_message}
+
         **TPO 우선순위 분석:**
         1. Time(시간): 언제 입을지 - 평일/주말, 아침/점심/저녁, 하루종일 등
-        2. Place(장소): 어디서 입을지 - 실내/야외, 회사/학교/카페/레스토랑 등  
+        2. Place(장소): 어디서 입을지 - 실내/야외, 회사/학교/카페/레스토랑 등
         3. Occasion(상황): 무엇을 할 때 입을지 - 데이트/미팅/파티/운동/쇼핑 등
+
+        **시간 키워드 매핑 (정확히 따라야 함):**
+        **구체적 시간대 (우선):**
+        - "새벽", "새벽녘", "새벽에" → "새벽"
+        - "아침", "오전", "모닝", "아침에", "오전에" → "아침"
+        - "점심", "점심시간", "점심때", "낮", "정오", "12시" → "점심"
+        - "오후", "애프터눈", "오후시간" → "오후"
+        - "저녁", "밤", "나이트", "저녁시간", "디너" → "저녁"
+        - "심야", "늦은밤", "새벽전" → "심야"
+
+        **불명확한 시간 (명확화 필요):**
+        - "내일", "이따", "나중에", "하루종일", "온종일", "종일" → "정보없음"
+
+        **중요 규칙:** 구체적 시간대가 명시되지 않으면 "정보없음"으로 처리하여 사용자에게 명확화 요청
         
         **추가 고려사항:**
         - 날씨 정보 (장소 이동시 목적지 날씨 고려)
@@ -1372,14 +1688,115 @@ class ClothingRecommendationAgent:
             # TPO 분석 결과와 누적된 정보 병합
             analyzed_tpo = analysis_result.get("tpo_analysis", {})
             accumulated_tpo = state.get("accumulated_tpo", {})
+            previous_tpo = state.get("tpo_analysis", {})
 
-            # 누적된 TPO 정보를 우선 사용하고, 없는 경우에만 분석 결과 사용
+            # 명시적 시간 변경 요청 감지
+            user_message = state.get("messages", [])[-1].content if state.get("messages") else ""
+            explicit_time_change_detected = False
+            new_explicit_time = None
+
+            # 명시적 시간 변경 패턴 감지
+            time_change_patterns = [
+                r"시간은?\s*(\S+?)(?:이야|야|다|이다)",
+                r"(\S+?)이?[이가]?\s*아니라\s*(\S+?)(?:이야|야|다|이다)",
+                r"(?:시간|때)를?\s*(\S+?)로?\s*(?:바꿔|변경|수정|해)",
+                r"(\S+?)(?:이야|야|다|이다)(?:\s*시간)?",
+                r"(\S+?)시간이야",
+                r"(\S+?)로?\s*(?:바꿔|변경|수정)(?:해|줘)?",
+                r"시간\s*(?:은|를)?\s*(\S+?)로?\s*(?:해|하|변경|수정)(?:해|줘)?"
+            ]
+
+            for pattern in time_change_patterns:
+                import re
+                match = re.search(pattern, user_message)
+                if match:
+                    if len(match.groups()) >= 2:  # "A 아니라 B" 패턴
+                        new_explicit_time = match.group(2)
+                    else:  # 단일 시간 지정
+                        new_explicit_time = match.group(1)
+
+                    # 시간 키워드 매핑 (조사 제거)
+                    def clean_time_keyword(keyword):
+                        # 조사 제거 ('을', '를', '로', '으로' 등)
+                        import re
+                        return re.sub(r'[을를로으]?$', '', keyword)
+
+                    time_mapping = {
+                        "아침": "아침", "오전": "아침", "모닝": "아침",
+                        "점심": "점심", "정오": "점심", "낮": "점심",
+                        "오후": "오후", "애프터눈": "오후",
+                        "저녁": "저녁", "밤": "저녁", "나이트": "저녁",
+                        "심야": "심야", "새벽": "새벽",
+                        "하루종일": "하루종일", "온종일": "하루종일", "종일": "하루종일"
+                    }
+
+                    # 조사 제거 후 매핑
+                    cleaned_time = clean_time_keyword(new_explicit_time)
+
+                    mapped_time = time_mapping.get(cleaned_time, time_mapping.get(new_explicit_time, new_explicit_time))
+                    if mapped_time in ["아침", "점심", "오후", "저녁", "심야", "새벽", "하루종일"]:
+                        explicit_time_change_detected = True
+                        analyzed_tpo["time"] = mapped_time
+                        print(f"🎯 명시적 시간 변경 감지: '{new_explicit_time}' (cleaned: '{cleaned_time}') → '{mapped_time}'")
+                        break
+
+            # 일반 시간 변경 감지
+            current_time = analyzed_tpo.get("time")
+            previous_time = previous_tpo.get("time", "정보없음")
+            time_changed = False
+
+            if current_time and current_time != "null" and current_time != "정보없음":
+                if previous_time != "정보없음" and current_time != previous_time:
+                    time_changed = True
+                    print(f"🕐 시간 변경 감지: {previous_time} → {current_time}")
+                    # send_stream이 있으면 사용 (선택적)
+                    if hasattr(self, 'send_stream') and self.send_stream:
+                        self.send_stream(f"시간이 {previous_time}에서 {current_time}로 변경되었습니다. 새로운 추천을 준비합니다.")
+
+            # 누적된 TPO 정보를 우선 사용하되, 시간이 변경된 경우는 새 시간 적용
             merged_tpo = {}
             for key in ["time", "place", "occasion"]:
-                merged_tpo[key] = accumulated_tpo.get(key) or analyzed_tpo.get(key, "정보없음")
+                if key == "time":
+                    # 명시적 시간 변경이 감지된 경우 새 시간을 우선 적용
+                    if explicit_time_change_detected:
+                        merged_tpo[key] = analyzed_tpo.get(key, "정보없음")
+                        print(f"⚡ 명시적 시간 변경 적용: {merged_tpo[key]}")
+                        time_changed = True  # 변경 플래그 설정
+                    # 시간의 경우 accumulated_tpo를 절대 우선으로 사용 (명시적 변경 요청이 아닌 한)
+                    elif accumulated_tpo.get(key) and accumulated_tpo.get(key) != "정보없음":
+                        merged_tpo[key] = accumulated_tpo.get(key)  # 기존 시간 정보 절대 보존
+                        print(f"🔒 기존 시간 정보 절대 보존: {accumulated_tpo.get(key)} (새 분석 무시)")
+                        # 시간 변경 감지를 위해 current_time도 기존 값으로 설정
+                        current_time = accumulated_tpo.get(key)
+                    else:
+                        new_time_value = analyzed_tpo.get(key, "정보없음")
+                        # "내일"이 포함된 메시지에서 구체적 시간이 없으면 명확화 요청
+                        user_message = state.get("messages", [])[-1].content if state.get("messages") else ""
+                        if "내일" in user_message and new_time_value in ["정보없음", "null", "하루종일"]:
+                            print(f"🚫 '내일' 키워드 발견하지만 구체적 시간 없음, 명확화 요청")
+                            # 구체적 시간을 요청하기 위해 명확화 필요로 설정
+                            state["needs_clarification"] = True
+                            state["missing_tpo"] = ["time"]
+                            state["clarification_questions"] = ["아침, 점심, 저녁 중 언제 데이트하실 예정인가요?"]
+                            return state
+                        merged_tpo[key] = new_time_value
+                        print(f"🆕 새로운 시간 정보 적용: {new_time_value}")
+                else:
+                    merged_tpo[key] = accumulated_tpo.get(key) or analyzed_tpo.get(key, "정보없음")
+
+            # 시간 변경 시 이전 추천 무효화
+            if time_changed:
+                state["previous_recommendations"] = []  # 이전 추천 초기화
+                state["recommendation_count"] = 0  # 추천 카운트 초기화
+                # send_stream이 있으면 사용 (선택적)
+                if hasattr(self, 'send_stream') and self.send_stream:
+                    self.send_stream("시간 변경으로 인해 완전히 새로운 스타일로 추천해드립니다!")
 
             state["tpo_analysis"] = merged_tpo
+            state["time_changed"] = time_changed  # 시간 변경 플래그 저장
             print(f"최종 TPO 분석 결과: {merged_tpo}")
+            if time_changed:
+                print("⚡ 시간 변경으로 인한 새로운 추천 모드 활성화")
             state["weather_requirements"] = analysis_result.get("weather_requirements", {})
             state["user_preferences"] = analysis_result.get("user_preferences", {})
             state["body_info"] = analysis_result.get("body_info", {})
@@ -1398,12 +1815,18 @@ class ClothingRecommendationAgent:
             
         except Exception as e:
             print(f"선호도 분석 오류: {e}")
-            # 기본값 설정
-            state["tpo_analysis"] = {
-                "time": "하루종일",
-                "place": "실내",
-                "occasion": "캐주얼"
-            }
+            # 기존 accumulated_tpo가 있으면 사용, 없으면 기본값 설정
+            accumulated_tpo = state.get("accumulated_tpo", {})
+            if accumulated_tpo and any(v and v != "정보없음" for v in accumulated_tpo.values()):
+                print(f"선호도 분석 실패, 기존 accumulated_tpo 사용: {accumulated_tpo}")
+                state["tpo_analysis"] = accumulated_tpo.copy()
+            else:
+                # 기본값 설정 - 시간은 반드시 사용자에게 질문
+                state["tpo_analysis"] = {
+                    "time": "정보없음",  # 시간 정보 필수로 요구
+                    "place": "실내",
+                    "occasion": "캐주얼"
+                }
             state["weather_requirements"] = {
                 "destination": None,
                 "indoor_outdoor": "실내",

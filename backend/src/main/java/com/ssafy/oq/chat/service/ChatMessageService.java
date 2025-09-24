@@ -2,6 +2,7 @@ package com.ssafy.oq.chat.service;
 
 import com.ssafy.oq.chat.dto.ChatMessageRequestDto;
 import com.ssafy.oq.chat.dto.ChatMessageResponseDto;
+import com.ssafy.oq.chat.dto.SaveRecommendationRequestDto;
 import com.ssafy.oq.chat.entity.ChatMessage;
 import java.util.List;
 
@@ -19,5 +20,15 @@ public interface ChatMessageService {
     /**
      * message 저장하기
      */
-    public void createChatMessage(ChatMessage chatMessage);
+    public ChatMessage createChatMessage(ChatMessage chatMessage);
+
+    /**
+     * 옷 추천 정보 저장하기
+     */
+    public void saveRecommendations(SaveRecommendationRequestDto requestDto);
+
+    /**
+     * 메시지와 추천 정보 함께 가져오기
+     */
+    public ChatMessageResponseDto getMessageWithRecommendations(int chatMessageId);
 }

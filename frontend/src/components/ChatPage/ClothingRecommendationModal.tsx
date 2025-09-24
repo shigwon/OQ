@@ -10,6 +10,7 @@ interface ClothingItem {
   item: string;
   color: string;
   material: string;
+  imageBase64?: string;
 }
 
 interface ClothingRecommendation {
@@ -43,55 +44,66 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
   const [tryOnUrl, setTryOnUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showTryOnModal, setShowTryOnModal] = useState(false);
+  const [resultFile, setResultFile] = useState<File | null>(null);
+
+  const [file, setFile] = useState<File | null>(null);
+
 
   const API_URL = "https://www.ailabapi.com/api/portrait/editing/try-on-clothes-pro";
   const RESULT_URL = "https://www.ailabapi.com/api/common/query-async-task-result";
-  const API_KEY = "YEm7PrJOfa4BQ0qifUCAv9orIuqc4scxN0WphbulPSnOmZBVl5wD2ytWezyRk8Hs";
+  const API_KEY = "your-api";
 
   console.log("내 상태", user);
   console.log("모델 이미지",modelImg);
 
-  const handleTryOn = async () => {
+
+  // S3 URL → File 변환
+  const fetchImageAsFile = async (): Promise<File | null> => {
+    if (!modelImg) return null;
+
     try {
-      if (!modelImg) {
-      console.log("내 상태", user);
-      console.log("모델 이미지",modelImg);
-      alert("사용자 이미지가 없습니다.");
-      return;
+      const response = await fetch(modelImg, { method: "GET" });
+      if (!response.ok) throw new Error("이미지 다운로드 실패");
+
+      const blob = await response.blob();
+      const type = blob.type.startsWith("image/") ? blob.type : "image/png";
+      const downloadedFile = new File([blob], "model.png", { type });
+
+      setFile(downloadedFile); // 상태에도 저장
+      return downloadedFile;   // 👉 바로 리턴
+    } catch (err) {
+      console.error("이미지 다운로드 에러:", err);
+      return null;
+    }
+  };
+
+  console.log("추천 데이터", recommendations)
+
+  const handleTryOn = async (personFile:File) => {
+    try {
+      if (!personFile) {
+        alert("사용자 이미지가 없습니다.");
+        return;
       }
-      
+
       setLoading(true);
 
-      // modelImg 텍스트 -> file로 변환
-      const response = await fetch(modelImg);
-      if (!response.ok) {
-        throw new Error("이미지를 가져올 수 없습니다. (CORS 문제일 수 있음)");
-      }
-      const blob = await response.blob();
-      const personFile = new File([blob], "person.jpg", {type:blob.type});
-
-      // 테스트용 코드 삭제 예정
       const topFile = await urlToFile(top1, "top.png");
       let bottomFile: File | null = null;
       if (bottom1) {
         bottomFile = await urlToFile(bottom1, "bottom.png");
       }
 
-
-      console.log("내 상태", user);
-      console.log("모델 이미지",modelImg);
-      console.log("모델 사진", personFile)
-
       const formData = new FormData();
       formData.append("task_type", "async");
-      formData.append("person_image", personFile); 
-      // 차후 props 넘어오면 재설정진행
+      formData.append("person_image", personFile);
       formData.append("top_garment", topFile);
-      if (bottom1) {
+      if (bottomFile) {
         formData.append("bottom_garment", bottomFile);
       }
       formData.append("resolution", "-1");
       formData.append("restore_face", "true");
+
       for (const [key, value] of formData.entries()) {
         console.log(key, value);
       }
@@ -140,6 +152,20 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
       if (resultImg) {
         setTryOnUrl(resultImg);
         setShowTryOnModal(true); // 🔥 결과 모달 열기
+
+        // ✅ URL → File 변환해서 state에 저장
+        try {
+          const res = await fetch(resultImg);
+          const blob = await res.blob();
+          const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
+          const file = new File([blob], "result.jpg", { type });
+          setResultFile(file);
+
+          console.log("최종 결과 File 변환 완료:", file);
+        } catch (err) {
+          console.error("결과 URL → File 변환 실패:", err);
+        }
+
       } else {
         alert("결과를 가져올 수 없습니다.");
       }
@@ -151,11 +177,11 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
     }
   };
 
-  const tryOnModal = () => {
-    setShowTryOnModal(true);
-  };
 
-  const getItemImage = (category: string, item: string) => {
+  const getItemImage = (category: string, item: string, imageBase64?: string) => {
+    if (imageBase64) {
+      return `data:image/jpeg;base64,${imageBase64}`;
+    }
     const imageMap: { [key: string]: string } = {
       '상의': top1,
       '하의': bottom1,
@@ -350,7 +376,12 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                     {/* 버튼 그룹 */}
                     <div style={{ display: "flex", gap: "8px" }}>
                       <button
-                        onClick={handleTryOn}
+                        onClick={async () => {
+                          const personFile = await fetchImageAsFile();
+                          if (personFile) {
+                            await handleTryOn(personFile);
+                          }
+                        }}
                         disabled={loading}
                         style={{
                           padding: "4px 8px",
@@ -365,7 +396,6 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                         {loading ? "합성 중..." : "미리보기"}
                       </button>
                       <button
-                        onClick = {tryOnModal}
                         style={{
                           padding: "4px 8px",
                           backgroundColor: "#10b981",
@@ -379,8 +409,11 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                         장바구니
                       </button>
                       {/* 🔥 TryOnModal 단순 호출 */}
-                      {showTryOnModal && (
-                        <TryOnModal onClose={() => setShowTryOnModal(false)} />
+                      {showTryOnModal && !tryOnUrl && (
+                        <TryOnModal
+                          imageUrl=""
+                          onClose={() => setShowTryOnModal(false)}
+                        />
                       )}
                     </div>
                   </div>
@@ -448,7 +481,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                           }}
                         >
                           <img
-                            src={getItemImage(item.category, item.item)}
+                            src={getItemImage(item.category, item.item, item.imageBase64)}
                             alt={item.item}
                             style={{
                               width: "100%",
@@ -475,6 +508,37 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                       </div>
                     ))}
                   </div>
+                  <div>
+                    <h3>
+                      스타일링 팁
+                    </h3>
+                    <p
+                      style={{
+                        fontSize: "14px",
+                        color: "#6b7280",
+                        marginBottom: "16px",
+                        lineHeight: "1.5",
+                        margin: "0 0 16px 0",
+                      }}
+                    >
+                      {recommendation.styling_tips}
+                    </p>
+                    <h3>
+                      TPO 적합성
+                    </h3>
+                    <p
+                      style={{
+                        fontSize: "14px",
+                        color: "#6b7280",
+                        marginBottom: "16px",
+                        lineHeight: "1.5",
+                        margin: "0 0 16px 0",
+                      }}
+                    >
+                      {recommendation.tpo_reason}
+                    </p>
+                  </div>
+
                 </div>
               ))
             ) : (

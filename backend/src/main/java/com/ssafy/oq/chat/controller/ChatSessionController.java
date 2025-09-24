@@ -40,15 +40,25 @@ public class ChatSessionController {
             @ApiResponse(responseCode = "401", description = "인증 실패")
     })
     @GetMapping
-    public ResponseEntity<List<ChatSession>> getChatSessionList(
+    public ResponseEntity<List<ChatSessionResponseDto>> getChatSessionList(
             @Parameter(hidden = true) @AuthenticationPrincipal User user) {
 
         log.info("채팅 세션 목록 조회 요청: userId={}", user.getUserId());
 
         try {
             List<ChatSession> chatSessions = chatSessionService.getChatSessionList(user);
-            log.info("채팅 세션 목록 조회 성공: userId={}, count={}", user.getUserId(), chatSessions.size());
-            return ResponseEntity.ok(chatSessions);
+            List<ChatSessionResponseDto> responseDtos = chatSessions.stream()
+                .map(session -> ChatSessionResponseDto.builder()
+                    .chatSessionId(session.getChatSessionId())
+                    .userId(session.getUser().getUserId())
+                    .chatSessionTitle(session.getSessionTitle())
+                    .isActive(session.getIsActive())
+                    .createdAt(session.getCreatedAt())
+                    .updatedAt(session.getUpdatedAt())
+                    .build())
+                .toList();
+            log.info("채팅 세션 목록 조회 성공: userId={}, count={}", user.getUserId(), responseDtos.size());
+            return ResponseEntity.ok(responseDtos);
         } catch (Exception e) {
             log.error("채팅 세션 목록 조회 실패: userId={}", user.getUserId(), e);
             return ResponseEntity.internalServerError().build();

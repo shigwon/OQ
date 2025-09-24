@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import OQ_Logo from '../assets/logos/OQ_Logo_2.png';
+import OQ_Logo from '../assets/logos/OQ_Logo_white.png';
 import LoginImage from '../assets/source/로그인이미지.png';
 
 // CSS for consistent styling with login/signup pages
@@ -16,32 +16,14 @@ const styles = `
   .reset-password-form-section {
     width: 50%;
     display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 20px;
-  }
-
-  .reset-password-form-card {
-    width: 100%;
-    max-width: 400px;
-    display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    padding: 30px 25px;
-    background-color: #ffffff;
-    border-radius: 20px;
-    box-shadow: 0 3px 15px rgba(0, 0, 0, 0.1);
-    max-height: 90vh;
-    overflow-y: auto;
-    /* Hide scrollbar */
-    scrollbar-width: none; /* Firefox */
-    -ms-overflow-style: none;  /* Internet Explorer 10+ */
+    padding: 60px 80px;
+    height: 100vh;
+    background-color: #023534;
   }
 
-  .reset-password-form-card::-webkit-scrollbar { /* WebKit */
-    display: none;
-  }
 
   .reset-password-image-section {
     width: 50%;
@@ -51,28 +33,27 @@ const styles = `
     background-repeat: no-repeat;
     position: relative;
     height: 100vh;
-    margin-left: 10px;
   }
 
   @media (max-width: 768px) {
     .reset-password-container {
       flex-direction: column;
+      background-color: #050635;
     }
 
     .reset-password-form-section {
       width: 100%;
       order: 2;
+      padding: 40px 20px;
+      height: auto;
+      min-height: calc(100vh - 250px);
     }
 
     .reset-password-image-section {
       width: 100%;
-      height: 300px;
+      height: 250px;
       order: 1;
-      margin: 0 0 20px 0;
-    }
-
-    .reset-password-form-card {
-      max-height: none;
+      margin: 0;
     }
   }
 `;
@@ -101,6 +82,9 @@ const ResetPasswordPage: React.FC = () => {
   const [showVerificationInput, setShowVerificationInput] = useState(false);
   const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [showPasswordFields, setShowPasswordFields] = useState(false);
+  const [isEmailSending, setIsEmailSending] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
+  const [timeRemaining, setTimeRemaining] = useState(0);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -117,15 +101,17 @@ const ResetPasswordPage: React.FC = () => {
       return;
     }
 
-    setIsLoading(true);
+    setIsEmailSending(true);
     try {
       await axios.post(`${import.meta.env.VITE_API_BASE_URL}/api/users/email/send?email=${formData.email}&type=RESET_PASSWORD`, null);
       setShowVerificationInput(true);
+      setEmailSent(true);
       setError('');
     } catch (error: any) {
       setError(error.response?.data?.message || '이메일 발송에 실패했습니다.');
+      setEmailSent(false);
     } finally {
-      setIsLoading(false);
+      setIsEmailSending(false);
     }
   };
 
@@ -194,41 +180,95 @@ const ResetPasswordPage: React.FC = () => {
     }
   };
 
+  // 타이머 관리
+  useEffect(() => {
+    let interval: ReturnType<typeof setInterval>;
+    if (timeRemaining > 0) {
+      interval = setInterval(() => {
+        setTimeRemaining((prev) => {
+          if (prev <= 1) {
+            setShowVerificationInput(false);
+            setEmailSent(false);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [timeRemaining]);
+
+  // 시간 포맷 함수 (분:초)
+  const formatTime = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+  };
+
   return (
     <div className="reset-password-container">
       {/* 왼쪽 폼 섹션 */}
       <div className="reset-password-form-section">
-        {/* 비밀번호 찾기 카드 */}
-        <div className="reset-password-form-card">
-          {/* 로고 영역 */}
-          <div style={{ textAlign: 'center', marginBottom: '30px', flexShrink: 0 }}>
-            <div style={{
-              width: '80px',
-              height: '60px',
-              background: '#ffffff',
-              borderRadius: '12px',
-              margin: '0 auto 15px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)'
-            }}>
-              <img src={OQ_Logo} alt="OQ Logo" style={{ width: '55px', height: '40px' }} />
-            </div>
+        {/* 뒤로가기 버튼 */}
+        <button
+          onClick={() => navigate(-1)}
+          style={{
+            position: 'absolute',
+            top: '30px',
+            left: '30px',
+            width: '40px',
+            height: '40px',
+            backgroundColor: 'rgba(255, 255, 255, 0.1)',
+            border: '1px solid rgba(255, 255, 255, 0.2)',
+            borderRadius: '8px',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            transition: 'all 0.2s',
+            color: '#ffffff',
+            fontSize: '20px'
+          }}
+          onMouseOver={(e) => {
+            (e.target as HTMLElement).style.backgroundColor = 'rgba(255, 255, 255, 0.2)';
+            (e.target as HTMLElement).style.borderColor = 'rgba(255, 255, 255, 0.3)';
+          }}
+          onMouseOut={(e) => {
+            (e.target as HTMLElement).style.backgroundColor = 'rgba(255, 255, 255, 0.1)';
+            (e.target as HTMLElement).style.borderColor = 'rgba(255, 255, 255, 0.2)';
+          }}
+        >
+          ←
+        </button>
 
-            <p style={{
-              color: '#6b7280',
-              fontSize: '14px',
-              margin: 0,
-              fontWeight: '500',
-              wordBreak: 'keep-all',
-              whiteSpace: 'nowrap'
-            }}>
-              Reset Your Password
-            </p>
+        {/* 로고 영역 */}
+        <div style={{ textAlign: 'center', marginBottom: '50px' }}>
+          <div style={{
+            width: '280px',
+            height: '100px',
+            margin: '0 auto 35px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: '20px',
+            backdropFilter: 'blur(10px)',
+            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)'
+          }}>
+            <img src={OQ_Logo} alt="OQ Logo" style={{ width: '300px', height: 'auto' }} />
           </div>
 
-          <form style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%', flex: 1 }}>
+          <p style={{
+            color: 'rgba(255, 255, 255, 0.7)',
+            fontSize: '16px',
+            margin: 0,
+            fontWeight: '400',
+            letterSpacing: '0.3px'
+          }}>
+            Reset Your Password
+          </p>
+        </div>
+
+        <form style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', maxWidth: '360px' }}>
             {/* 아이디 입력 */}
             <input
               type="text"
@@ -239,22 +279,22 @@ const ResetPasswordPage: React.FC = () => {
               placeholder="아이디"
               style={{
                 width: '100%',
-                padding: '12px 16px',
+                padding: '14px 18px',
                 border: '2px solid #e5e7eb',
-                borderRadius: '10px',
-                fontSize: '14px',
+                borderRadius: '5px',
+                fontSize: '15px',
                 backgroundColor: isEmailVerified ? '#f9fafb' : '#ffffff',
                 outline: 'none',
                 transition: 'border-color 0.2s, box-shadow 0.2s'
               }}
               onFocus={(e) => {
                 if (!isEmailVerified) {
-                  (e.target as HTMLElement).style.borderColor = '#2563eb';
-                  (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                  (e.target as HTMLElement).style.borderColor = '#10b981';
+                  (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
                 }
               }}
               onBlur={(e) => {
-                (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                (e.target as HTMLElement).style.borderColor = '#e5e7eb';
                 (e.target as HTMLElement).style.boxShadow = 'none';
               }}
             />
@@ -269,22 +309,22 @@ const ResetPasswordPage: React.FC = () => {
               placeholder="이름"
               style={{
                 width: '100%',
-                padding: '12px 16px',
+                padding: '14px 18px',
                 border: '2px solid #e5e7eb',
-                borderRadius: '10px',
-                fontSize: '14px',
+                borderRadius: '5px',
+                fontSize: '15px',
                 backgroundColor: isEmailVerified ? '#f9fafb' : '#ffffff',
                 outline: 'none',
                 transition: 'border-color 0.2s, box-shadow 0.2s'
               }}
               onFocus={(e) => {
                 if (!isEmailVerified) {
-                  (e.target as HTMLElement).style.borderColor = '#2563eb';
-                  (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                  (e.target as HTMLElement).style.borderColor = '#10b981';
+                  (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
                 }
               }}
               onBlur={(e) => {
-                (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                (e.target as HTMLElement).style.borderColor = '#e5e7eb';
                 (e.target as HTMLElement).style.boxShadow = 'none';
               }}
             />
@@ -300,48 +340,61 @@ const ResetPasswordPage: React.FC = () => {
                 placeholder="이메일"
                 style={{
                   flex: 1,
-                  padding: '12px 16px',
+                  padding: '14px 18px',
                   border: '2px solid #e5e7eb',
-                  borderRadius: '10px',
-                  fontSize: '14px',
+                  borderRadius: '5px',
+                  fontSize: '15px',
                   backgroundColor: isEmailVerified ? '#f9fafb' : '#ffffff',
                   outline: 'none',
                   transition: 'border-color 0.2s, box-shadow 0.2s'
                 }}
                 onFocus={(e) => {
                   if (!isEmailVerified) {
-                    (e.target as HTMLElement).style.borderColor = '#2563eb';
-                    (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                    (e.target as HTMLElement).style.borderColor = '#10b981';
+                    (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
                   }
                 }}
                 onBlur={(e) => {
-                  (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                  (e.target as HTMLElement).style.borderColor = '#e5e7eb';
                   (e.target as HTMLElement).style.boxShadow = 'none';
                 }}
               />
               <button
                 type="button"
                 onClick={sendVerificationCode}
-                disabled={isLoading || !formData.loginId || !formData.name || !formData.email || isEmailVerified}
+                disabled={isEmailSending || !formData.loginId || !formData.name || !formData.email || isEmailVerified}
                 style={{
-                  padding: '12px 16px',
-                  fontSize: '12px',
+                  padding: '14px 18px',
+                  fontSize: '13px',
                   fontWeight: '600',
                   color: 'white',
-                  backgroundColor: isEmailVerified ? '#10b981' : '#1f2937',
+                  backgroundColor: isEmailVerified ? '#10b981' : (isEmailSending ? '#9ca3af' : 'rgba(16, 185, 129, 0.5)'),
                   border: 'none',
-                  borderRadius: '10px',
-                  cursor: isEmailVerified || !formData.email ? 'not-allowed' : 'pointer',
-                  opacity: isEmailVerified || !formData.email ? 0.6 : 1,
-                  transition: 'background-color 0.2s'
+                  borderRadius: '8px',
+                  cursor: isEmailSending || isEmailVerified || !formData.email ? 'not-allowed' : 'pointer',
+                  opacity: isEmailSending || isEmailVerified || !formData.email ? 0.6 : 1,
+                  transition: 'background-color 0.2s',
+                  backdropFilter: 'blur(10px)',
+                  minWidth: '90px'
+                }}
+                onMouseOver={(e) => {
+                  if (!isEmailVerified && !isEmailSending && formData.email) {
+                    (e.target as HTMLElement).style.backgroundColor = 'rgba(5, 150, 105, 0.5)';
+                  }
+                }}
+                onMouseOut={(e) => {
+                  if (!isEmailVerified && !isEmailSending && formData.email) {
+                    (e.target as HTMLElement).style.backgroundColor = 'rgba(16, 185, 129, 0.5)';
+                  }
                 }}
               >
-                {isEmailVerified ? '인증 완료' : isLoading ? '발송 중...' : '이메일 인증'}
+                {isEmailVerified ? '인증 완료' : (isEmailSending ? '발송 중...' : (emailSent ? '재전송' : '이메일 인증'))}
               </button>
             </div>
 
             {showVerificationInput && !isEmailVerified && (
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                 <input
                   type="text"
                   name="verificationCode"
@@ -351,20 +404,20 @@ const ResetPasswordPage: React.FC = () => {
                   maxLength={6}
                   style={{
                     flex: 1,
-                    padding: '12px 16px',
+                    padding: '14px 18px',
                     border: '2px solid #e5e7eb',
-                    borderRadius: '10px',
-                    fontSize: '14px',
+                    borderRadius: '5px',
+                    fontSize: '15px',
                     backgroundColor: '#ffffff',
                     outline: 'none',
                     transition: 'border-color 0.2s, box-shadow 0.2s'
                   }}
                   onFocus={(e) => {
-                    (e.target as HTMLElement).style.borderColor = '#2563eb';
-                    (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+                    (e.target as HTMLElement).style.borderColor = '#10b981';
+                    (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
                   }}
                   onBlur={(e) => {
-                    (e.target as HTMLElement).style.borderColor = '#d1d5db';
+                    (e.target as HTMLElement).style.borderColor = '#e5e7eb';
                     (e.target as HTMLElement).style.boxShadow = 'none';
                   }}
                 />
@@ -373,21 +426,45 @@ const ResetPasswordPage: React.FC = () => {
                   onClick={verifyCode}
                   disabled={!formData.verificationCode}
                   style={{
-                    padding: '12px 16px',
-                    fontSize: '12px',
+                    padding: '14px 18px',
+                    fontSize: '13px',
                     fontWeight: '600',
                     color: 'white',
-                    backgroundColor: '#10b981',
+                    backgroundColor: 'rgba(16, 185, 129, 0.5)',
                     border: 'none',
-                    borderRadius: '10px',
+                    borderRadius: '8px',
                     cursor: formData.verificationCode ? 'pointer' : 'not-allowed',
                     opacity: formData.verificationCode ? 1 : 0.6,
-                    transition: 'background-color 0.2s'
+                    transition: 'background-color 0.2s',
+                    backdropFilter: 'blur(10px)'
+                  }}
+                  onMouseOver={(e) => {
+                    if (formData.verificationCode) {
+                      (e.target as HTMLElement).style.backgroundColor = 'rgba(5, 150, 105, 0.5)';
+                    }
+                  }}
+                  onMouseOut={(e) => {
+                    if (formData.verificationCode) {
+                      (e.target as HTMLElement).style.backgroundColor = 'rgba(16, 185, 129, 0.5)';
+                    }
                   }}
                 >
                   인증
                 </button>
-              </div>
+                </div>
+
+                {/* 타이머 표시 */}
+                {timeRemaining > 0 && (
+                  <div style={{
+                    fontSize: '12px',
+                    color: timeRemaining <= 60 ? '#dc2626' : '#6b7280',
+                    textAlign: 'center',
+                    marginTop: '4px'
+                  }}>
+                    남은 시간: {formatTime(timeRemaining)}
+                  </div>
+                )}
+              </>
             )}
 
             {showPasswordFields && (
@@ -481,63 +558,42 @@ const ResetPasswordPage: React.FC = () => {
               </div>
             )}
 
-            <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
-              <button
-                type="button"
-                onClick={() => navigate('/login')}
-                style={{
-                  flex: 1,
-                  padding: '12px',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  borderRadius: '10px',
-                  border: '2px solid #e5e7eb',
-                  color: '#6b7280',
-                  backgroundColor: '#ffffff',
-                  cursor: 'pointer',
-                  transition: 'background-color 0.2s, transform 0.2s'
-                }}
-                onMouseOver={(e) => {
-                  (e.target as HTMLElement).style.backgroundColor = '#f9fafb';
-                }}
-                onMouseOut={(e) => {
-                  (e.target as HTMLElement).style.backgroundColor = '#ffffff';
-                }}
-              >
-                취소
-              </button>
-              <button
-                type="button"
-                onClick={resetPassword}
-                disabled={isLoading || !showPasswordFields || !formData.newPassword || !formData.confirmPassword}
-                style={{
-                  flex: 1,
-                  padding: '12px',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  borderRadius: '10px',
-                  border: 'none',
-                  color: 'white',
-                  backgroundColor: isLoading || !showPasswordFields || !formData.newPassword || !formData.confirmPassword ? '#9ca3af' : '#1f2937',
-                  cursor: isLoading || !showPasswordFields || !formData.newPassword || !formData.confirmPassword ? 'not-allowed' : 'pointer',
-                  transition: 'background-color 0.2s, transform 0.2s'
-                }}
-                onMouseOver={(e) => {
-                  if (!isLoading && showPasswordFields && formData.newPassword && formData.confirmPassword) {
-                    (e.target as HTMLElement).style.backgroundColor = '#111827';
-                  }
-                }}
-                onMouseOut={(e) => {
-                  if (!isLoading && showPasswordFields && formData.newPassword && formData.confirmPassword) {
-                    (e.target as HTMLElement).style.backgroundColor = '#1f2937';
-                  }
-                }}
-              >
-                {isLoading ? '초기화 중...' : '비밀번호 초기화'}
-              </button>
-            </div>
-          </form>
-        </div>
+            <button
+              type="button"
+              onClick={resetPassword}
+              disabled={isLoading || !showPasswordFields || !formData.newPassword || !formData.confirmPassword}
+              style={{
+                width: '100%',
+                padding: '16px',
+                backgroundColor: isLoading || !showPasswordFields || !formData.newPassword || !formData.confirmPassword ? '#9ca3af' : 'rgba(16, 185, 129, 0.5)',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '8px',
+                fontSize: '16px',
+                fontWeight: '600',
+                cursor: isLoading || !showPasswordFields || !formData.newPassword || !formData.confirmPassword ? 'not-allowed' : 'pointer',
+                transition: 'background-color 0.2s, transform 0.2s, box-shadow 0.2s',
+                boxShadow: '0 4px 14px rgba(16, 185, 129, 0.3)',
+                backdropFilter: 'blur(10px)'
+              }}
+              onMouseOver={(e) => {
+                if (!isLoading && showPasswordFields && formData.newPassword && formData.confirmPassword) {
+                  (e.target as HTMLElement).style.backgroundColor = 'rgba(5, 150, 105, 0.5)';
+                  (e.target as HTMLElement).style.transform = 'translateY(-2px)';
+                  (e.target as HTMLElement).style.boxShadow = '0 6px 20px rgba(16, 185, 129, 0.4)';
+                }
+              }}
+              onMouseOut={(e) => {
+                if (!isLoading && showPasswordFields && formData.newPassword && formData.confirmPassword) {
+                  (e.target as HTMLElement).style.backgroundColor = 'rgba(16, 185, 129, 0.5)';
+                  (e.target as HTMLElement).style.transform = 'translateY(0)';
+                  (e.target as HTMLElement).style.boxShadow = '0 4px 14px rgba(16, 185, 129, 0.3)';
+                }
+              }}
+            >
+              {isLoading ? '초기화 중...' : '비밀번호 초기화'}
+            </button>
+        </form>
       </div>
 
       {/* 오른쪽 이미지 섹션 */}

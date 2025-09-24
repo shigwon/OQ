@@ -4,6 +4,7 @@ import './App.css'
 
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import useAuthStore from './stores/authStore';
+import { initCursorTrail, cleanupCursorTrail } from './utils/cursorTrail';
 import Signup from './pages/Signup';
 import SurveyPage from './pages/SurveyPage';
 import Landing from './pages/LandingPage';
@@ -17,6 +18,11 @@ import EditUserInfoPage from './pages/EditUserInfoPage';
 import AdminPage from './pages/AdminPage';
 import ChatPage from './pages/ChatPage';
 import SelectModel from './pages/SelecteModel';
+import CommunityPage from './pages/CommunityPage';
+import CommunityPostDetailPage from './pages/CommunityPostDetailPage';
+import CreateCommunityPostPage from './pages/CreateCommunityPostPage';
+
+import TryOnPage from './pages/TryOnPage';
 
 function AppContent() {
   const location = useLocation();
@@ -47,6 +53,15 @@ function AppContent() {
     initializeFromToken();
   }, [initializeFromToken]);
 
+  // 커서 트레일 효과 초기화
+  useEffect(() => {
+    initCursorTrail();
+
+    return () => {
+      cleanupCursorTrail();
+    };
+  }, []);
+
   return (
     <div className="min-h-screen bg-white dark:bg-dark-bg text-black dark:text-white transition-colors duration-200">
       <Routes>
@@ -62,6 +77,12 @@ function AppContent() {
         <Route path="/admin" element={<AdminPage />}/>
         <Route path="/chat" element={<ChatPage />}/>
         <Route path="/select-model" element={<SelectModel />}/>
+        <Route path="/tryon" element={<TryOnPage />}/>
+
+        <Route path="/community" element={<CommunityPage />}/>
+        <Route path="/community/post/:postId" element={<CommunityPostDetailPage />}/>
+        <Route path="/community/create" element={<CreateCommunityPostPage />}/>
+
       </Routes>
 
     </div>
