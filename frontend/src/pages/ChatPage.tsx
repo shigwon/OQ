@@ -224,24 +224,27 @@ function ChatPage() {
   };
 
   const processMessageForDisplay = (message: string): string => {
-    return message
-      // 1. 먼저 완전한 ** 패턴들을 임시로 마킹
-      .replace(/\*\*([^*\n]+)\*\*/g, '||BOLD_START||$1||BOLD_END||')
-      // 2. 남은 고립된 ** 모두 제거
+    let processed = message;
+
+    processed = processed
+      .replace(/TPO 기반 맞춤 추천[\s\S]*?추천 코디:/gi, '<strong>추천 코디:</strong>')
+      .replace(/TPO 분석 결과:[\s\S]*?(?=\d+\.|\n\n|$)/gi, '')
+      .replace(/사용자 선호도:[\s\S]*?(?=\d+\.|\n\n|$)/gi, '')
+      .replace(/구성 아이템:[\s\S]*?(?=스타일링 팁|TPO 적합성|---|\d+\.|$)/gi, '');
+
+    processed = processed
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong class="text-white">$1</strong>')
       .replace(/\*\*/g, '')
-      // 3. 특정 패턴들 추가 볼드 처리
-      .replace(/(사용자 선호도|구성 아이템|스타일링 팁|TPO 적합성|피드백 안내):/g, '<strong>$1:</strong>')
-      .replace(/(TPO 기반 맞춤 추천|추천 코디)/g, '<strong>$1</strong>')
-      // 4. 임시 마킹을 실제 HTML로 변환
-      .replace(/\|\|BOLD_START\|\|(.*?)\|\|BOLD_END\|\|/g, '<strong>$1</strong>')
-      // 5. 줄바꿈 처리 개선
-      .replace(/\\n/g, '<br>')     // 이스케이프된 \n 처리
-      .replace(/\r\n/g, '<br>')    // Windows 줄바꿈
-      .replace(/\n/g, '<br>')      // Unix 줄바꿈
-      .replace(/\r/g, '<br>')      // Mac 줄바꿈
-      // 6. 연속된 <br> 정리 및 섹션 구분
-      .replace(/(<br\s*\/?>\s*){3,}/g, '<br><br>')  // 3개 이상 → 2개로
-      .replace(/(<br\s*\/?>\s*){2}/g, '<br><br>');  // 일관된 형태로 정규화
+      .replace(/(스타일링 팁|TPO 적합성|피드백 안내):/g, '<strong class="text-white">$1:</strong>')
+      .replace(/(추천 코디)/g, '<strong class="text-white">$1</strong>')
+      .replace(/\\n/g, '<br>')
+      .replace(/\r\n/g, '<br>')
+      .replace(/\n/g, '<br>')
+      .replace(/\r/g, '<br>')
+      .replace(/(<br\s*\/?>\s*){3,}/g, '<br><br>')
+      .replace(/(<br\s*\/?>\s*){2}/g, '<br><br>');
+
+    return processed;
   };
 
   const isClothingRecommendation = (message: string): boolean => {
@@ -280,8 +283,8 @@ function ChatPage() {
             console.log('추천 세트:', rec.setNumber, 'topItem:', topItem, 'bottomItem:', bottomItem);
 
             return {
-              title: `추천 ${rec.setNumber || index + 1}`,
-              description: `세트 ${rec.setNumber || index + 1}`,
+              title: rec.title || `추천 ${rec.setNumber || index + 1}`,
+              description: rec.description || `세트 ${rec.setNumber || index + 1}`,
               items: [
                 topItem && {
                   category: "상의",
@@ -298,8 +301,8 @@ function ChatPage() {
                   imageBase64: bottomItem.imageBase64
                 }
               ].filter(Boolean),
-              styling_tips: "",
-              tpo_reason: ""
+              styling_tips: rec.stylingTips || "",
+              tpo_reason: rec.tpoReason || ""
             };
           });
 
@@ -496,12 +499,6 @@ function ChatPage() {
                   )
                 );
 
-                // 🟢 여기서 통합 파싱 함수 사용
-                const parsedList = parseRecommendations(finalMessage);
-                if (parsedList.length > 0) {
-                  setRecommendations(parsedList);
-                  setIsModalOpen(true);
-                }
 
                 setIsLoading(false);
                 setTimeout(() => {
