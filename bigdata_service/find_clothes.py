@@ -33,18 +33,16 @@ def _find_single_item(df, criteria):
     )
 
     # 2. 결과가 없으면 재질(material) 조건을 제외하고 재검색 (폴백)
-    if result_df.count() == 0:
+    is_empty = result_df.limit(1).rdd.isEmpty()
+    if is_empty:
         result_df = df.filter(
             (col("category") == category_id) &
             (col("color") == color)
         )
 
     # 3. 최종 후보 중 랜덤으로 하나를 선택하여 경로 반환
-    if result_df.count() > 0:
-        final_row = result_df.orderBy(rand()).limit(1).first()
-        return final_row["image_path"] if final_row else None
-
-    return None # 최종적으로도 못 찾으면 None 반환
+    final_row = result_df.orderBy(rand()).limit(1).first()
+    return final_row["image_path"] if final_row else None
 
 def find_outfit_set(spark, top_criteria, bottom_criteria):
     """
