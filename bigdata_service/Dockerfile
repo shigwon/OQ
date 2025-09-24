@@ -4,6 +4,7 @@ FROM openjdk:8-jdk-slim
 # 2. 시스템 패키지 및 Python 설치
 RUN apt-get update && apt-get install -y \
     python3 python3-pip \
+    procps \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 RUN ln -s /usr/bin/python3 /usr/bin/python
