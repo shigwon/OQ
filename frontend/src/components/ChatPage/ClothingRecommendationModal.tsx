@@ -77,7 +77,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
     }
   };
 
-
+  console.log("추천 데이터", recommendations)
 
   const handleTryOn = async (personFile:File) => {
     try {
@@ -508,6 +508,37 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                       </div>
                     ))}
                   </div>
+                  <div>
+                    <h3>
+                      스타일링 팁
+                    </h3>
+                    <p
+                      style={{
+                        fontSize: "14px",
+                        color: "#6b7280",
+                        marginBottom: "16px",
+                        lineHeight: "1.5",
+                        margin: "0 0 16px 0",
+                      }}
+                    >
+                      {recommendation.styling_tips}
+                    </p>
+                    <h3>
+                      TPO 적합성
+                    </h3>
+                    <p
+                      style={{
+                        fontSize: "14px",
+                        color: "#6b7280",
+                        marginBottom: "16px",
+                        lineHeight: "1.5",
+                        margin: "0 0 16px 0",
+                      }}
+                    >
+                      {recommendation.tpo_reason}
+                    </p>
+                  </div>
+
                 </div>
               ))
             ) : (

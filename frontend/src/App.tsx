@@ -78,9 +78,11 @@ function AppContent() {
         <Route path="/chat" element={<ChatPage />}/>
         <Route path="/select-model" element={<SelectModel />}/>
         <Route path="/tryon" element={<TryOnPage />}/>
+
         <Route path="/community" element={<CommunityPage />}/>
         <Route path="/community/post/:postId" element={<CommunityPostDetailPage />}/>
         <Route path="/community/create" element={<CreateCommunityPostPage />}/>
+
       </Routes>
 
     </div>
