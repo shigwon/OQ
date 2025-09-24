@@ -28,3 +28,4 @@ pillow==10.0.0
 # 유틸리티
 typing-extensions==4.7.1
 gunicorn
+findspark
