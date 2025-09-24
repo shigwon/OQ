@@ -18,9 +18,8 @@ import result1 from '../assets/samples/result1.jpg';
 // 삭제요망
 
 // 마네킹 이미지들
-import femaleHeapGirl from '../assets/mannequins/female/heap girl.jpg';
-import maleModel from '../assets/mannequins/male/model_user-3_1757383469300_15cb9f01.jpg';
 import maleMannequin from '../assets/mannequins/male/man_mannequin.png';
+import femaleMannequin from '../assets/mannequins/female/woman_mannequin.png';
 
 interface StylePreferenceStatus {
   hasStylePreferences: boolean;
@@ -100,19 +99,13 @@ const MainPage = () => {
         {
             id: 1,
             name: '여성 마네킹',
-            image: femaleHeapGirl,
+            image: femaleMannequin,
             gender: 'female'
         },
         {
             id: 2,
             name: '남성 마네킹',
             image: maleMannequin,
-            gender: 'male'
-        },
-        {
-            id: 3,
-            name: '남성 모델',
-            image: maleModel,
             gender: 'male'
         }
     ];
@@ -428,9 +421,6 @@ const MainPage = () => {
                 URL.revokeObjectURL(localImageUrl);
                 setImageLoading(false);
 
-                // 페이지 새로고침으로 이미지 즉시 반영
-                window.location.reload();
-
                 setShowImageOptions(false);
             } else {
                 const errorText = await response.text();
@@ -500,9 +490,6 @@ const MainPage = () => {
                         userData.modelImg = imageUrlWithTimestamp;
                         localStorage.setItem('user', JSON.stringify(userData));
                     }
-
-                    // 페이지 새로고침으로 이미지 즉시 반영
-                    window.location.reload();
                 }
             } else {
                 console.error('마네킹 이미지 서버 업데이트 실패:', uploadResponse.status);
