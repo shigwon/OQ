@@ -29,8 +29,6 @@ services:
     networks:
       - oq-network
       - kafka-network
-    depends_on:
-      - kafka
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/swagger-ui.html"]
       interval: 5s
@@ -73,8 +71,6 @@ services:
     networks:
       - oq-network
       - kafka-network
-    depends_on:
-      - kafka
 
 volumes:
   frontend_dist:
