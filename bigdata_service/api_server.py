@@ -1,106 +1,75 @@
 # 1. 필요한 라이브러리들을 가져옵니다.
-import os
-import base64
-from flask import Flask, request, jsonify
-from pyspark.sql import SparkSession
-from find_clothes import find_multiple_images
+import os  # 파일 경로를 다루기 위해 사용합니다.
+import base64  # 이미지를 Base64로 인코딩하기 위해 사용합니다.
+from flask import Flask, request, jsonify  # Flask 웹 서버 기능을 사용합니다.
+from pyspark.sql import SparkSession  # Spark 세션을 사용하기 위해 필요합니다.
+from find_clothes import find_one_image  # 우리가 만든 Spark 검색 함수를 가져옵니다.
 
 # 2. Flask 애플리케이션과 Spark 세션을 초기화합니다.
 app = Flask(__name__)
 spark = SparkSession.builder.appName("ClothingAPI_SparkSession").getOrCreate()
-
 # 3. EC2 서버에 실제 이미지들이 저장된 기본 폴더 경로를 설정합니다.
 IMAGE_DIR = "/home/ubuntu/dataset/image"
 
-# 4. 여러 세트를 찾는 API 엔드포인트를 정의합니다.
-@app.route('/find-clothing-sets', methods=['POST'])
-def find_clothing_sets_api():
-    # 5. 요청 본문(body)에서 JSON 데이터를 가져옵니다.
+# 4. '/find-clothing' 라는 URL 경로에 대한 API 엔드포인트를 정의합니다.
+@app.route('/find-clothing', methods=['GET'])
+def find_clothing_api():
+    # 5. URL의 쿼리 파라미터(예: ?category=t-shirt)로부터 요청 값을 받습니다.
+    category_req = request.args.get('category')
+    color_req = request.args.get('color')
+    material_req = request.args.get('material')
+
+    # 필수 파라미터가 하나라도 누락된 경우, 400 에러를 반환합니다.
+    if not all([category_req, color_req, material_req]):
+        return jsonify({"error": "필수 파라미터가 누락되었습니다. (category, color, material)"}), 400
+
+    # 6. find_clothes.py의 함수를 호출하여 HDFS에서 이미지 정보를 검색합니다.
+    # 이 함수는 이제 경로와 카테고리가 담긴 딕셔너리를 반환합니다.
+    result_dict = find_one_image(
+        spark=spark,
+        category_name=category_req,
+        color=color_req,
+        fiber_composition=material_req
+    )
+
+    # 7. Spark 검색 결과에 'error' 키가 포함되어 있는지 확인합니다.
+    if "error" in result_dict:
+        # 에러가 있다면, 해당 에러 메시지를 담아 404 상태 코드로 반환합니다.
+        return jsonify(result_dict), 404
+
+    # 8. 성공적인 결과를 처리하여 이미지를 인코딩합니다.
     try:
-        data = request.get_json()
-        # 요청 형식에 맞춰 'outfit-sets' 키를 사용합니다.
-        sets_requests = data['outfit-sets']
+        # 검색 결과 딕셔너리에서 HDFS 경로와 카테고리 이름을 추출합니다.
+        hdfs_image_path = result_dict.get("path")
+        category_found = result_dict.get("category")
+
+        # 전체 HDFS 경로에서 순수한 파일 이름(예: 'image_001.jpg')을 추출합니다.
+        image_filename = os.path.basename(hdfs_image_path)
+
+        # 기본 경로, 카테고리 폴더명, 파일명을 조합하여 EC2 로컬의 최종 이미지 경로를 완성합니다.
+        # 예: /home/ubuntu/dataset/image/t-shirt/image_001.jpg
+        local_image_path = os.path.join(IMAGE_DIR, category_found, image_filename)
+
+        # 완성된 경로의 이미지 파일을 바이너리 읽기 모드('rb')로 엽니다.
+        with open(local_image_path, "rb") as image_file:
+            # 파일을 읽고 Base64로 인코딩한 후, 웹에서 사용 가능한 utf-8 문자열로 변환합니다.
+            encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
+
+    except FileNotFoundError:
+        # 만약 EC2 로컬 경로에 해당 파일이 없을 경우, 404 에러를 반환합니다.
+        return jsonify({"error": f"서버에서 이미지 파일을 찾을 수 없습니다: {local_image_path}"}), 404
     except Exception as e:
-        return jsonify({"error": f"잘못된 요청 형식입니다: {e}"}), 400
+        # 그 외 다른 예외가 발생했을 경우, 500 서버 에러를 반환합니다.
+        return jsonify({"error": f"이미지 처리 중 오류 발생: {str(e)}"}), 500
 
-    # 6. Spark 함수에 전달할 평탄화된 요청 리스트와, 원래 구조로 되돌릴 때 사용할 맵을 만듭니다.
-    flat_requests = []
-    request_map = {}
-    flat_idx = 0
-    for s in sets_requests:
-        set_index = s.get("set-index")
-        if set_index is None:
-            continue
+    # 9. 모든 과정이 성공하면, 파일명과 Base64로 인코딩된 이미지 문자열을 JSON 형태로 반환합니다.
+    return jsonify({
+        "filename": image_filename,
+        "image_base64": encoded_string
+    })
 
-        if 'top' in s:
-            flat_requests.append(s['top'])
-            request_map[flat_idx] = {"set_index": set_index, "type": "top"}
-            flat_idx += 1
-        if 'bottom' in s:
-            flat_requests.append(s['bottom'])
-            request_map[flat_idx] = {"set_index": set_index, "type": "bottom"}
-            flat_idx += 1
-
-    # 7. Spark 함수를 단 한 번 호출하여 모든 결과를 가져옵니다.
-    results = find_multiple_images(spark, flat_requests)
-
-    # 8. 최종 응답을 조립하기 위한 딕셔셔너리를 준비합니다.
-    response_sets_dict = {}
-
-    # 9. Spark 결과를 순회하며 각 이미지를 인코딩하고 최종 응답 구조에 맞게 채워넣습니다.
-    for row in results:
-        row_dict = row.asDict()
-        request_id = row_dict['request_id']
-
-        original_info = request_map[request_id]
-        original_request_data = flat_requests[request_id]
-
-        set_index = original_info['set_index']
-        item_type = original_info['type']
-
-        if set_index not in response_sets_dict:
-            response_sets_dict[set_index] = {"set-index": set_index}
-
-        try:
-            image_filename = os.path.basename(row_dict['image_path'])
-            category = original_request_data['category']
-            local_image_path = os.path.join(IMAGE_DIR, category, image_filename)
-
-            with open(local_image_path, "rb") as image_file:
-                encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
-
-            response_sets_dict[set_index][item_type] = {
-                "filename": image_filename,
-                "image_base64": encoded_string
-            }
-        except Exception as e:
-            print(f"이미지 처리 오류 ({local_image_path}): {e}")
-            response_sets_dict[set_index][item_type] = {"error": "이미지를 처리할 수 없습니다."}
-
-    # 10. 최종 응답 리스트를 생성하면서 키 순서를 명시적으로 지정합니다.
-
-    # 먼저 set-index를 기준으로 정렬된 중간 결과를 준비합니다.
-    sorted_sets_values = sorted(response_sets_dict.values(), key=lambda x: x.get('set-index', 0))
-
-    final_response_list = []
-    for s in sorted_sets_values:
-        # 새로운 딕셔너리를 원하는 순서대로 만듭니다.
-        ordered_set = {
-            "set-index": s.get("set-index")
-        }
-        # 'top' 키가 있는 경우에만 추가합니다.
-        if "top" in s:
-            ordered_set["top"] = s["top"]
-        # 'bottom' 키가 있는 경우에만 추가합니다.
-        if "bottom" in s:
-            ordered_set["bottom"] = s["bottom"]
-
-        final_response_list.append(ordered_set)
-
-    return jsonify({"outfit-sets-results": final_response_list})
-
-
-# 11. 이 파이썬 파일을 직접 실행했을 때만 Flask 서버를 구동합니다.
+# 10. 이 파이썬 파일을 직접 실행했을 때만 Flask 서버를 구동합니다.
 if __name__ == '__main__':
+    # host='0.0.0.0'는 EC2 외부에서도 접속 가능하게 합니다.
+    # use_reloader=False는 Spark 세션과의 충돌을 방지하는 중요한 설정입니다.
     app.run(host='0.0.0.0', port=5000, debug=True, use_reloader=False)
-
