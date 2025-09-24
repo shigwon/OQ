@@ -25,8 +25,12 @@ services:
       AWS_S3_BUCKET_NAME: ${AWS_S3_BUCKET_NAME}
       AWS_S3_MODEL_IMG_FOLDER: ${AWS_S3_MODEL_IMG_FOLDER}
       AWS_REGION: ${AWS_REGION:-ap-northeast-2}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: oq-kafka:29092
     networks:
       - oq-network
+      - kafka-network
+    depends_on:
+      - kafka
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/swagger-ui.html"]
       interval: 5s
@@ -48,30 +52,29 @@ services:
       - oq-network
 
 
-  ai:
+  ai-consumer:
     build:
       context: ../ai
-      dockerfile: Dockerfile
-    container_name: oq-ai
+      dockerfile: Dockerfile.consumer
+    container_name: oq-ai-consumer
     restart: unless-stopped
-    ports:
-      - "8000:8000"
     environment:
+      KAFKA_BOOTSTRAP_SERVERS: oq-kafka:29092
+      KAFKA_REQUEST_TOPIC: ai-request
+      KAFKA_RESPONSE_TOPIC: ai-response
+      KAFKA_CONSUMER_GROUP: ai-agent-group
+      MAX_CONCURRENT_REQUESTS: ${MAX_CONCURRENT_REQUESTS:-10}
       GMS_API_KEY: ${GMS_API_KEY}
-      AI_SERVER_HOST: ${AI_SERVER_HOST}
-      DB_HOST: ${DB_HOST}
-      DB_PORT: ${DB_PORT}
-      DB_URL: mysql://${DB_USERNAME}:${DB_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-oq_db}
-      DB_USERNAME: ${DB_USERNAME}
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE:-oq_db}
+      DB_USER: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
     networks:
       - oq-network
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/ai/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
+      - kafka-network
+    depends_on:
+      - kafka
 
 volumes:
   frontend_dist:
@@ -81,3 +84,6 @@ networks:
   oq-network:
     external: true
     name: oq-network
+  kafka-network:
+    external: true
+    name: kafka-network
