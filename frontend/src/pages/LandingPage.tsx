@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { useNavigate } from 'react-router-dom';
 import { useInView } from 'react-intersection-observer';
+import Header from '../components/layout/Header';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import {
   motion as motionNew,
@@ -197,6 +198,7 @@ const ScrollVelocity: React.FC<ScrollVelocityProps> = ({
 
 export const LandingPage = () => {
   const navigate = useNavigate();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   // Intersection Observer Hooks for sections (testimonial과 OQ Real 섹션용)
   const [testimonialRef, testimonialInView] = useInView({ threshold: 0.3, triggerOnce: true });
@@ -219,66 +221,12 @@ export const LandingPage = () => {
 
     return (
     <div className="flex flex-col min-h-screen items-center relative overflow-hidden" style={{ backgroundColor: '#023534' }}>
-      {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-transparent">
-        <div className="flex items-center justify-between px-8 py-6 max-w-7xl mx-auto">
-          {/* Logo */}
-          <div className="header__logo-wrap">
-            <a href="/" className="header__logo flex items-center" style={{ fontFamily: 'MapoFlowerIsland' }}>
-              
-              <span className="text-white text-2xl font-bold">OQ</span>
-            </a>
-          </div>
-
-          {/* Navigation */}
-          <div className="header__right">
-            <nav className="header__nav">
-              {/* Audio Control Button (DFY style) */}
-              
-
-              {/* Navigation Links */}
-              <ul className="flex space-x-8">
-                <li className="header__nav-item">
-                  <a 
-                    href="/main" 
-                    className="header__nav-lnk text-white hover:text-gray-300 transition-colors duration-300 font-medium tracking-wider"
-                    style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
-                  >
-                    MAIN
-                  </a>
-                </li>
-                <li className="header__nav-item">
-                  <a 
-                    href="/services" 
-                    className="header__nav-lnk text-white hover:text-gray-300 transition-colors duration-300 font-medium tracking-wider"
-                    style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
-                  >
-                    SERVICES
-                  </a>
-                </li>
-                <li className="header__nav-item">
-                  <a 
-                    href="/about" 
-                    className="header__nav-lnk text-white hover:text-gray-300 transition-colors duration-300 font-medium tracking-wider"
-                    style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
-                  >
-                    ABOUT
-                  </a>
-                </li>
-                  <li className="header__nav-item transform translate-y-[-10px] ">
-                    <button 
-                      onClick={() => navigate('/login')}
-                      className="header__nav-lnk text-white hover:text-black transition-all duration-300 font-medium tracking-wider border border-white px-4 py-2 rounded-full hover:bg-white"
-                      style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
-                    >
-                    LOGIN
-                  </button>
-                </li>
-              </ul>
-            </nav>
-          </div>
-        </div>
-      </header>
+      {/* Header Component */}
+      <Header 
+        onMenuToggle={() => setIsMenuOpen(!isMenuOpen)}
+        isMenuOpen={isMenuOpen}
+        showLoginButton={true}
+      />
 
       {/* Noise Effect */}
       <Noise 
@@ -614,7 +562,7 @@ export const LandingPage = () => {
             {/* Card 1 */}
             <div
               ref={card1Ref}
-              className={`flex flex-col max-w-[388px] w-[336px] h-[280px] items-start justify-between p-8 relative bg-white rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300
+              className={`flex flex-col max-w-[388px] w-[336px] h-[280px] items-start justify-between p-8 relative bg-amber-50 rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300
                 ${card1InView ? `${fadeIn} ${scaleIn}` : `${fadeOut} ${scaleOut}`}
               `}
             >
@@ -647,7 +595,7 @@ export const LandingPage = () => {
             {/* Card 2 */}
             <div
               ref={card2Ref}
-              className={`flex flex-col max-w-[388px] w-[336px] h-[280px] items-start justify-between p-8 relative bg-white rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300
+              className={`flex flex-col max-w-[388px] w-[336px] h-[280px] items-start justify-between p-8 relative bg-amber-50 rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300
                 ${card2InView ? `${fadeIn} ${scaleIn}` : `${fadeOut} ${scaleOut}`}
               `}
             >
@@ -679,7 +627,7 @@ export const LandingPage = () => {
             {/* Card 3 */}
             <div
               ref={card3Ref}
-              className={`flex flex-col max-w-[388px] w-[336px] h-[280px] items-start justify-between p-8 relative bg-white rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300
+              className={`flex flex-col max-w-[388px] w-[336px] h-[280px] items-start justify-between p-8 relative bg-amber-50 rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300
                 ${card3InView ? `${fadeIn} ${scaleIn}` : `${fadeOut} ${scaleOut}`}
               `}
             >
@@ -713,9 +661,25 @@ export const LandingPage = () => {
 
       {/* OQ is Real Section */}
       <div className="relative w-[1280px] h-[821px] bg-green">
+        <div
+          ref={oqRealRef}
+          className={`absolute top-[151px]  mt-[80px] left-[calc(50.00%_-_253px)] h-[186px] flex items-center justify-center text-amber-50 text-8xl tracking-[-0.64px] leading-[135.6px] text-center transition-all duration-1000
+            ${oqRealInView ? 'opacity-100 transform scale-100' : 'opacity-0 transform scale-95'}
+          `}
+          style={{
+            fontFamily: 'ReperipointOblique',
+            fontWeight: '200'
+          }}
+        >
+          THE CODE <br />
+          MEETS<br />
+          FASHION
+          
+        </div>
+
           <button 
             onClick={() => navigate('/login')}
-            className="absolute top-[111px] left-[calc(50.00%_-_562px)] w-[1124px] h-[187px] flex bg-amber-50 rounded-[999px] overflow-hidden hover:shadow-lg cursor-pointer group"
+            className="absolute top-[586px] left-[calc(50.00%_-_562px)] w-[1124px] h-[187px] flex bg-amber-50 rounded-[999px] overflow-hidden hover:shadow-lg cursor-pointer group"
             style={{
               position: 'relative',
               isolation: 'isolate'
@@ -754,16 +718,7 @@ export const LandingPage = () => {
           </p>
         </button>
 
-        <div
-          ref={oqRealRef}
-          className={`absolute top-[426px] left-[calc(50.00%_-_393px)] h-[186px] flex items-center justify-center [font-family:'Inter-Medium',Helvetica] font-medium text-amber-50 text-9xl tracking-[-0.64px] leading-[185.6px] whitespace-nowrap transition-all duration-1000
-            ${oqRealInView ? 'opacity-100 transform scale-100' : 'opacity-0 transform scale-95'}
-          `}
-        >
-          OQ&nbsp;&nbsp;&nbsp;&nbsp;is&nbsp;&nbsp;&nbsp;&nbsp;real
-        </div>
-
-        <div className="absolute top-[436px] left-[825px] w-[213px] h-[18px] flex gap-[41px]">
+        {/* <div className="absolute top-[436px] left-[825px] w-[213px] h-[18px] flex gap-[41px]">
           <div className="w-[18px] h-[18px] bg-amber-50 rounded-[9px] border border-solid border-[#33302e91]" />
 
           <div className="w-[18px] h-[18px] bg-amber-50 rounded-[9px] border border-solid border-[#33302e91]" />
@@ -771,7 +726,7 @@ export const LandingPage = () => {
           <div className="w-[18px] h-[18px] bg-amber-50 rounded-[9px] border border-solid border-[#33302e91]" />
 
           <div className="w-[18px] h-[18px] bg-amber-50 rounded-[9px] border border-solid border-[#33302e91]" />
-        </div>
+        </div> */}
 
         
       </div>
