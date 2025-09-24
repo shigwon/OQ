@@ -16,7 +16,7 @@ def find_one_image(spark, category_name, color, fiber_composition):
     """
     # 1. Parquet 데이터를 불러옵니다.
     # EC2 서버와 컨테이너가 host 네트워크를 공유하므로 localhost로 HDFS에 접근합니다.
-    processed_path = "hdfs://host.docker.internal:9000/user/ubuntu/processed_data"
+    processed_path = "hdfs://172.17.0.1:9000/user/ubuntu/processed_data"
 
     try:
         df = spark.read.parquet(processed_path)
