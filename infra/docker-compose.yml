@@ -25,7 +25,7 @@ services:
       AWS_S3_BUCKET_NAME: ${AWS_S3_BUCKET_NAME}
       AWS_S3_MODEL_IMG_FOLDER: ${AWS_S3_MODEL_IMG_FOLDER}
       AWS_REGION: ${AWS_REGION:-ap-northeast-2}
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: oq-kafka:29092
     networks:
       - oq-network
       - kafka-network
@@ -59,7 +59,7 @@ services:
     container_name: oq-ai-consumer
     restart: unless-stopped
     environment:
-      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_BOOTSTRAP_SERVERS: oq-kafka:29092
       KAFKA_REQUEST_TOPIC: ai-request
       KAFKA_RESPONSE_TOPIC: ai-response
       KAFKA_CONSUMER_GROUP: ai-agent-group
