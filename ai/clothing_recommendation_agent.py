@@ -1,6 +1,7 @@
 import os
 import sys
 import locale
+import random
 
 # UTF-8 인코딩 강제 설정
 os.environ['PYTHONIOENCODING'] = 'utf-8'
@@ -448,11 +449,12 @@ class ClothingRecommendationAgent:
 
     def _create_workflow(self):
         workflow = StateGraph(AgentState)
-        
+
         workflow.add_node("check_ambiguity", self.check_ambiguity)
         workflow.add_node("ask_clarification", self.ask_clarification)
         workflow.add_node("ask_confirmation", self.ask_confirmation)
         workflow.add_node("handle_irrelevant", self.handle_irrelevant)
+        workflow.add_node("handle_greeting", self.handle_greeting)
         workflow.add_node("check_confirmation", self.check_confirmation)
         workflow.add_node("check_selection", self.check_selection)
         workflow.add_node("process_selection", self.process_selection)
@@ -477,7 +479,8 @@ class ClothingRecommendationAgent:
                 "selection": "check_selection",
                 "feedback": "check_feedback",
                 "continue": "manage_history",
-                "irrelevant": "handle_irrelevant"
+                "irrelevant": "handle_irrelevant",
+                "greeting": "handle_greeting"
             }
         )
         
@@ -511,6 +514,7 @@ class ClothingRecommendationAgent:
         workflow.add_edge("ask_clarification", END)
         workflow.add_edge("ask_confirmation", END)
         workflow.add_edge("handle_irrelevant", END)
+        workflow.add_edge("handle_greeting", END)
         workflow.add_edge("process_selection", END)
         workflow.add_edge("process_feedback", "manage_history")
         workflow.add_edge("manage_history", "analyze_preferences")
@@ -527,6 +531,11 @@ class ClothingRecommendationAgent:
         send_stream = state.get("stream_callback")
 
         print(f"DEBUG - Route decision for: '{user_message}'")
+
+        # 인사말 검사를 가장 먼저 수행
+        if self._is_greeting(user_message):
+            print("DEBUG - Route: greeting")
+            return "greeting"
 
         # 다른 옷/다른 추천 요청인지 확인
         alternative_keywords = ["다른 옷", "다른 추천", "다른 코디", "다른 스타일", "다른거", "다른 것", "바꿔", "변경", "새로운 추천"]
@@ -1048,19 +1057,148 @@ class ClothingRecommendationAgent:
 
     def handle_irrelevant(self, state: AgentState) -> AgentState:
         """패션과 관련없는 질문에 대한 응답"""
-        irrelevant_response = """**어머, 손님! 그런 건 저희 매장에서 도와드릴 수 없어요**
+
+        # 다양한 예외처리 응답 템플릿들
+        irrelevant_responses = [
+            """**어머, 손님! 그런 건 저희 매장에서 도와드릴 수 없어요**
 
 저희는 **패션 전문점**이라서요! 이런 걸로 도와드릴 수 있답니다:
 
- **데이트, 면접, 파티** 등 상황별 옷 추천
- **스타일링 팁**과 **컬러 매칭** 조언
- **TPO에 맞는** 완벽한 코디 제안
+• **데이트, 면접, 파티** 등 상황별 옷 추천
+• **스타일링 팁**과 **컬러 매칭** 조언
+• **TPO에 맞는** 완벽한 코디 제안
 ✨ **체형별, 취향별** 맞춤 스타일링
 
 **옷 관련해서 뭐든지 편하게 말씀해주세요!**
-손님한테 딱 맞는 스타일로 코디해드릴게요"""
+손님한테 딱 맞는 스타일로 코디해드릴게요""",
+
+            """**아, 손님! 죄송하지만 그런 건 저희가 도와드리기 어려워요**
+
+저희는 **옷 코디 전문 매장**이거든요! 대신 이런 걸로 도와드릴 수 있어요:
+
+• **상황별 완벽한 코디** (데이트/면접/결혼식 등)
+• **개인 스타일 맞춤 추천**
+• **컬러 조합과 스타일링 노하우**
+• **트렌드 반영한 세련된 룩**
+
+**패션 관련해서라면 뭐든 물어보세요!**
+손님의 매력을 극대화할 코디를 제안해드릴게요""",
+
+            """**안타깝지만 그런 질문은 저희 분야가 아니네요**
+
+저희는 **스타일링 전문가**라서 이런 것들이 특기랍니다:
+
+• **TPO 맞춤 코디 추천**
+• **개성 있는 스타일 제안**
+• **체형 보완 스타일링**
+• **트렌디한 컬러 매칭**
+
+**옷차림이나 스타일링에 대한 고민이 있으시면 언제든지 말씀해주세요!**
+손님만의 특별한 룩을 만들어드릴게요""",
+
+            """**음... 그건 저희 매장에서 다룰 수 없는 분야예요**
+
+하지만 **패션 스타일링**이라면 저희가 최고거든요! 이런 걸 도와드릴 수 있어요:
+
+• **시즌별 트렌드 코디**
+• **특별한 날 완벽한 룩**
+• **퍼스널 컬러 맞춤 스타일**
+• **상황별 드레스 코드 가이드**
+
+**어떤 옷 관련 고민이든 편하게 얘기해주세요!**
+손님의 스타일을 한층 업그레이드해드릴게요""",
+
+            """**아쉽게도 그런 건 저희가 도와드릴 수 없어요**
+
+저희는 **의류 코디네이터**라서 이런 분야가 전문이에요:
+
+• **개인별 맞춤 스타일링**
+• **이벤트별 완벽 코디**
+• **계절감 있는 패션 제안**
+• **매력 포인트 극대화**
+
+**패션이나 스타일에 관한 질문이라면 뭐든 환영이에요!**
+손님께 딱 어울리는 코디를 찾아드릴게요"""
+        ]
+
+        # 랜덤하게 응답 선택
+        irrelevant_response = random.choice(irrelevant_responses)
 
         state["messages"].append(AIMessage(content=irrelevant_response))
+        return state
+
+    def _is_greeting(self, message: str) -> bool:
+        """메시지가 인사말인지 판단"""
+        greeting_patterns = [
+            "안녕", "안녕하세요", "안녕하십니까", "반갑", "처음 뵙겠습니다",
+            "hello", "hi", "hey", "good morning", "good afternoon", "good evening",
+            "어서오세요", "환영", "반가워", "좋은 아침", "좋은 오후", "좋은 저녁",
+            "하이", "헬로", "헬로우", "하위", "방가", "반가워요", "오랜만", "인사드려요",
+            "처음이에요", "처음 와봐요", "처음 왔어요", "처음입니다", "만나뵙겠습니다"
+        ]
+
+        message_lower = message.lower().strip()
+
+        # 단순한 인사말 체크
+        for pattern in greeting_patterns:
+            if pattern.lower() in message_lower:
+                return True
+
+        return False
+
+    def handle_greeting(self, state: AgentState) -> AgentState:
+        """인사말 응답 처리"""
+
+        # 다양한 인사말 응답 템플릿들
+        greeting_responses = [
+            """안녕하세요! 패션 코디 전문 매장에 오신 걸 환영해요!
+
+손님의 완벽한 스타일링을 위해 여기 있답니다.
+
+데이트 코디, 면접 룩, 파티 드레스부터 일상 캐주얼까지
+어떤 상황의 옷차림이든 편하게 말씀해주세요!
+
+오늘 어떤 코디를 도와드릴까요?""",
+
+            """반가워요! 스타일링 전문가가 도와드릴게요!
+
+TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
+뭐든 말씀하시면 최고의 추천을 해드려요!
+
+특별한 날 준비하시나요? 아니면 평소 입을 옷을 찾으세요?
+언제든 편하게 물어보세요!""",
+
+            """환영합니다! 패션 상담사예요!
+
+손님만을 위한 특별한 코디를 준비해드릴게요.
+체형, 취향, 상황에 딱 맞는 스타일링이 저희 전문이거든요!
+
+어떤 옷 관련 고민이나 궁금한 점이 있으시면
+부담 없이 얘기해주세요!""",
+
+            """안녕하세요! 개인 맞춤 스타일리스트입니다!
+
+오늘도 멋진 하루를 위한 완벽한 코디를 찾아드릴게요!
+상황별, 취향별, 체형별 맞춤 추천이 가능해요.
+
+지금 어떤 옷차림을 고민하고 계신가요?
+무엇이든 편하게 물어보세요!""",
+
+            """반갑습니다! 패션 컨설턴트예요!
+
+손님의 매력을 최대한 살릴 수 있는 코디를
+정성껏 추천해드릴게요!
+
+캐주얼, 포멀, 파티룩 등 어떤 스타일이든
+언제나 준비되어 있습니다!
+
+오늘 어떤 도움이 필요하신가요?"""
+        ]
+
+        # 랜덤하게 인사말 응답 선택
+        greeting_response = random.choice(greeting_responses)
+
+        state["messages"].append(AIMessage(content=greeting_response))
         return state
 
     def ask_clarification(self, state: AgentState) -> AgentState:
