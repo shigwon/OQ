@@ -79,6 +79,13 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
 
   console.log("추천 데이터", recommendations)
 
+  const processMarkdown = (text: string): string => {
+    if (!text) return '';
+    return text
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\n/g, '<br/>');
+  };
+
   const handleTryOn = async (personFile:File) => {
     try {
       if (!personFile) {
@@ -426,9 +433,8 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                       lineHeight: "1.5",
                       margin: "0 0 16px 0",
                     }}
-                  >
-                    {recommendation.description}
-                  </p>
+                    dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.description) }}
+                  />
 
                   {/* 아이템 리스트 */}
                   <div
@@ -509,34 +515,46 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                     ))}
                   </div>
                   <div>
-                    <h3>
+                    <h3
+                      style={{
+                        fontSize: "15px",
+                        fontWeight: "600",
+                        color: "#1f2937",
+                        marginBottom: "8px",
+                      }}
+                    >
                       스타일링 팁
                     </h3>
                     <p
                       style={{
                         fontSize: "14px",
-                        color: "#6b7280",
+                        color: "#374151",
                         marginBottom: "16px",
                         lineHeight: "1.5",
                         margin: "0 0 16px 0",
                       }}
+                      dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.styling_tips) }}
+                    />
+                    <h3
+                      style={{
+                        fontSize: "15px",
+                        fontWeight: "600",
+                        color: "#1f2937",
+                        marginBottom: "8px",
+                      }}
                     >
-                      {recommendation.styling_tips}
-                    </p>
-                    <h3>
                       TPO 적합성
                     </h3>
                     <p
                       style={{
                         fontSize: "14px",
-                        color: "#6b7280",
+                        color: "#374151",
                         marginBottom: "16px",
                         lineHeight: "1.5",
                         margin: "0 0 16px 0",
                       }}
-                    >
-                      {recommendation.tpo_reason}
-                    </p>
+                      dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.tpo_reason) }}
+                    />
                   </div>
 
                 </div>
