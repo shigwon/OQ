@@ -252,7 +252,7 @@ function ChatPage() {
     return hasMustInclude || hasStructure;
   };
 
-  const handleRecommendationClick = (message: string) => {
+  const handleRecommendationClick = async (message: string, messageId?: string) => {
     const extracted = parseRecommendations(message);
 
     try {
