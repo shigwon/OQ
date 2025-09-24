@@ -1,106 +1,84 @@
 # 1. 필요한 라이브러리들을 가져옵니다.
 import os
-import base64
-from flask import Flask, request, jsonify
+import findspark
+
+# 2. Spark를 사용하기 전에 초기화합니다.
+# 이 코드가 pyspark 라이브러리에게 EC2에 마운트된 Spark의 위치를 명확히 알려줍니다.
+# Dockerfile에 설정된 SPARK_HOME 환경 변수를 참조하여 자동으로 경로를 설정합니다.
+findspark.init()
+
+from flask import Flask, request, jsonify, send_file
 from pyspark.sql import SparkSession
-from find_clothes import find_multiple_images
+from find_clothes import find_one_image
 
-# 2. Flask 애플리케이션과 Spark 세션을 초기화합니다.
+# 3. Flask 애플리케이션을 초기화합니다.
 app = Flask(__name__)
-spark = SparkSession.builder.appName("ClothingAPI_SparkSession").getOrCreate()
 
-# 3. EC2 서버에 실제 이미지들이 저장된 기본 폴더 경로를 설정합니다.
+# Spark 세션을 담을 전역 변수를 None으로 선언합니다.
+spark_session = None
+
+def get_spark_session():
+    """
+    Spark 세션을 가져오는 함수 (지연 초기화).
+    """
+    global spark_session
+    if spark_session is None:
+        print("Initializing Spark Session for the first time...")
+        # .config()를 사용하여 드라이버 메모리를 512MB로 제한
+        spark_session = SparkSession.builder \
+            .appName("ClothingAPI_SparkSession_Gunicorn") \
+            .config("spark.driver.memory", "512m") \
+            .getOrCreate()
+        print("Spark Session Initialized.")
+    return spark_session
+
+# EC2 서버에 실제 이미지들이 저장된 기본 폴더 경로를 설정합니다.
 IMAGE_DIR = "/home/ubuntu/dataset/image"
 
-# 4. 여러 세트를 찾는 API 엔드포인트를 정의합니다.
-@app.route('/find-clothing-sets', methods=['POST'])
-def find_clothing_sets_api():
-    # 5. 요청 본문(body)에서 JSON 데이터를 가져옵니다.
+# '/find-clothing' API 엔드포인트를 정의합니다.
+@app.route('/find-clothing', methods=['GET'])
+def find_clothing_api():
+    # URL 쿼리 파라미터로부터 요청 값을 받습니다.
+    category_req = request.args.get('category')
+    color_req = request.args.get('color')
+    material_req = request.args.get('material')
+
+    if not all([category_req, color_req, material_req]):
+        return jsonify({"error": "필수 파라미터가 누락되었습니다. (category, color, material)"}), 400
+
     try:
-        data = request.get_json()
-        # 요청 형식에 맞춰 'outfit-sets' 키를 사용합니다.
-        sets_requests = data['outfit-sets']
+        # API가 호출될 때마다 이 함수를 통해 Spark 세션을 안전하게 얻습니다.
+        spark = get_spark_session()
+
+        # HDFS에서 이미지 정보를 검색합니다.
+        result_dict = find_one_image(
+            spark=spark,
+            category_name=category_req,
+            color=color_req,
+            fiber_composition=material_req
+        )
+
+        if "error" in result_dict:
+            return jsonify(result_dict), 404
+
+        # 성공 결과를 처리하여 이미지 파일을 직접 전송합니다.
+        hdfs_image_path = result_dict.get("path")
+        category_found = result_dict.get("category")
+        image_filename = os.path.basename(hdfs_image_path)
+
+        local_image_path = os.path.join(IMAGE_DIR, category_found, image_filename)
+
+        if not os.path.exists(local_image_path):
+            return jsonify({"error": f"서버에서 이미지 파일을 찾을 수 없습니다: {local_image_path}"}), 404
+
+        return send_file(local_image_path)
+
     except Exception as e:
-        return jsonify({"error": f"잘못된 요청 형식입니다: {e}"}), 400
+        # 오류 발생 시 Docker 로그에 구체적인 에러 메시지가 남게 됩니다.
+        print(f"An error occurred: {e}")
+        return jsonify({"error": f"서버 내부 오류 발생: {str(e)}"}), 500
 
-    # 6. Spark 함수에 전달할 평탄화된 요청 리스트와, 원래 구조로 되돌릴 때 사용할 맵을 만듭니다.
-    flat_requests = []
-    request_map = {}
-    flat_idx = 0
-    for s in sets_requests:
-        set_index = s.get("set-index")
-        if set_index is None:
-            continue
-
-        if 'top' in s:
-            flat_requests.append(s['top'])
-            request_map[flat_idx] = {"set_index": set_index, "type": "top"}
-            flat_idx += 1
-        if 'bottom' in s:
-            flat_requests.append(s['bottom'])
-            request_map[flat_idx] = {"set_index": set_index, "type": "bottom"}
-            flat_idx += 1
-
-    # 7. Spark 함수를 단 한 번 호출하여 모든 결과를 가져옵니다.
-    results = find_multiple_images(spark, flat_requests)
-
-    # 8. 최종 응답을 조립하기 위한 딕셔셔너리를 준비합니다.
-    response_sets_dict = {}
-
-    # 9. Spark 결과를 순회하며 각 이미지를 인코딩하고 최종 응답 구조에 맞게 채워넣습니다.
-    for row in results:
-        row_dict = row.asDict()
-        request_id = row_dict['request_id']
-
-        original_info = request_map[request_id]
-        original_request_data = flat_requests[request_id]
-
-        set_index = original_info['set_index']
-        item_type = original_info['type']
-
-        if set_index not in response_sets_dict:
-            response_sets_dict[set_index] = {"set-index": set_index}
-
-        try:
-            image_filename = os.path.basename(row_dict['image_path'])
-            category = original_request_data['category']
-            local_image_path = os.path.join(IMAGE_DIR, category, image_filename)
-
-            with open(local_image_path, "rb") as image_file:
-                encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
-
-            response_sets_dict[set_index][item_type] = {
-                "filename": image_filename,
-                "image_base64": encoded_string
-            }
-        except Exception as e:
-            print(f"이미지 처리 오류 ({local_image_path}): {e}")
-            response_sets_dict[set_index][item_type] = {"error": "이미지를 처리할 수 없습니다."}
-
-    # 10. 최종 응답 리스트를 생성하면서 키 순서를 명시적으로 지정합니다.
-
-    # 먼저 set-index를 기준으로 정렬된 중간 결과를 준비합니다.
-    sorted_sets_values = sorted(response_sets_dict.values(), key=lambda x: x.get('set-index', 0))
-
-    final_response_list = []
-    for s in sorted_sets_values:
-        # 새로운 딕셔너리를 원하는 순서대로 만듭니다.
-        ordered_set = {
-            "set-index": s.get("set-index")
-        }
-        # 'top' 키가 있는 경우에만 추가합니다.
-        if "top" in s:
-            ordered_set["top"] = s["top"]
-        # 'bottom' 키가 있는 경우에만 추가합니다.
-        if "bottom" in s:
-            ordered_set["bottom"] = s["bottom"]
-
-        final_response_list.append(ordered_set)
-
-    return jsonify({"outfit-sets-results": final_response_list})
-
-
-# 11. 이 파이썬 파일을 직접 실행했을 때만 Flask 서버를 구동합니다.
+# 이 파일을 직접 실행할 때만 Flask 개발 서버를 구동합니다. (로컬 테스트용)
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True, use_reloader=False)
 
