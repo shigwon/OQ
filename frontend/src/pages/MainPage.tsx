@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useState, useRef } from 'react';
 import StyleCategorySelector from '../components/StyleCategorySelector';
+import Header from '../components/layout/Header';
 import useAuthStore from '../stores/authStore';
 import OQ_Logo from '../assets/logos/OQ_Logo_2.png'
 
@@ -583,184 +584,12 @@ const MainPage = () => {
 
 
     return (
-        <div style={{ minHeight: '100vh', backgroundColor: '#050635', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}>
-            {/* === 상단 네비게이션 바 === */}
-            <header style={{
-                backgroundColor: '#ffffff',
-                borderBottom: '1px solid #e5e7eb',
-                padding: '16px 24px',
-                boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
-            }}>
-                <div style={{
-                    maxWidth: '1200px',
-                    margin: '0 auto',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between'
-                }}>
-                    {/* 왼쪽: 브랜드 */}
-                    <div style={{ flex: '1 1 0%', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <div style={{ position: 'relative' }}>
-                            {imageLoading ? (
-                                <div style={{
-                                    width: '32px',
-                                    height: '32px',
-                                    borderRadius: '50%',
-                                    backgroundColor: '#f3f4f6',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    fontSize: '10px',
-                                    color: '#6b7280'
-                                }}>
-                                    ⏳
-                                </div>
-                            ) : (
-                                <img
-                                    key={`profile-${forceUpdate}`}
-                                    src={displayImage}
-                                    alt="프로필"
-                                    style={{
-                                        width: '32px',
-                                        height: '32px',
-                                        borderRadius: '50%',
-                                        objectFit: 'cover'
-                                    }}
-                                    onError={(e) => {
-                                        console.log('이미지 로드 에러, 기본 이미지로 교체');
-                                        (e.target as HTMLImageElement).src = per1;
-                                    }}
-                                />
-                            )}
-                            <input
-                                type="file"
-                                accept="image/*"
-                                onChange={handleImageUpload}
-                                style={{ display: 'none' }}
-                                id="imageUpload"
-                            />
-                            <button
-                                onClick={() => setShowImageOptions(!showImageOptions)}
-                                style={{
-                                    position: 'absolute',
-                                    bottom: '-2px',
-                                    right: '-2px',
-                                    width: '16px',
-                                    height: '16px',
-                                    backgroundColor: '#2563eb',
-                                    border: '1px solid white',
-                                    borderRadius: '50%',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    fontSize: '8px',
-                                    color: 'white'
-                                }}
-                            >
-                                +
-                            </button>
-                            {showImageOptions && (
-                                <div style={{
-                                    position: 'absolute',
-                                    top: '40px',
-                                    left: '0',
-                                    backgroundColor: 'white',
-                                    border: '1px solid #e5e7eb',
-                                    borderRadius: '8px',
-                                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-                                    padding: '8px',
-                                    minWidth: '140px',
-                                    zIndex: 1000
-                                }}>
-                                    <button
-                                        onClick={() => document.getElementById('imageUpload')?.click()}
-                                        style={{
-                                            width: '100%',
-                                            padding: '8px 12px',
-                                            backgroundColor: 'transparent',
-                                            border: 'none',
-                                            borderRadius: '4px',
-                                            cursor: 'pointer',
-                                            fontSize: '12px',
-                                            textAlign: 'left',
-                                            color: '#374151'
-                                        }}
-                                        onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f3f4f6'}
-                                        onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
-                                    >
-                                        내 사진 업로드
-                                    </button>
-                                    <button
-                                        onClick={() => setShowMannequinModal(true)}
-                                        style={{
-                                            width: '100%',
-                                            padding: '8px 12px',
-                                            backgroundColor: 'transparent',
-                                            border: 'none',
-                                            borderRadius: '4px',
-                                            cursor: 'pointer',
-                                            fontSize: '12px',
-                                            textAlign: 'left',
-                                            color: '#374151'
-                                        }}
-                                        onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f3f4f6'}
-                                        onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
-                                    >
-                                        마네킹 선택
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                        <div>
-                            <h1 style={{
-                                fontSize: '20px',
-                                fontWeight: 'bold',
-                                color: '#111827',
-                                margin: 0
-                            }}>Fashion</h1>
-                            <p style={{
-                                fontSize: '14px',
-                                color: '#6b7280',
-                                margin: 0
-                            }}>안녕하세요, {user?.nickName || '사용자'}님</p>
-                        </div>
-                    </div>
-                    {/* 중앙: 로고 이미지 추가 */}
-                    <div style={{ flex: '1 1 0%', display: 'flex', justifyContent: 'center' }}>
-                        <img
-                            src={OQ_Logo} // 이 부분을 로고 이미지의 실제 경로로 바꿔주세요.
-                            alt="로고"
-                            style={{
-                                height: '40px', // 로고의 높이를 원하는 값으로 조정하세요.
-                                objectFit: 'contain'
-                            }}
-                        />
-                    </div>
-
-                    {/* 오른쪽: 메뉴 버튼 */}
-                    <div style={{ flex: '1 1 0%', display: 'flex', justifyContent: 'flex-end' }}>
-                        <button
-                            onClick={() => setIsMenuOpen(!isMenuOpen)}
-                            style={{
-                                padding: '10px 20px',
-                                backgroundColor: '#1f2937',
-                                color: 'white',
-                                border: 'none',
-                                borderRadius: '8px',
-                                fontSize: '14px',
-                                fontWeight: '500',
-                                cursor: 'pointer',
-                                transition: 'background-color 0.2s'
-                            }}
-                            onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#374151'}
-                            onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#1f2937'}
-                        >
-                            메뉴
-                        </button>
-                    </div>
-                </div>
-            </header>
+        <div style={{ minHeight: '100vh', backgroundColor: '#023534', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}>
+            {/* Header Component */}
+            <Header 
+                onMenuToggle={() => setIsMenuOpen(!isMenuOpen)}
+                isMenuOpen={isMenuOpen}
+            />
 
             {/* === 사이드 메뉴 === */}
             {isMenuOpen && (
@@ -1158,20 +987,10 @@ const MainPage = () => {
             <main style={{
                 maxWidth: '1200px',
                 margin: '0 auto',
-                padding: '32px 24px'
+                padding: '120px 24px 32px 24px' // 상단 패딩 120px 추가
             }}>
 
-                {/* === 가상 피팅 섹션 === */}
-                <section style={{
-                    position: 'relative',
-                    backgroundColor: '#ffffff',
-                    borderRadius: '16px',
-                    padding: '40px',
-                    marginBottom: '48px',
-                    textAlign: 'center',
-                    overflow: 'hidden'
-                }}>
-                    {/* === 추천 스타일 스와이프 영역 === */}
+                {/* === 추천 스타일 스와이프 영역 === */}
                     <div style={{
                         marginBottom: '40px'
                     }}>
@@ -1609,23 +1428,53 @@ const MainPage = () => {
                         
                         
                     </div>
-                </section>
 
                 {/* === AI 추천 배너 === */}
-                <div className="bg-blue-600 rounded-xl p-8 mb-12 text-center shadow-lg">
-                    <h2 className="text-3xl font-bold text-white mb-2">
-                        새로운 AI 스타일 추천
-                    </h2>
-                    <p className="text-white/80 mb-6 text-base">
-                        AI와 대화하며 더 많은 스타일을 발견해보세요
-                    </p>
-                    <button
-                        onClick={() => navigate('/chat')}
-                        className="bg-white text-blue-600 px-8 py-4 rounded-lg text-base font-semibold cursor-pointer transition-all duration-200 hover:bg-gray-50 hover:shadow-lg"
+                <button 
+                    onClick={() => navigate('/chat')}
+                    className="absolute left-[calc(50.00%_-_212px)] w-[424px] h-[97px] flex bg-amber-50 rounded-[999px] overflow-hidden hover:shadow-lg cursor-pointer group mb-12"
+                    style={{
+                        position: 'relative',
+                        isolation: 'isolate'
+                    }}
+                >
+                    {/* 물이 차오르는 효과를 위한 배경 레이어 */}
+                    <div 
+                        className="absolute bg-green-950 rounded-[999px] transition-transform duration-700 ease-out water-fill-layer"
+                        style={{
+                            top: '-4px',
+                            left: '-4px',
+                            right: '-4px',
+                            bottom: '-4px',
+                            zIndex: 1,
+                            WebkitTransform: 'translateZ(0) translateY(100%)',
+                            transform: 'translateZ(0) translateY(100%)',
+                            willChange: 'transform',
+                            backfaceVisibility: 'hidden'
+                        }}
+                    />
+                    <style>{`
+                        .group:hover .water-fill-layer {
+                            -webkit-transform: translateZ(0) translateY(0%) !important;
+                            transform: translateZ(0) translateY(0%) !important;
+                        }
+                    `}</style>
+                
+                    <div 
+                        className="flex flex-col items-center justify-center w-full h-full text-center"
+                        style={{
+                            position: 'relative',
+                            zIndex: 2
+                        }}
                     >
-                        지금 추천받기
-                    </button>
-                </div>
+                        <h2 className="text-2xl font-bold text-green-950 group-hover:text-amber-100 mb-2 transition-colors duration-500 delay-200">
+                            새로운 AI 스타일 추천
+                        </h2>
+                        <p className="text-green-950/80 group-hover:text-amber-100 text-base transition-colors duration-500 delay-200">
+                            AI와 대화하며 더 많은 스타일을 발견해보세요
+                        </p>
+                    </div>
+                </button>
 
                
             </main>
