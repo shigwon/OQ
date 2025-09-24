@@ -45,6 +45,7 @@ function ChatPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [recommendations, setRecommendations] = useState<ClothingRecommendation[]>([]);
   const [sessionId, setSessionId] = useState<number | null>(null);
+  const [sessionTitle, setSessionTitle] = useState<string | null>(null);
   const [isWaitingForChat, setIsWaitingForChat] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
@@ -88,6 +89,7 @@ function ChatPage() {
           });
 
           setSessionId(latestSession.chatSessionId);
+          setSessionTitle(latestSession.chatSessionTitle || null);
 
           // 해당 세션의 메시지 로드
           try {
@@ -131,6 +133,13 @@ function ChatPage() {
     setMessages([]);
 
     try {
+      // 세션 정보 가져오기
+      const sessionResponse = await api.get(`/api/chat-sessions/${selectedSessionId}`);
+      if (sessionResponse.data) {
+        setSessionTitle(sessionResponse.data.chatSessionTitle || null);
+      }
+
+      // 메시지 가져오기
       const response = await api.get(`/api/chat/session/${selectedSessionId}/messages`);
       if (response.data && response.data.length > 0) {
         const formattedMessages = response.data.map((msg: any) => {
@@ -160,6 +169,7 @@ function ChatPage() {
 
     // 새 채팅은 단순히 대기 상태로 돌아가기
     setSessionId(null);
+    setSessionTitle(null);
     setMessages([]);
     setIsWaitingForChat(true);
   };
@@ -327,7 +337,24 @@ function ChatPage() {
         if (response.data && response.data.chatSessionId) {
           currentSessionId = response.data.chatSessionId;
           setSessionId(currentSessionId);
+          setSessionTitle(response.data.chatSessionTitle || null);
           setIsWaitingForChat(false);
+
+          // 첫 메시지 후 제목 자동 생성 시도
+          if (!response.data.chatSessionTitle) {
+            setTimeout(async () => {
+              try {
+                const titleResponse = await api.post(`/api/chat-sessions/${currentSessionId}/auto-title`);
+                if (titleResponse.data && titleResponse.data.chatSessionTitle) {
+                  setSessionTitle(titleResponse.data.chatSessionTitle);
+                  // 사이드바 갱신 이벤트 발생
+                  window.dispatchEvent(new Event('newChatCreated'));
+                }
+              } catch (error) {
+                console.error('제목 자동 생성 실패:', error);
+              }
+            }, 2000); // 2초 후 제목 생성 시도 (첫 메시지 전송 후)
+          }
 
           // 사이드바 새로고침을 위해 이벤트 발생
           window.dispatchEvent(new CustomEvent('newChatCreated'));
@@ -407,7 +434,6 @@ function ChatPage() {
       while (true) {
         const { done, value } = await reader.read();
         if (done) {
-          console.log('SSE 스트림 종료');
           break;
         }
 
@@ -416,12 +442,9 @@ function ChatPage() {
         const lines = buffer.split('\n');
         buffer = lines.pop() || '';
 
-        console.log('청크 수신, 라인 수:', lines.length);
-
         for (const line of lines) {
           if (line.startsWith('event:')) {
             currentEventType = line.slice(6).trim();
-            console.log('이벤트 타입 변경:', currentEventType);
             continue;
           }
 
@@ -435,7 +458,6 @@ function ChatPage() {
               }
 
               const data = JSON.parse(jsonString);
-              console.log('SSE 데이터 수신:', { eventType: currentEventType, data });
 
               if (data.error) {
                 throw new Error(data.error);
@@ -592,7 +614,7 @@ function ChatPage() {
               <h1 className="text-lg font-bold text-white">스타일 추천</h1>
               <div className="border-l border-gray-600 h-6 mx-2"></div>
               <p className="text-gray-300 text-sm font-semibold">
-                {sessionId ? `대화 #${sessionId}` : '새로운 대화'}
+                {sessionTitle || (sessionId ? `대화 #${sessionId}` : '새로운 대화')}
               </p>
             </div>
             <div className="flex gap-2">

@@ -9,4 +9,6 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Intege
 
 
     List<ChatMessage> findAllByChatSession(ChatSession chatSession);
+
+    List<ChatMessage> findByChatSessionOrderByCreatedAtDesc(ChatSession chatSession);
 }
