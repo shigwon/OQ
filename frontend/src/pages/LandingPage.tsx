@@ -188,7 +188,7 @@ const ScrollVelocity: React.FC<ScrollVelocityProps> = ({
           scrollerStyle={scrollerStyle}
         >
           {text}
-          <span style={{ marginRight: '300px' }}>&nbsp;</span>
+          <span style={{ marginRight: '50px' }}>&nbsp;</span>
         </VelocityText>
       ))}
     </section>
@@ -218,7 +218,68 @@ export const LandingPage = () => {
   const scaleOut = "scale-95";
 
     return (
-    <div className="flex flex-col min-h-screen items-center relative bg-amber-50 overflow-hidden">
+    <div className="flex flex-col min-h-screen items-center relative overflow-hidden" style={{ backgroundColor: '#023534' }}>
+      {/* Header */}
+      <header className="fixed top-0 left-0 right-0 z-50 bg-transparent">
+        <div className="flex items-center justify-between px-8 py-6 max-w-7xl mx-auto">
+          {/* Logo */}
+          <div className="header__logo-wrap">
+            <a href="/" className="header__logo flex items-center" style={{ fontFamily: 'MapoFlowerIsland' }}>
+              
+              <span className="text-white text-2xl font-bold">OQ</span>
+            </a>
+          </div>
+
+          {/* Navigation */}
+          <div className="header__right">
+            <nav className="header__nav">
+              {/* Audio Control Button (DFY style) */}
+              
+
+              {/* Navigation Links */}
+              <ul className="flex space-x-8">
+                <li className="header__nav-item">
+                  <a 
+                    href="/main" 
+                    className="header__nav-lnk text-white hover:text-gray-300 transition-colors duration-300 font-medium tracking-wider"
+                    style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
+                  >
+                    MAIN
+                  </a>
+                </li>
+                <li className="header__nav-item">
+                  <a 
+                    href="/services" 
+                    className="header__nav-lnk text-white hover:text-gray-300 transition-colors duration-300 font-medium tracking-wider"
+                    style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
+                  >
+                    SERVICES
+                  </a>
+                </li>
+                <li className="header__nav-item">
+                  <a 
+                    href="/about" 
+                    className="header__nav-lnk text-white hover:text-gray-300 transition-colors duration-300 font-medium tracking-wider"
+                    style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
+                  >
+                    ABOUT
+                  </a>
+                </li>
+                  <li className="header__nav-item transform translate-y-[-10px] ">
+                    <button 
+                      onClick={() => navigate('/login')}
+                      className="header__nav-lnk text-white hover:text-black transition-all duration-300 font-medium tracking-wider border border-white px-4 py-2 rounded-full hover:bg-white"
+                      style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
+                    >
+                    LOGIN
+                  </button>
+                </li>
+              </ul>
+            </nav>
+          </div>
+        </div>
+      </header>
+
       {/* Noise Effect */}
       <Noise 
         patternRefreshInterval={3}
@@ -238,15 +299,15 @@ export const LandingPage = () => {
         <div className="absolute inset-0 bg-black bg-opacity-20 opacity-30"></div>
         
         {/* Hero 텍스트 오버레이 */}
-        <div className="absolute top-0 left-0 w-full h-full flex items-center justify-center pointer-events-none z-10">
+        <div className="absolute top-20 left-0 w-full  h-full flex items-center justify-center pointer-events-none z-10">
           <div className="w-full overflow-hidden">
             <ScrollVelocity
-              texts={["Curation Service For us! OQ :)"]}
-              velocity={80}
+              texts={["Curation Service For us OQ"]}
+              velocity={50}
                 className="text-orange-50"
               numCopies={4}
               parallaxStyle={{ 
-                height: '120px', 
+                height: '200px', 
                 width: '100vw', 
                 position: 'relative',
                 display: 'flex',
@@ -254,13 +315,14 @@ export const LandingPage = () => {
                 marginBottom: '600px'
               }}
               scrollerStyle={{ 
-                fontSize: '8rem', 
+                fontSize: '14rem', 
                 lineHeight: '7rem',
-                fontFamily: 'Inter-Bold, Helvetica',
+                fontFamily: 'MapoFlowerIsland',
                 fontWeight: 'bold',
                 color: '#fffaf0',
+                letterSpacing: '-0.2rem',
+                textTransform: 'uppercase',
                 
-                letterSpacing: '0.05em'
               }}
             />
           </div>
@@ -269,9 +331,9 @@ export const LandingPage = () => {
 
       <div className="flex-[0_0_auto] flex flex-col items-center justify-center relative self-stretch w-full">
         {/* 첫 번째 섹션 */}
-        <div className="pt-[120px] pb-[120px] px-[10px] relative self-stretch w-full flex-[0_0_auto] overflow-hidden">
+        <div className="pt-[300px] pb-[120px] px-[10px] relative self-stretch w-full flex-[0_0_auto] overflow-hidden">
           {/* 이미지를 절대 위치로 배치 */}
-          <div className="absolute top-1/2 right-[10px] transform -translate-y-1/2 w-[400px] h-[320px] flex-shrink-0 z-10">
+          <div className="absolute top-2/3 right-[10px] transform -translate-y-1/2 w-[400px] h-[320px]  flex-shrink-0 z-10">
             <img
               className="w-full h-full object-cover rounded-3xl shadow-lg"
               alt="고민"
@@ -279,46 +341,86 @@ export const LandingPage = () => {
             />
           </div>
           
-          {/* 전체 화면 너비를 사용하는 텍스트 */}
-          <div className="flex flex-col justify-center gap-12 relative w-full">
-            {/* 무한 흐르는 텍스트 - 전체 너비 */}
+           {/* 전체 화면 너비를 사용하는 텍스트 */}
+           <div className="flex flex-col justify-center gap-0 relative w-full" style={{
+             transform: 'translateY(20px)'
+           }}>
+             {/* 무한 흐르는 텍스트 - 전체 너비 */}
+              <ScrollVelocity 
+               texts={["Step1. 당신의 스타일을 알려주세요!"]}
+               velocity={20}
+               className=""
+               numCopies={5}
+               parallaxStyle={{ height: '120px', width: '100vw', position: 'relative', left: '-10px' }}
+                 scrollerStyle={{ 
+                   fontSize: '7.5rem', 
+                   lineHeight: '7rem',
+                   fontFamily: 'YeogiOttaeJalnanGothic',
+                   fontWeight: 'normal',
+                   color: '#fffbeb',
+                   opacity: 0.8,
+                   marginRight: '0px'
+                 }}
+             />
              <ScrollVelocity
                texts={["Step1. 당신의 스타일을 알려주세요!"]}
-               velocity={100}
-               className="text-black"
-               numCopies={3}
-               parallaxStyle={{ height: '50px', width: '100vw', position: 'relative', left: '-10px' }}
-               scrollerStyle={{ 
-                 fontSize: '2.5rem', 
-                 lineHeight: '3rem',
-                 fontFamily: 'Inter-Bold, Helvetica',
-                 fontWeight: 'bold',
-                 color: '#000000',
-                 marginRight: '200px'
-               }}
+               velocity={-25}
+               className=""
+               numCopies={5}
+               parallaxStyle={{ height: '100px', width: '100vw', position: 'relative', left: '-10px', top: '2px' }}
+                 scrollerStyle={{ 
+                   fontSize: '6.5rem', 
+                   lineHeight: '5.5rem',
+                   fontFamily: 'YeogiOttaeJalnanGothic',
+                   fontWeight: 'bold',
+                   color: '#fffbeb',
+                   opacity: 0.5,
+                   marginRight: '50px'
+                 }}
              />
-             <ScrollVelocity
-               texts={["텍스트 프롬프트, 이미지, 혹은 음성으로", "당신이 원하는 스타일을 자유롭게 입력해 주세요."]}
-               velocity={-80}
-               className="text-black"
-               numCopies={3}
-               parallaxStyle={{ height: '100px', width: '100vw', position: 'relative', left: '-10px' }}
-               scrollerStyle={{ 
-                 fontSize: '1.8rem', 
-                 lineHeight: '2.5rem',
-                 fontFamily: 'Inter-Bold, Helvetica',
-                 fontWeight: 'normal',
-                 color: '#666666',
-                 marginRight: '150px'
-               }}
-             />
+             {/* <ScrollVelocity
+               texts={["Step1. 당신의 스타일을 알려주세요!"]}
+               velocity={30}
+               className=""
+               numCopies={5}
+               parallaxStyle={{ height: '85px', width: '100vw', position: 'relative', left: '-10px', top: '4px' }}
+                 scrollerStyle={{ 
+                   fontSize: '5.5rem', 
+                   lineHeight: '5rem',
+                   fontFamily: 'YeogiOttaeJalnanGothic',
+                   fontWeight: 'bold',
+                   color: '#ffffff',
+                   opacity: 0.2,
+                   marginRight: '50px'
+                 }}
+             /> */}
+              {/* 사각형 박스 안에 텍스트 */}
+              <div className="flex bg-lime-200 rounded-[10px]  shadow-lg" style={{
+                transform: 'translateY(10px)',
+                position: 'relative',
+                marginLeft: '250px',
+                width: 'fit-content',
+                padding: '10px 20px'
+              }}>
+                <p className="text-lg" style={{
+                  fontFamily: 'Escoredream',
+                  color: '#023534',
+                  fontSize: '1.8rem',
+                  fontWeight: '300',
+                  margin: 0,
+                  lineHeight: '1.6'
+                }}>
+                  텍스트 프롬프트, 이미지, 혹은 음성으로<br />
+                    당신이 원하는 스타일을 자유롭게 입력해 주세요.
+                </p>
+              </div>
           </div>
         </div>
 
         {/* 두 번째 섹션 */}
-        <div className="pt-[120px] pb-[120px] px-[10px] relative self-stretch w-full flex-[0_0_auto] overflow-hidden">
+        <div className="pt-[300px] pb-[120px] px-[10px] relative self-stretch w-full flex-[0_0_auto] overflow-hidden">
           {/* 이미지를 절대 위치로 배치 (좌측) */}
-          <div className="absolute top-1/2 left-[10px] transform -translate-y-1/2 w-[400px] h-[320px] flex-shrink-0 z-10">
+          <div className="absolute top-2/3 left-[10px] transform -translate-y-1/2 w-[400px] h-[320px] flex-shrink-0 z-10">
             <img
               className="w-full h-full object-cover rounded-3xl shadow-lg"
               alt="선택하는중"
@@ -327,46 +429,87 @@ export const LandingPage = () => {
           </div>
           
           {/* 전체 화면 너비를 사용하는 텍스트 */}
-          <div className="flex flex-col justify-center gap-12 relative w-full">
+          <div className="flex flex-col justify-center gap-0 relative w-full" style={{
+            transform: 'translateY(20px)'
+          }}>
             {/* 무한 흐르는 텍스트 - 전체 너비 */}
+              <ScrollVelocity 
+               texts={["Step 2. AI가 의도를 분석합니다."]}
+               velocity={20}
+               className=""
+               numCopies={5}
+               parallaxStyle={{ height: '120px', width: '100vw', position: 'relative', left: '-10px' }}
+                 scrollerStyle={{ 
+                   fontSize: '7.5rem', 
+                   lineHeight: '7rem',
+                   fontFamily: 'YeogiOttaeJalnanGothic',
+                   fontWeight: 'normal',
+                   color: '#fffbeb',
+                   opacity: 0.8,
+                   marginRight: '0px'
+                 }}
+             />
              <ScrollVelocity
                texts={["Step 2. AI가 의도를 분석합니다."]}
-               velocity={-105}
-               className="text-black"
-               numCopies={3}
-               parallaxStyle={{ height: '50px', width: '100vw', position: 'relative', left: '-10px' }}
-               scrollerStyle={{ 
-                 fontSize: '2.5rem', 
-                 lineHeight: '3rem',
-                 fontFamily: 'Inter-Bold, Helvetica',
-                 fontWeight: 'bold',
-                 color: '#000000'
-               }}
+               velocity={-25}
+               className=""
+               numCopies={5}
+               parallaxStyle={{ height: '100px', width: '100vw', position: 'relative', left: '-10px', top: '2px' }}
+                 scrollerStyle={{ 
+                   fontSize: '6.5rem', 
+                   lineHeight: '5.5rem',
+                   fontFamily: 'YeogiOttaeJalnanGothic',
+                   fontWeight: 'bold',
+                   color: '#fffbeb',
+                   opacity: 0.5,
+                   marginRight: '50px'
+                 }}
              />
-             <ScrollVelocity
-               texts={["AI 에이전트가 TPO, 날씨, 스타일, 컬러 등 다양한 요소를", "종합적으로 분석하여 당신의 의도를 정확히 파악합니다."]}
-
-               velocity={70}
-               className="text-black"
-               numCopies={3}
-               parallaxStyle={{ height: '100px', width: '100vw', position: 'relative', left: '-10px' }}
-               scrollerStyle={{ 
-                 fontSize: '1.8rem', 
-                 lineHeight: '2.5rem',
-                 fontFamily: 'Inter-Bold, Helvetica',
-                 fontWeight: 'normal',
-                 color: '#666666'
-               }}
-             />
+             {/* <ScrollVelocity
+               texts={["Step 2. AI가 의도를 분석합니다."]}
+               velocity={30}
+               className=""
+               numCopies={5}
+               parallaxStyle={{ height: '85px', width: '100vw', position: 'relative', left: '-10px', top: '4px' }}
+                 scrollerStyle={{ 
+                   fontSize: '5.5rem', 
+                   lineHeight: '5rem',
+                   fontFamily: 'YeogiOttaeJalnanGothic',
+                   fontWeight: 'bold',
+                   color: '#ffffff',
+                   opacity: 0.2,
+                   marginRight: '50px'
+                 }}
+             /> */}
+              {/* 사각형 박스 안에 텍스트 */}
+              <div className="flex bg-lime-200 rounded-[10px]  shadow-lg" style={{
+                transform: 'translateY(-20px)',
+                position: 'relative',
+                marginLeft: '550px',
+                width: 'fit-content',
+                padding: '10px 20px'
+              }}>
+                <p className="text-lg" style={{
+                  fontFamily: 'Escoredream',
+                  color: '#023534',
+                  fontSize: '1.8rem',
+                  fontWeight: '300',
+                  margin: 0,
+                  lineHeight: '1.6'
+                }}>
+                  AI 에이전트가 TPO, 날씨, 스타일, 컬러 등 다양한 요소를<br />
+                  종합적으로 분석하여 당신의 의도를 정확히 파악합니다.
+                </p>
+              </div>
           </div>
         </div>
       </div>
 
       <div className="flex-1 flex flex-col items-center justify-center relative self-stretch w-full">
         {/* 세 번째 섹션 */}
-        <div className="pt-[120px] pb-[120px] px-[10px] relative self-stretch w-full flex-[0_0_auto] overflow-hidden">
+        <div className="pt-[300px] pb-[120px] px-[10px] relative self-stretch w-full flex-[0_0_auto] overflow-hidden">
           {/* 이미지를 절대 위치로 배치 (우측) */}
-          <div className="absolute top-1/2 right-[10px] transform -translate-y-1/2 w-[400px] h-[320px] flex-shrink-0 z-10">
+          <div className="absolute top-2/3 right-[10px] transform -translate-y-1/2 w-[400px] h-[320px] flex-shrink-0 z-10">
             <img
               className="w-full h-full object-cover rounded-3xl shadow-lg"
               alt="추천받아행복"
@@ -375,36 +518,78 @@ export const LandingPage = () => {
           </div>
           
           {/* 전체 화면 너비를 사용하는 텍스트 */}
-          <div className="flex flex-col justify-center gap-12 relative w-full">
+          <div className="flex flex-col justify-center gap-0 relative w-full" style={{
+            transform: 'translateY(20px)'
+          }}>
             {/* 무한 흐르는 텍스트 - 전체 너비 */}
+              <ScrollVelocity 
+               texts={["Step 3. 최적의 코디를 추천합니다."]}
+               velocity={20}
+               className=""
+               numCopies={5}
+               parallaxStyle={{ height: '120px', width: '100vw', position: 'relative', left: '-10px' }}
+                 scrollerStyle={{ 
+                   fontSize: '7.5rem', 
+                   lineHeight: '7rem',
+                   fontFamily: 'YeogiOttaeJalnanGothic',
+                   fontWeight: 'normal',
+                   color: '#fffbeb',
+                   opacity: 0.8,
+                   marginRight: '0px'
+                 }}
+             />
              <ScrollVelocity
                texts={["Step 3. 최적의 코디를 추천합니다."]}
-               velocity={105}
-               className="text-black"
-               numCopies={3}
-               parallaxStyle={{ height: '50px', width: '100vw', position: 'relative', left: '-10px' }}
-               scrollerStyle={{ 
-                 fontSize: '2.5rem', 
-                 lineHeight: '3rem',
-                 fontFamily: 'Inter-Bold, Helvetica',
-                 fontWeight: 'bold',
-                 color: '#000000'
-               }}
+               velocity={-25}
+               className=""
+               numCopies={5}
+               parallaxStyle={{ height: '100px', width: '100vw', position: 'relative', left: '-10px', top: '2px' }}
+                 scrollerStyle={{ 
+                   fontSize: '6.5rem', 
+                   lineHeight: '5.5rem',
+                   fontFamily: 'YeogiOttaeJalnanGothic',
+                   fontWeight: 'bold',
+                   color: '#fffbeb',
+                   opacity: 0.5,
+                   marginRight: '50px'
+                 }}
              />
-             <ScrollVelocity
-               texts={["분석된 정보를 바탕으로 당신에게 가장 잘 어울리는", "코디를 즉시 생성하고 제안해 드립니다."]}
-               velocity={-85}
-               className="text-black"
-               numCopies={3}
-               parallaxStyle={{ height: '100px', width: '100vw', position: 'relative', left: '-10px' }}
-               scrollerStyle={{ 
-                 fontSize: '1.8rem', 
-                 lineHeight: '2.5rem',
-                 fontFamily: 'Inter-Bold, Helvetica',
-                 fontWeight: 'normal',
-                 color: '#666666'
-               }}
-             />
+             {/* <ScrollVelocity
+               texts={["Step 3. 최적의 코디를 추천합니다."]}
+               velocity={30}
+               className=""
+               numCopies={5}
+               parallaxStyle={{ height: '85px', width: '100vw', position: 'relative', left: '-10px', top: '4px' }}
+                 scrollerStyle={{ 
+                   fontSize: '5.5rem', 
+                   lineHeight: '5rem',
+                   fontFamily: 'YeogiOttaeJalnanGothic',
+                   fontWeight: 'bold',
+                   color: '#ffffff',
+                   opacity: 0.2,
+                   marginRight: '50px'
+                 }}
+             /> */}
+              {/* 사각형 박스 안에 텍스트 */}
+              <div className="flex bg-lime-200 rounded-[10px]  shadow-lg" style={{
+                transform: 'translateY(10px)',
+                position: 'relative',
+                marginLeft: '250px',
+                width: 'fit-content',
+                padding: '10px 20px'
+              }}>
+                <p className="text-lg" style={{
+                  fontFamily: 'Escoredream',
+                  color: '#023534',
+                  fontSize: '1.8rem',
+                  fontWeight: '300',
+                  margin: 0,
+                  lineHeight: '1.6'
+                }}>
+                  분석된 정보를 바탕으로 당신에게 가장 잘 어울리는<br />
+                  코디를 즉시 생성하고 제안해 드립니다.
+                </p>
+              </div>
             </div>
         </div>
 
@@ -416,12 +601,12 @@ export const LandingPage = () => {
           `}
         >
           <header className="flex flex-col items-start gap-4 relative self-stretch w-full flex-[0_0_auto] bg-transparent">
-            <div className="mt-[-1.00px] [font-family:'Inter-Bold',Helvetica] font-bold text-black text-5xl tracking-[-0.96px] leading-[57.6px] relative flex items-center justify-center self-stretch">
-              우리는 이렇게 작업해요 :)
+            <div className="mt-[-1.00px] [font-family:'Inter-Bold',Helvetica] font-bold text-amber-50 opacity-90 text-5xl tracking-[-0.96px] leading-[57.6px] relative flex items-center justify-center self-stretch">
+              당신의 Style에 도움을 줄 수 있는
             </div>
 
-            <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-[#0000008c] text-xl tracking-[-0.10px] leading-[29.0px] relative flex items-center justify-center self-stretch">
-              만능 agent 쿤 간바레!
+            <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-[#daa520] text-xl tracking-[-0.10px] leading-[29.0px] relative flex items-center justify-center self-stretch">
+              저희만의 장점 3가지를 알려드릴게요!
           </div>
           </header>
 
@@ -527,16 +712,51 @@ export const LandingPage = () => {
       </div>
 
       {/* OQ is Real Section */}
-      <div className="relative w-[1280px] h-[821px] bg-amber-50">
-        <div className="absolute top-[111px] left-[calc(50.00%_-_562px)] w-[1124px] h-[187px] flex bg-white rounded-[999px] overflow-hidden border border-solid border-black">
-          <p className="flex items-center justify-center mt-[67.5px] w-[634px] h-[52px] ml-[245px] [font-family:'Inter-Medium',Helvetica] font-medium text-black text-4xl tracking-[-0.18px] leading-[52.2px] whitespace-nowrap">
+      <div className="relative w-[1280px] h-[821px] bg-green">
+          <button 
+            onClick={() => navigate('/login')}
+            className="absolute top-[111px] left-[calc(50.00%_-_562px)] w-[1124px] h-[187px] flex bg-amber-50 rounded-[999px] overflow-hidden hover:shadow-lg cursor-pointer group"
+            style={{
+              position: 'relative',
+              isolation: 'isolate'
+            }}
+          >
+            {/* 물이 차오르는 효과를 위한 배경 레이어 */}
+            <div 
+              className="absolute bg-green-950 rounded-[999px] transition-transform duration-700 ease-out water-fill-layer"
+              style={{
+                top: '-4px',
+                left: '-4px',
+                right: '-4px',
+                bottom: '-4px',
+                zIndex: 1,
+                WebkitTransform: 'translateZ(0) translateY(100%)',
+                transform: 'translateZ(0) translateY(100%)',
+                willChange: 'transform',
+                backfaceVisibility: 'hidden'
+              }}
+            />
+            <style >{`
+              .group:hover .water-fill-layer {
+                -webkit-transform: translateZ(0) translateY(0%) !important;
+                transform: translateZ(0) translateY(0%) !important;
+              }
+            `}</style>
+          
+          <p 
+            className="flex items-center justify-center mt-[67.5px] w-[634px] h-[52px] ml-[245px] [font-family:'Inter-Medium',Helvetica] font-medium text-green-950 group-hover:text-amber-100 text-4xl tracking-[-0.18px] leading-[52.2px] whitespace-nowrap transition-colors duration-500 delay-200"
+            style={{
+              position: 'relative',
+              zIndex: 2
+            }}
+          >
             궁금하지 않나요? OQ 이후 당신의 모습이?
           </p>
-        </div>
+        </button>
 
         <div
           ref={oqRealRef}
-          className={`absolute top-[426px] left-[calc(50.00%_-_393px)] h-[186px] flex items-center justify-center [font-family:'Inter-Medium',Helvetica] font-medium text-black text-9xl tracking-[-0.64px] leading-[185.6px] whitespace-nowrap transition-all duration-1000
+          className={`absolute top-[426px] left-[calc(50.00%_-_393px)] h-[186px] flex items-center justify-center [font-family:'Inter-Medium',Helvetica] font-medium text-amber-50 text-9xl tracking-[-0.64px] leading-[185.6px] whitespace-nowrap transition-all duration-1000
             ${oqRealInView ? 'opacity-100 transform scale-100' : 'opacity-0 transform scale-95'}
           `}
         >
@@ -544,20 +764,16 @@ export const LandingPage = () => {
         </div>
 
         <div className="absolute top-[436px] left-[825px] w-[213px] h-[18px] flex gap-[41px]">
-          <div className="w-[18px] h-[18px] bg-[#000000d6] rounded-[9px] border border-solid border-[#33302e91]" />
+          <div className="w-[18px] h-[18px] bg-amber-50 rounded-[9px] border border-solid border-[#33302e91]" />
 
-          <div className="w-[18px] h-[18px] bg-[#000000d6] rounded-[9px] border border-solid border-[#33302e91]" />
+          <div className="w-[18px] h-[18px] bg-amber-50 rounded-[9px] border border-solid border-[#33302e91]" />
 
-          <div className="w-[18px] h-[18px] bg-[#000000d6] rounded-[9px] border border-solid border-[#33302e91]" />
+          <div className="w-[18px] h-[18px] bg-amber-50 rounded-[9px] border border-solid border-[#33302e91]" />
 
-          <div className="w-[18px] h-[18px] bg-[#000000d6] rounded-[9px] border border-solid border-[#33302e91]" />
+          <div className="w-[18px] h-[18px] bg-amber-50 rounded-[9px] border border-solid border-[#33302e91]" />
         </div>
 
-        <img
-          className="absolute top-[263px] left-[calc(50.00%_-_38px)] w-[50px] h-[75px] aspect-[0.67] object-cover"
-          alt="Chatgpt image"
-          src={chatgptImage202599104155}
-        />
+        
       </div>
     </div>
   );
