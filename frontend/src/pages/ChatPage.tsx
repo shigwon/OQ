@@ -256,7 +256,7 @@ function ChatPage() {
     const extracted = parseRecommendations(message);
 
     try {
-      if (messageId && messageId.length < 13) {
+      if (messageId && !isNaN(Number(messageId))) {
         console.log('추천 데이터 요청 시작:', messageId);
         const response = await api.get(`/api/chat/messages/${messageId}/recommendations`);
         console.log('백엔드 응답:', response.data);
@@ -304,9 +304,7 @@ function ChatPage() {
         }
       }
 
-      console.warn('유효하지 않은 메시지 ID:', messageId, '(길이:', messageId?.length, ')');
-      console.warn('현재 messages 상태:', messages);
-      console.warn('각 메시지 ID:', messages.map(m => ({ id: m.id, sender: m.sender, isRecommendation: m.isRecommendation })));
+      console.warn('유효하지 않은 메시지 ID:', messageId);
       alert('추천 데이터를 불러올 수 없습니다. 메시지 ID가 유효하지 않습니다.');
     } catch (error) {
       console.error('추천 데이터 로드 실패:', error);
@@ -459,11 +457,20 @@ function ChatPage() {
               // complete 이벤트: 스트리밍 완료 및 최종 데이터
               else if (currentEventType === 'complete') {
                 let finalMessage = data.fullResponse || currentMessage || '응답을 받을 수 없습니다.';
+                const realChatMessageId = data.chatMessageId;
+                const isRecommendation = data.isRecommendation;
 
-                // 메시지 업데이트
+                // 메시지 업데이트 (실제 chatMessageId로 교체)
                 setMessages(prev =>
                   prev.map(msg =>
-                    msg.id === aiMessageId ? { ...msg, message: processMessageForDisplay(finalMessage) } : msg
+                    msg.id === aiMessageId
+                      ? {
+                          ...msg,
+                          id: realChatMessageId ? realChatMessageId.toString() : msg.id,
+                          message: processMessageForDisplay(finalMessage),
+                          isRecommendation: isRecommendation
+                        }
+                      : msg
                   )
                 );
 

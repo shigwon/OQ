@@ -243,11 +243,17 @@ public class AiController {
 
                 if (response.containsKey("data")) {
                     Map<String, Object> responseData = (Map<String, Object>) response.get("data");
-                    hasOutfits = responseData.containsKey("outfits") && responseData.get("outfits") != null;
-                    if (hasOutfits) {
+                    if (responseData.containsKey("outfits") && responseData.get("outfits") != null) {
                         Object outfitsObj = responseData.get("outfits");
-                        if (outfitsObj instanceof List) {
+                        if (outfitsObj instanceof Map) {
+                            Map<String, Object> outfitsMap = (Map<String, Object>) outfitsObj;
+                            if (outfitsMap.containsKey("outfits") && outfitsMap.get("outfits") instanceof List) {
+                                outfitsList = (List<Map<String, Object>>) outfitsMap.get("outfits");
+                                hasOutfits = true;
+                            }
+                        } else if (outfitsObj instanceof List) {
                             outfitsList = (List<Map<String, Object>>) outfitsObj;
+                            hasOutfits = true;
                         }
                     }
                 }
