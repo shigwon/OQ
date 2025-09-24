@@ -1430,8 +1430,9 @@ const MainPage = () => {
                                 alt="배경"
                                 style={{
                                     position: 'absolute',
-                                    top: 0,
-                                    left: 0,
+                                    top: '50%',
+                                    left: '50%',
+                                    transform: 'translate(-50%, -50%)',
                                     width: '100%',
                                     height: '100%',
                                     objectFit: 'cover',
@@ -1557,6 +1558,29 @@ const MainPage = () => {
                                 onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#6b7280'}
                             >
                                 마네킹
+                            </button>
+                            <button
+                                onClick={() => setSelectedSet(null)}
+                                style={{
+                                    backgroundColor: '#dc2626',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    padding: '8px 12px',
+                                    fontSize: '12px',
+                                    fontWeight: '500',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    transition: 'all 0.2s',
+                                    minWidth: '80px',
+                                    justifyContent: 'center'
+                                }}
+                                onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#b91c1c'}
+                                onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#dc2626'}
+                            >
+                                🔄 초기화
                             </button>
                             <button
                                 onClick={() => setSelectedSet(null)}
