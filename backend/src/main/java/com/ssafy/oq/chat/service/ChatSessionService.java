@@ -31,4 +31,14 @@ public interface ChatSessionService {
      */
     void deleteChatSession(Integer sessionId, User user);
 
+    /**
+     * 채팅 세션 제목 수정
+     */
+    ChatSessionResponseDto updateSessionTitle(Integer sessionId, User user, String newTitle);
+
+    /**
+     * 채팅 세션 제목 자동 생성
+     */
+    ChatSessionResponseDto generateSessionTitle(Integer sessionId, User user);
+
 }

@@ -2,6 +2,7 @@ package com.ssafy.oq.chat.controller;
 
 
 import com.ssafy.oq.chat.dto.ChatSessionResponseDto;
+import com.ssafy.oq.chat.dto.UpdateSessionTitleDto;
 import com.ssafy.oq.chat.entity.ChatSession;
 import com.ssafy.oq.chat.service.ChatSessionService;
 import com.ssafy.oq.user.entity.User;
@@ -159,6 +160,90 @@ public class ChatSessionController {
             }
         } catch (Exception e) {
             log.error("채팅 세션 삭제 오류: userId={}, sessionId={}", user.getUserId(), sessionId, e);
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    /**
+     * 채팅 세션 제목 수정
+     * @param user 인증된 사용자
+     * @param sessionId 채팅 세션 ID
+     * @param updateDto 제목 수정 요청 DTO
+     * @return 수정된 채팅 세션 정보
+     */
+    @Operation(summary = "채팅 세션 제목 수정", description = "채팅 세션의 제목을 수정합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "수정 성공"),
+            @ApiResponse(responseCode = "404", description = "세션을 찾을 수 없음"),
+            @ApiResponse(responseCode = "403", description = "수정 권한 없음"),
+            @ApiResponse(responseCode = "401", description = "인증 실패")
+    })
+    @PutMapping("/{sessionId}/title")
+    public ResponseEntity<ChatSessionResponseDto> updateSessionTitle(
+            @Parameter(hidden = true) @AuthenticationPrincipal User user,
+            @Parameter(description = "채팅 세션 ID") @PathVariable Integer sessionId,
+            @Valid @RequestBody UpdateSessionTitleDto updateDto) {
+
+        log.info("채팅 세션 제목 수정 요청: userId={}, sessionId={}, newTitle={}",
+                user.getUserId(), sessionId, updateDto.getTitle());
+
+        try {
+            ChatSessionResponseDto response = chatSessionService.updateSessionTitle(sessionId, user, updateDto.getTitle());
+            log.info("채팅 세션 제목 수정 성공: userId={}, sessionId={}", user.getUserId(), sessionId);
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            log.error("채팅 세션 제목 수정 실패: userId={}, sessionId={}", user.getUserId(), sessionId, e);
+
+            if (e.getMessage().contains("찾을 수 없습니다")) {
+                return ResponseEntity.notFound().build();
+            } else if (e.getMessage().contains("권한이 없습니다")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            } else {
+                return ResponseEntity.badRequest().build();
+            }
+        } catch (Exception e) {
+            log.error("채팅 세션 제목 수정 오류: userId={}, sessionId={}", user.getUserId(), sessionId, e);
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    /**
+     * 채팅 세션 제목 자동 생성
+     * @param user 인증된 사용자
+     * @param sessionId 채팅 세션 ID
+     * @return 자동 생성된 제목이 반영된 채팅 세션 정보
+     */
+    @Operation(summary = "채팅 세션 제목 자동 생성", description = "AI를 사용하여 채팅 내용을 기반으로 제목을 자동 생성합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "제목 생성 성공"),
+            @ApiResponse(responseCode = "404", description = "세션을 찾을 수 없음"),
+            @ApiResponse(responseCode = "403", description = "권한 없음"),
+            @ApiResponse(responseCode = "401", description = "인증 실패")
+    })
+    @PostMapping("/{sessionId}/auto-title")
+    public ResponseEntity<ChatSessionResponseDto> generateSessionTitle(
+            @Parameter(hidden = true) @AuthenticationPrincipal User user,
+            @Parameter(description = "채팅 세션 ID") @PathVariable Integer sessionId) {
+
+        log.info("채팅 세션 제목 자동 생성 요청: userId={}, sessionId={}", user.getUserId(), sessionId);
+
+        try {
+            ChatSessionResponseDto response = chatSessionService.generateSessionTitle(sessionId, user);
+            log.info("채팅 세션 제목 자동 생성 성공: userId={}, sessionId={}, generatedTitle={}",
+                    user.getUserId(), sessionId, response.getChatSessionTitle());
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            log.error("채팅 세션 제목 자동 생성 실패: userId={}, sessionId={}", user.getUserId(), sessionId, e);
+
+            if (e.getMessage().contains("찾을 수 없습니다")) {
+                return ResponseEntity.notFound().build();
+            } else if (e.getMessage().contains("권한이 없습니다")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            } else {
+                return ResponseEntity.badRequest().build();
+            }
+        } catch (Exception e) {
+            log.error("채팅 세션 제목 자동 생성 오류: userId={}, sessionId={}", user.getUserId(), sessionId, e);
             return ResponseEntity.internalServerError().build();
         }
     }
