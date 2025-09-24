@@ -3,28 +3,29 @@ FROM openjdk:8-jdk-slim
 
 # 2. 시스템 패키지 및 Python 설치
 RUN apt-get update && apt-get install -y \
-    python3 python3-pip curl wget procps \
+    python3 python3-pip \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 RUN ln -s /usr/bin/python3 /usr/bin/python
-ENV PYSPARK_PYTHON=python3
-ENV PYSPARK_DRIVER_PYTHON=python3
 
-# 3. 작업 디렉토리 설정
+# 3. Spark/Hadoop 환경 변수 설정
+# 컨테이너 실행 시 EC2 호스트의 폴더가 마운트될 것이므로,
+# 그 경로를 기준으로 환경 변수를 미리 설정해줍니다.
+ENV SPARK_HOME=/opt/spark-3.3.4-bin-hadoop3
+ENV HADOOP_HOME=/opt/hadoop-3.3.6
+ENV HADOOP_CONF_DIR=$HADOOP_HOME/etc/hadoop
+ENV PYTHONPATH=$SPARK_HOME/python:$SPARK_HOME/python/lib/py4j-0.10.9.5-src.zip
+ENV PATH=$PATH:$SPARK_HOME/bin:$HADOOP_HOME/bin
+
+# 4. 작업 디렉토리 설정
 WORKDIR /app
 
-# 4. Python 라이브러리 설치 (Gunicorn 추가)
-# requirements.txt 파일에 'gunicorn' 라인을 추가해주세요.
+# 5. Python 라이브러리 설치 (Gunicorn 추가)
 COPY requirements.txt ./
 RUN pip3 install --no-cache-dir -r requirements.txt
 
-# 5. EC2 호스트의 Hadoop 설정 파일을 컨테이너 안으로 복사
-# Docker 빌드 시, 호스트의 실제 경로에 있는 설정 파일들을 가져와 컨테이너에 심어줍니다.
-COPY /home/ubuntu/hadoop-3.3.6/etc/hadoop/core-site.xml /etc/hadoop/conf/
-COPY /home/ubuntu/hadoop-3.3.6/etc/hadoop/hdfs-site.xml /etc/hadoop/conf/
-
 # 6. 애플리케이션 코드 복사
-COPY *.py ./
+COPY api_server.py find_clothes.py ./
 
 # 7. 포트 노출
 EXPOSE 5000
