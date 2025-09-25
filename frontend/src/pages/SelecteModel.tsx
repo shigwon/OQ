@@ -79,7 +79,7 @@ const SelectModel = () => {
       const gender = "Male"; // 또는 "Female"
 
       const res = await axios.post(
-        `${BASE_URL}/api/images/model-choice`,
+        `${BASE_URL}/api/images/default-mannequin`,
         { gender },
         {
           headers: {
