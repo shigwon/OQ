@@ -52,6 +52,9 @@ public class ChatMessage {
     @Builder.Default
     private Boolean isRecommendation = false;
 
+    @Column(name = "flag")
+    private Integer flag;
+
     @OneToMany(mappedBy = "chatMessage", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference
     @Builder.Default

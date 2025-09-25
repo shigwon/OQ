@@ -117,6 +117,7 @@ function ChatPage() {
                   sender,
                   timestamp: new Date(msg.createdAt || msg.timestamp),
                   isRecommendation: msg.isRecommendation || false,
+                  flag: msg.flag,
                 };
               });
               setMessages(formattedMessages);
@@ -164,6 +165,7 @@ function ChatPage() {
             sender,
             timestamp: new Date(msg.createdAt || msg.timestamp),
             isRecommendation: msg.isRecommendation || false,
+            flag: msg.flag,
           };
         });
         setMessages(formattedMessages);
@@ -312,16 +314,22 @@ function ChatPage() {
       return false;
     }
 
-    const hasMustInclude = mustIncludeKeywords.some(keyword => message.includes(keyword));
-    const hasStructure = mustIncludeStructure.filter(keyword => message.includes(keyword)).length >= 2;
+    // 추천 메시지에 있어야 할 핵심 키워드들
+    const coreRecommendationKeywords = [
+      '추천 코디',
+      '스타일링 팁',
+      'TPO 적합성',
+      '첫 번째 코디',
+      '두 번째 코디',
+      '세 번째 코디'
+    ];
+
+    const hasCoreKeywords = coreRecommendationKeywords.some(keyword => message.includes(keyword));
 
     // Extract and validate recommendation data
-    if (hasMustInclude || hasStructure) {
+    if (hasSpecificKeywords || hasRecommendationStructure || hasCoreKeywords) {
       const extracted = parseRecommendations(message);
-      return extracted.length > 0 && extracted.some(rec =>
-        rec.items && rec.items.length > 0 &&
-        (rec.styling_tips || rec.tpo_reason)
-      );
+      return extracted.length > 0 || hasCoreKeywords; // 추천 키워드가 있으면 true
     }
 
     return false;
@@ -547,6 +555,8 @@ function ChatPage() {
                 let finalMessage = data.fullResponse || currentMessage || '응답을 받을 수 없습니다.';
                 const realChatMessageId = data.chatMessageId;
                 const isRecommendation = data.isRecommendation;
+                const flag = data.flag;
+
 
                 // 메시지 업데이트 (실제 chatMessageId로 교체)
                 setMessages(prev =>
@@ -556,7 +566,8 @@ function ChatPage() {
                           ...msg,
                           id: realChatMessageId ? realChatMessageId.toString() : msg.id,
                           message: processMessageForDisplay(finalMessage),
-                          isRecommendation: isRecommendation
+                          isRecommendation: isRecommendation,
+                          flag: flag
                         }
                       : msg
                   )
@@ -894,7 +905,7 @@ function ChatPage() {
                             }}
                           />
 
-                          {message.sender === 'ai' && message.flag === 1 && (
+                          {message.sender === 'ai' && (message.flag === 1 || message.isRecommendation || isClothingRecommendation(message.message || '')) && (
                             <div className="mt-4 pt-3 border-t border-white/10">
                               <button
                                 onClick={() => handleRecommendationClick(message.message || '', message.id)}

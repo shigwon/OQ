@@ -241,9 +241,19 @@ public class AiController {
 
                 boolean hasOutfits = false;
                 List<Map<String, Object>> outfitsList = null;
+                Integer flag = null;
 
                 if (response.containsKey("data")) {
                     Map<String, Object> responseData = (Map<String, Object>) response.get("data");
+
+                    // flag 값 추출
+                    if (responseData.containsKey("flag")) {
+                        flag = (Integer) responseData.get("flag");
+                        log.info("AI 응답에서 flag 값 추출: {}", flag);
+                    } else {
+                        log.info("AI 응답에 flag 값 없음. responseData 키들: {}", responseData.keySet());
+                    }
+
                     if (responseData.containsKey("outfits") && responseData.get("outfits") != null) {
                         Object outfitsObj = responseData.get("outfits");
                         if (outfitsObj instanceof Map) {
@@ -266,6 +276,7 @@ public class AiController {
                         .messageContent(aiResponseContent)
                         .senderType(SenderType.AI)
                         .isRecommendation(isRecommendation)
+                        .flag(flag)
                         .build();
                 ChatMessage savedMessage = chatMessageService.createChatMessage(aiMessage);
 
@@ -278,10 +289,11 @@ public class AiController {
                 log.info("스트리밍 완료, complete 이벤트 전송");
                 AiResponseDto responseDto = convertToResponseDto(response);
 
-                // chatMessageId와 isRecommendation 추가
+                // chatMessageId와 isRecommendation, flag 추가
                 Map<String, Object> completeData = new HashMap<>();
                 completeData.put("chatMessageId", savedMessage.getChatMessageId());
                 completeData.put("isRecommendation", savedMessage.getIsRecommendation());
+                completeData.put("flag", savedMessage.getFlag());
                 completeData.put("response", responseDto);
 
                 try {
