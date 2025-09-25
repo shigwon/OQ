@@ -2,19 +2,18 @@
 import os
 import base64
 import findspark
+import json
 
 # 2. Spark를 사용하기 전에 초기화합니다.
 findspark.init()
 
-from flask import Flask, request, jsonify
+# 💡 jsonify 대신 Response 객체를 직접 사용합니다.
+from flask import Flask, request, Response
 from pyspark.sql import SparkSession
 from find_clothes import find_outfit_set
 
 # 3. Flask 애플리케이션을 초기화합니다.
 app = Flask(__name__)
-
-# jsonify가 키를 알파벳 순으로 자동 정렬하는 기능을 비활성화합니다.
-app.config['JSON_SORT_KEYS'] = False
 
 # 4. Spark 세션을 담을 전역 변수와 이미지 기본 경로를 설정합니다.
 spark_session = None
@@ -29,7 +28,7 @@ def get_spark_session():
         print("Initializing Spark Session for the first time...")
         spark_session = SparkSession.builder \
             .appName("ClothingAPI_SparkSession_Gunicorn") \
-            .config("spark.driver.memory", "512m") \
+            .config("driver.memory", "512m") \
             .getOrCreate()
         print("Spark Session Initialized.")
     return spark_session
@@ -70,9 +69,11 @@ def find_outfits_api():
     try:
         request_data = request.get_json()
         if not request_data or 'outfit-sets' not in request_data:
-            return jsonify({"error": "요청 본문에 'outfit-sets' 키가 포함된 JSON이 필요합니다."}), 400
+            error_payload = json.dumps({"error": "요청 본문에 'outfit-sets' 키가 포함된 JSON이 필요합니다."})
+            return Response(error_payload, status=400, mimetype='application/json')
     except Exception as e:
-        return jsonify({"error": f"JSON 파싱 실패: {str(e)}"}), 400
+        error_payload = json.dumps({"error": f"JSON 파싱 실패: {str(e)}"})
+        return Response(error_payload, status=400, mimetype='application/json')
 
     results = []
     outfit_sets_requests = request_data['outfit-sets']
@@ -106,12 +107,11 @@ def find_outfits_api():
             if bottom_path:
                 bottom_data = encode_image_to_base64(bottom_criteria, bottom_path)
             else:
-                if "error" in found_paths and "하의" in found_paths["error"]:
+                if "error" in found_paths and "하의" in found_paths.get("error", ""):
                     bottom_data = {"error": found_paths["error"]}
                 else:
                     bottom_data = {"error": "조건에 맞는 하의를 찾을 수 없습니다."}
 
-            # 원하는 순서대로 새로운 딕셔너리를 명시적으로 생성합니다.
             ordered_set_result = {
                 "set-index": set_index,
                 "top": top_data,
@@ -123,11 +123,17 @@ def find_outfits_api():
 
             results.append(ordered_set_result)
 
-        return jsonify({"outfit-sets-results": results})
+        # jsonify 대신 Response와 json.dumps를 사용합니다.
+        final_payload = {"outfit-sets-results": results}
+        # sort_keys=False를 명시하여 딕셔너리 생성 순서를 보장합니다.
+        json_string = json.dumps(final_payload, ensure_ascii=False, indent=None)
+
+        return Response(json_string, mimetype='application/json')
 
     except Exception as e:
         print(f"An error occurred: {e}")
-        return jsonify({"error": f"서버 내부 오류 발생: {str(e)}"}), 500
+        error_payload = json.dumps({"error": f"서버 내부 오류 발생: {str(e)}"})
+        return Response(error_payload, status=500, mimetype='application/json')
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True, use_reloader=False)
