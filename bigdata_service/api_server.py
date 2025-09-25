@@ -1,5 +1,6 @@
 # 1. 필요한 라이브러리들을 가져옵니다.
 import os
+import base64
 import findspark
 
 # 2. Spark를 사용하기 전에 초기화합니다.
@@ -7,14 +8,14 @@ findspark.init()
 
 from flask import Flask, request, jsonify
 from pyspark.sql import SparkSession
-# find_clothes.py에서 새로운 함수를 가져올 것이므로 수정합니다.
 from find_clothes import find_outfit_set
 
 # 3. Flask 애플리케이션을 초기화합니다.
 app = Flask(__name__)
 
-# Spark 세션을 담을 전역 변수를 None으로 선언합니다.
+# 4. Spark 세션을 담을 전역 변수와 이미지 기본 경로를 설정합니다.
 spark_session = None
+IMAGE_DIR = "/home/ubuntu/dataset/image"
 
 def get_spark_session():
     """
@@ -30,14 +31,43 @@ def get_spark_session():
         print("Spark Session Initialized.")
     return spark_session
 
-# API 엔드포인트: 여러 옷 세트 검색
+def encode_image_to_base64(criteria, hdfs_path):
+    """
+    이미지 경로를 받아 base64 인코딩된 문자열과 파일명을 반환합니다.
+    """
+    try:
+        # HDFS 경로에서 파일명 추출
+        image_filename = os.path.basename(hdfs_path)
+        # 요청 데이터에서 카테고리 정보 가져오기
+        category = criteria.get('category')
+        if not category:
+            return {"error": "요청 데이터에 'category' 정보가 없습니다."}
+
+        # EC2 서버의 실제 이미지 파일 경로 조합
+        local_image_path = os.path.join(IMAGE_DIR, category, image_filename)
+
+        if not os.path.exists(local_image_path):
+            return {"error": f"서버에서 이미지 파일을 찾을 수 없습니다: {local_image_path}"}
+
+        # 파일을 바이너리(rb) 모드로 읽어 base64로 인코딩
+        with open(local_image_path, "rb") as image_file:
+            encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
+
+        return {
+            "filename": image_filename,
+            "image_base64": encoded_string
+        }
+    except Exception as e:
+        print(f"이미지 처리 오류 ({hdfs_path}): {e}")
+        return {"error": "이미지를 처리하는 중 오류가 발생했습니다."}
+
+
 @app.route('/find-outfits', methods=['POST'])
 def find_outfits_api():
     """
     JSON 요청을 받아 여러 옷 세트를 검색하고,
-    각 세트에 대한 이미지 경로를 JSON으로 반환합니다.
+    각 세트의 파일명과 base64 인코딩된 이미지를 JSON으로 반환합니다.
     """
-    # 1. POST 요청의 본문(body)에서 JSON 데이터를 파싱합니다.
     try:
         request_data = request.get_json()
         if not request_data or 'outfit-sets' not in request_data:
@@ -46,96 +76,62 @@ def find_outfits_api():
         return jsonify({"error": f"JSON 파싱 실패: {str(e)}"}), 400
 
     results = []
-    outfit_sets = request_data['outfit-sets']
+    outfit_sets_requests = request_data['outfit-sets']
 
     try:
-        # 2. API가 호출될 때 Spark 세션을 안전하게 얻습니다.
         spark = get_spark_session()
 
-        # 3. 요청된 각 세트를 순회하며 옷을 찾습니다.
-        for outfit_set in outfit_sets:
+        for outfit_set in outfit_sets_requests:
             set_index = outfit_set.get('set-index')
             top_criteria = outfit_set.get('top')
             bottom_criteria = outfit_set.get('bottom')
 
-            # 필수 데이터가 없는 경우, 해당 세트는 건너뜁니다.
             if not all([set_index, top_criteria, bottom_criteria]):
                 continue
 
-            # 4. find_clothes.py에 새로 만들 find_outfit_set 함수 호출
-            # 이 함수는 상의와 하의 이미지 경로를 담은 딕셔너리를 반환해야 합니다.
+            # 1. find_clothes.py 함수를 호출하여 HDFS 경로를 먼저 찾습니다.
             found_paths = find_outfit_set(
                 spark=spark,
                 top_criteria=top_criteria,
                 bottom_criteria=bottom_criteria
             )
 
-            # 결과에 set-index와 찾은 경로를 함께 추가합니다.
-            if "error" not in found_paths:
-                results.append({
-                    "set-index": set_index,
-                    "top_image_path": found_paths.get("top_image_path"),
-                    "bottom_image_path": found_paths.get("bottom_image_path")
-                })
+            # 2. 결과를 바탕으로 최종 응답 객체를 조립합니다.
+            set_result = {"set-index": set_index}
+
+            # 3. 상의 이미지를 찾아 base64로 인코딩합니다.
+            top_path = found_paths.get("top_image_path")
+            if top_path:
+                set_result["top"] = encode_image_to_base64(top_criteria, top_path)
             else:
-                # 검색 중 에러가 발생한 경우
-                results.append({
-                    "set-index": set_index,
-                    "error": found_paths.get("error")
-                })
+                set_result["top"] = {"error": "조건에 맞는 상의를 찾을 수 없습니다."}
 
-        # 5. 최종적으로 찾은 모든 세트 정보를 JSON으로 반환합니다.
-        return jsonify({"outfit-results": results})
+            # 4. 하의 이미지를 찾아 base64로 인코딩합니다.
+            bottom_path = found_paths.get("bottom_image_path")
+            if bottom_path:
+                set_result["bottom"] = encode_image_to_base64(bottom_criteria, bottom_path)
+            else:
+                # find_outfit_set에서 이미 에러를 반환한 경우, 그 메시지를 사용합니다.
+                if "error" in found_paths and "하의" in found_paths["error"]:
+                    set_result["bottom"] = {"error": found_paths["error"]}
+                else:
+                    set_result["bottom"] = {"error": "조건에 맞는 하의를 찾을 수 없습니다."}
+
+            # 두 아이템 중 하나라도 못찾은 경우에 대한 에러 통합 (옵션)
+            if "error" in found_paths:
+                if "상의" in found_paths["error"] and "하의" in found_paths["error"]:
+                    set_result = {"set-index": set_index, "error": found_paths["error"]}
+
+
+            results.append(set_result)
+
+        # 5. 최종 결과를 JSON으로 반환합니다.
+        # 참고 코드의 출력 키('outfit-sets-results')를 사용합니다.
+        return jsonify({"outfit-sets-results": results})
 
     except Exception as e:
         print(f"An error occurred: {e}")
         return jsonify({"error": f"서버 내부 오류 발생: {str(e)}"}), 500
 
-# '/find-clothing' API 엔드포인트를 정의합니다.
-@app.route('/find-clothing', methods=['GET'])
-def find_clothing_api():
-    # URL 쿼리 파라미터로부터 요청 값을 받습니다.
-    category_req = request.args.get('category')
-    color_req = request.args.get('color')
-    material_req = request.args.get('material')
-
-    if not all([category_req, color_req, material_req]):
-        return jsonify({"error": "필수 파라미터가 누락되었습니다. (category, color, material)"}), 400
-
-    try:
-        # API가 호출될 때마다 이 함수를 통해 Spark 세션을 안전하게 얻습니다.
-        spark = get_spark_session()
-
-        # HDFS에서 이미지 정보를 검색합니다.
-        result_dict = find_one_image(
-            spark=spark,
-            category_name=category_req,
-            color=color_req,
-            fiber_composition=material_req
-        )
-
-        if "error" in result_dict:
-            return jsonify(result_dict), 404
-
-        # 성공 결과를 처리하여 이미지 파일을 직접 전송합니다.
-        hdfs_image_path = result_dict.get("path")
-        category_found = result_dict.get("category")
-        image_filename = os.path.basename(hdfs_image_path)
-
-        local_image_path = os.path.join(IMAGE_DIR, category_found, image_filename)
-
-        if not os.path.exists(local_image_path):
-            return jsonify({"error": f"서버에서 이미지 파일을 찾을 수 없습니다: {local_image_path}"}), 404
-
-        return send_file(local_image_path)
-
-    except Exception as e:
-        # 오류 발생 시 Docker 로그에 구체적인 에러 메시지가 남게 됩니다.
-        print(f"An error occurred: {e}")
-        return jsonify({"error": f"서버 내부 오류 발생: {str(e)}"}), 500
-
-# 이 파일을 직접 실행할 때만 Flask 개발 서버를 구동합니다.
 if __name__ == '__main__':
-    # use_reloader=False는 Spark 컨텍스트가 두 번 생성되는 것을 방지합니다.
     app.run(host='0.0.0.0', port=5000, debug=True, use_reloader=False)
-
