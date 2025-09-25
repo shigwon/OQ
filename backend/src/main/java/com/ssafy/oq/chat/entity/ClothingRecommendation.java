@@ -41,6 +41,18 @@ public class ClothingRecommendation {
     @Column(name = "set_number")
     private Integer setNumber;
 
+    @Column(name = "title")
+    private String title;
+
+    @Column(name = "description", columnDefinition = "TEXT")
+    private String description;
+
+    @Column(name = "styling_tips", columnDefinition = "TEXT")
+    private String stylingTips;
+
+    @Column(name = "tpo_reason", columnDefinition = "TEXT")
+    private String tpoReason;
+
     @OneToMany(mappedBy = "clothingRecommendation", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference
     @Builder.Default

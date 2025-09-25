@@ -7,6 +7,7 @@ import com.ssafy.oq.ai.service.KafkaAiService;
 import com.ssafy.oq.ai.service.HadoopService;
 import com.ssafy.oq.ai.util.ImageCompressor;
 import com.ssafy.oq.chat.dto.SaveRecommendationRequestDto;
+import com.ssafy.oq.chat.dto.ChatMessageResponseDto;
 import com.ssafy.oq.chat.entity.ChatMessage;
 import com.ssafy.oq.chat.entity.ChatSession;
 import com.ssafy.oq.chat.entity.SenderType;
@@ -365,6 +366,11 @@ public class AiController {
         try {
             log.info("추천 아이템 저장 시작: 메시지 ID = {}, outfits = {}", chatMessageId, outfits);
 
+            ChatMessageResponseDto messageDto = chatMessageService.getMessageWithRecommendations(chatMessageId);
+            String aiResponse = messageDto.getMessageContent() != null ? messageDto.getMessageContent() : "";
+
+            log.info("AI 응답 메시지 내용: {}", aiResponse);
+
             List<SaveRecommendationRequestDto.RecommendationSetDto> sets = new ArrayList<>();
 
             for (int i = 0; i < outfits.size(); i++) {
@@ -373,14 +379,17 @@ public class AiController {
 
                 List<SaveRecommendationRequestDto.RecommendationItemRequestDto> items = new ArrayList<>();
 
-                // 상의 처리
+                String title = parseRecommendationTitle(aiResponse, setNumber);
+                String description = parseRecommendationDescription(aiResponse, setNumber);
+                String stylingTips = parseRecommendationStylingTips(aiResponse, setNumber);
+                String tpoReason = parseRecommendationTpoReason(aiResponse, setNumber);
+
                 if (outfit.containsKey("top")) {
                     Map<String, Object> top = (Map<String, Object>) outfit.get("top");
                     String categoryName = (String) top.get("category_name");
                     String color = (String) top.get("color");
                     String material = (String) top.get("material");
 
-                    // Hadoop에 이미지 요청 (실제로는 더미 base64 사용)
                     String imageBase64 = getDummyImageBase64();
                     String compressedImage = ImageCompressor.compressBase64Image(imageBase64);
 
@@ -393,7 +402,6 @@ public class AiController {
                     items.add(topItem);
                 }
 
-                // 하의 처리
                 if (outfit.containsKey("bottom")) {
                     Map<String, Object> bottom = (Map<String, Object>) outfit.get("bottom");
                     String categoryName = (String) bottom.get("category_name");
@@ -415,6 +423,10 @@ public class AiController {
                 SaveRecommendationRequestDto.RecommendationSetDto setDto =
                         SaveRecommendationRequestDto.RecommendationSetDto.builder()
                                 .setNumber(setNumber)
+                                .title(title)
+                                .description(description)
+                                .stylingTips(stylingTips)
+                                .tpoReason(tpoReason)
                                 .items(items)
                                 .build();
                 sets.add(setDto);
@@ -431,6 +443,59 @@ public class AiController {
         } catch (Exception e) {
             log.error("추천 아이템 저장 실패", e);
         }
+    }
+
+    private String parseRecommendationTitle(String aiResponse, int setNumber) {
+        String pattern = setNumber + "\\.(\\s*)([^\\n]+?)(?=\\n|$)";
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile(pattern);
+        java.util.regex.Matcher m = p.matcher(aiResponse);
+        if (m.find()) {
+            String title = m.group(2).trim();
+            log.info("파싱된 제목 (세트 {}): {}", setNumber, title);
+            return setNumber + ". " + title;
+        }
+        return "추천 " + setNumber;
+    }
+
+    private String parseRecommendationDescription(String aiResponse, int setNumber) {
+        String titlePattern = setNumber + "\\.\\s*[^\\n]+\\n";
+        String descEndPattern = "(구성 아이템:|스타일링 팁:|$)";
+
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile(
+            titlePattern + "([\\s\\S]*?)(?=" + descEndPattern + ")",
+            java.util.regex.Pattern.DOTALL
+        );
+        java.util.regex.Matcher m = p.matcher(aiResponse);
+        if (m.find()) {
+            String description = m.group(1).trim();
+            log.info("파싱된 설명 (세트 {}): {}", setNumber, description);
+            return description;
+        }
+        return "세트 " + setNumber;
+    }
+
+    private String parseRecommendationStylingTips(String aiResponse, int setNumber) {
+        String sectionPattern = setNumber + "\\.([\\s\\S]*?)스타일링 팁[:\\s]*([^\\n]+(?:\\n(?!TPO 적합성:|---|\\" + (setNumber + 1) + "\\.).*?)*)";
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile(sectionPattern);
+        java.util.regex.Matcher m = p.matcher(aiResponse);
+        if (m.find()) {
+            String tips = m.group(2).trim();
+            log.info("파싱된 스타일링 팁 (세트 {}): {}", setNumber, tips);
+            return tips;
+        }
+        return "";
+    }
+
+    private String parseRecommendationTpoReason(String aiResponse, int setNumber) {
+        String sectionPattern = setNumber + "\\.([\\s\\S]*?)TPO 적합성[:\\s]*([^\\n]+(?:\\n(?!---|\\" + (setNumber + 1) + "\\.).*?)*)";
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile(sectionPattern);
+        java.util.regex.Matcher m = p.matcher(aiResponse);
+        if (m.find()) {
+            String tpo = m.group(2).trim();
+            log.info("파싱된 TPO 적합성 (세트 {}): {}", setNumber, tpo);
+            return tpo;
+        }
+        return "";
     }
 
     private String getDummyImageBase64() {
