@@ -1,21 +1,24 @@
 # 1. 필요한 라이브러리들을 가져옵니다.
 import os
+import base64
 import findspark
 
 # 2. Spark를 사용하기 전에 초기화합니다.
-# 이 코드가 pyspark 라이브러리에게 EC2에 마운트된 Spark의 위치를 명확히 알려줍니다.
-# Dockerfile에 설정된 SPARK_HOME 환경 변수를 참조하여 자동으로 경로를 설정합니다.
 findspark.init()
 
-from flask import Flask, request, jsonify, send_file
+from flask import Flask, request, jsonify
 from pyspark.sql import SparkSession
-from find_clothes import find_one_image
+from find_clothes import find_outfit_set
 
 # 3. Flask 애플리케이션을 초기화합니다.
 app = Flask(__name__)
 
-# Spark 세션을 담을 전역 변수를 None으로 선언합니다.
+# jsonify가 키를 알파벳 순으로 자동 정렬하는 기능을 비활성화합니다.
+app.config['JSON_SORT_KEYS'] = False
+
+# 4. Spark 세션을 담을 전역 변수와 이미지 기본 경로를 설정합니다.
 spark_session = None
+IMAGE_DIR = "/home/ubuntu/dataset/image"
 
 def get_spark_session():
     """
@@ -24,7 +27,6 @@ def get_spark_session():
     global spark_session
     if spark_session is None:
         print("Initializing Spark Session for the first time...")
-        # .config()를 사용하여 드라이버 메모리를 512MB로 제한
         spark_session = SparkSession.builder \
             .appName("ClothingAPI_SparkSession_Gunicorn") \
             .config("spark.driver.memory", "512m") \
@@ -32,53 +34,100 @@ def get_spark_session():
         print("Spark Session Initialized.")
     return spark_session
 
-# EC2 서버에 실제 이미지들이 저장된 기본 폴더 경로를 설정합니다.
-IMAGE_DIR = "/home/ubuntu/dataset/image"
-
-# '/find-clothing' API 엔드포인트를 정의합니다.
-@app.route('/find-clothing', methods=['GET'])
-def find_clothing_api():
-    # URL 쿼리 파라미터로부터 요청 값을 받습니다.
-    category_req = request.args.get('category')
-    color_req = request.args.get('color')
-    material_req = request.args.get('material')
-
-    if not all([category_req, color_req, material_req]):
-        return jsonify({"error": "필수 파라미터가 누락되었습니다. (category, color, material)"}), 400
-
+def encode_image_to_base64(criteria, hdfs_path):
+    """
+    이미지 경로를 받아 base64 인코딩된 문자열과 파일명을 반환합니다.
+    """
     try:
-        # API가 호출될 때마다 이 함수를 통해 Spark 세션을 안전하게 얻습니다.
-        spark = get_spark_session()
+        image_filename = os.path.basename(hdfs_path)
+        category = criteria.get('category')
+        if not category:
+            return {"error": "요청 데이터에 'category' 정보가 없습니다."}
 
-        # HDFS에서 이미지 정보를 검색합니다.
-        result_dict = find_one_image(
-            spark=spark,
-            category_name=category_req,
-            color=color_req,
-            fiber_composition=material_req
-        )
-
-        if "error" in result_dict:
-            return jsonify(result_dict), 404
-
-        # 성공 결과를 처리하여 이미지 파일을 직접 전송합니다.
-        hdfs_image_path = result_dict.get("path")
-        category_found = result_dict.get("category")
-        image_filename = os.path.basename(hdfs_image_path)
-
-        local_image_path = os.path.join(IMAGE_DIR, category_found, image_filename)
+        local_image_path = os.path.join(IMAGE_DIR, category, image_filename)
 
         if not os.path.exists(local_image_path):
-            return jsonify({"error": f"서버에서 이미지 파일을 찾을 수 없습니다: {local_image_path}"}), 404
+            return {"error": f"서버에서 이미지 파일을 찾을 수 없습니다: {local_image_path}"}
 
-        return send_file(local_image_path)
+        with open(local_image_path, "rb") as image_file:
+            encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
+
+        return {
+            "filename": image_filename,
+            "image_base64": encoded_string
+        }
+    except Exception as e:
+        print(f"이미지 처리 오류 ({hdfs_path}): {e}")
+        return {"error": "이미지를 처리하는 중 오류가 발생했습니다."}
+
+
+@app.route('/find-outfits', methods=['POST'])
+def find_outfits_api():
+    """
+    JSON 요청을 받아 여러 옷 세트를 검색하고,
+    각 세트의 파일명과 base64 인코딩된 이미지를 JSON으로 반환합니다.
+    """
+    try:
+        request_data = request.get_json()
+        if not request_data or 'outfit-sets' not in request_data:
+            return jsonify({"error": "요청 본문에 'outfit-sets' 키가 포함된 JSON이 필요합니다."}), 400
+    except Exception as e:
+        return jsonify({"error": f"JSON 파싱 실패: {str(e)}"}), 400
+
+    results = []
+    outfit_sets_requests = request_data['outfit-sets']
+
+    try:
+        spark = get_spark_session()
+
+        for outfit_set in outfit_sets_requests:
+            set_index = outfit_set.get('set-index')
+            top_criteria = outfit_set.get('top')
+            bottom_criteria = outfit_set.get('bottom')
+
+            if not all([set_index, top_criteria, bottom_criteria]):
+                continue
+
+            found_paths = find_outfit_set(
+                spark=spark,
+                top_criteria=top_criteria,
+                bottom_criteria=bottom_criteria
+            )
+
+            top_data = {}
+            top_path = found_paths.get("top_image_path")
+            if top_path:
+                top_data = encode_image_to_base64(top_criteria, top_path)
+            else:
+                top_data = {"error": "조건에 맞는 상의를 찾을 수 없습니다."}
+
+            bottom_data = {}
+            bottom_path = found_paths.get("bottom_image_path")
+            if bottom_path:
+                bottom_data = encode_image_to_base64(bottom_criteria, bottom_path)
+            else:
+                if "error" in found_paths and "하의" in found_paths["error"]:
+                    bottom_data = {"error": found_paths["error"]}
+                else:
+                    bottom_data = {"error": "조건에 맞는 하의를 찾을 수 없습니다."}
+
+            # 원하는 순서대로 새로운 딕셔너리를 명시적으로 생성합니다.
+            ordered_set_result = {
+                "set-index": set_index,
+                "top": top_data,
+                "bottom": bottom_data
+            }
+
+            if "error" in found_paths and "상의" in found_paths.get("error", "") and "하의" in found_paths.get("error", ""):
+                ordered_set_result = {"set-index": set_index, "error": found_paths["error"]}
+
+            results.append(ordered_set_result)
+
+        return jsonify({"outfit-sets-results": results})
 
     except Exception as e:
-        # 오류 발생 시 Docker 로그에 구체적인 에러 메시지가 남게 됩니다.
         print(f"An error occurred: {e}")
         return jsonify({"error": f"서버 내부 오류 발생: {str(e)}"}), 500
 
-# 이 파일을 직접 실행할 때만 Flask 개발 서버를 구동합니다. (로컬 테스트용)
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True, use_reloader=False)
-

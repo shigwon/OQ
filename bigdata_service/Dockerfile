@@ -31,5 +31,5 @@ COPY api_server.py find_clothes.py ./
 EXPOSE 5000
 
 # 8. Gunicorn 프로덕션 서버로 앱 실행 (기존과 동일)
-CMD ["gunicorn", "--workers", "3", "--bind", "0.0.0.0:5000", "--timeout", "120", "api_server:app"]
+CMD ["gunicorn", "--workers", "3", "--bind", "0.0.0.0:5000", "--timeout", "300", "api_server:app"]
 
