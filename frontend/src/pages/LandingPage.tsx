@@ -169,9 +169,9 @@ const ScrollVelocity: React.FC<ScrollVelocityProps> = ({
         </motionNew.div>
       </div>
     );
-  }
+    }
 
-  return (
+    return (
     <section>
       {texts.map((text: string, index: number) => (
         <VelocityText
@@ -275,7 +275,7 @@ export const LandingPage = () => {
             />
           </div>
         </div>
-      </div>
+            </div>
 
       <div className="flex-[0_0_auto] flex flex-col items-center justify-center relative self-stretch w-full">
         {/* 첫 번째 섹션 */}
@@ -287,8 +287,8 @@ export const LandingPage = () => {
               alt="고민"
               src={고민}
             />
-          </div>
-          
+        </div>
+
            {/* 전체 화면 너비를 사용하는 텍스트 */}
            <div className="flex flex-col justify-center gap-0 relative w-full" style={{
              transform: 'translateY(20px)'
@@ -345,7 +345,7 @@ export const LandingPage = () => {
               {/* 사각형 박스 안에 텍스트 */}
               <div className="flex bg-lime-200 rounded-[10px]  shadow-lg" style={{
                 transform: 'translateY(10px)',
-                position: 'relative',
+          position: 'relative',
                 marginLeft: '250px',
                 width: 'fit-content',
                 padding: '10px 20px'
@@ -363,7 +363,7 @@ export const LandingPage = () => {
                 </p>
               </div>
           </div>
-        </div>
+            </div>
 
         {/* 두 번째 섹션 */}
         <div className="pt-[300px] pb-[120px] px-[10px] relative self-stretch w-full flex-[0_0_auto] overflow-hidden">
@@ -375,7 +375,7 @@ export const LandingPage = () => {
               src={선택하는중}
             />
           </div>
-          
+
           {/* 전체 화면 너비를 사용하는 텍스트 */}
           <div className="flex flex-col justify-center gap-0 relative w-full" style={{
             transform: 'translateY(20px)'
@@ -407,7 +407,7 @@ export const LandingPage = () => {
                    fontSize: '6.5rem', 
                    lineHeight: '5.5rem',
                    fontFamily: 'YeogiOttaeJalnanGothic',
-                   fontWeight: 'bold',
+                    fontWeight: 'bold',
                    color: '#fffbeb',
                    opacity: 0.5,
                    marginRight: '50px'
@@ -423,7 +423,7 @@ export const LandingPage = () => {
                    fontSize: '5.5rem', 
                    lineHeight: '5rem',
                    fontFamily: 'YeogiOttaeJalnanGothic',
-                   fontWeight: 'bold',
+                    fontWeight: 'bold',
                    color: '#ffffff',
                    opacity: 0.2,
                    marginRight: '50px'
@@ -442,13 +442,13 @@ export const LandingPage = () => {
                   color: '#023534',
                   fontSize: '1.8rem',
                   fontWeight: '300',
-                  margin: 0,
+                    margin: 0,
                   lineHeight: '1.6'
-                }}>
+                  }}>
                   AI 에이전트가 TPO, 날씨, 스타일, 컬러 등 다양한 요소를<br />
                   종합적으로 분석하여 당신의 의도를 정확히 파악합니다.
-                </p>
-              </div>
+                  </p>
+                </div>
           </div>
         </div>
       </div>
@@ -463,8 +463,8 @@ export const LandingPage = () => {
               alt="추천받아행복"
               src={추천받아행복}
             />
-          </div>
-          
+            </div>
+
           {/* 전체 화면 너비를 사용하는 텍스트 */}
           <div className="flex flex-col justify-center gap-0 relative w-full" style={{
             transform: 'translateY(20px)'
@@ -656,8 +656,8 @@ export const LandingPage = () => {
               </div>
             </div>
           </div>
-        </div>
-      </div>
+            </div>
+          </div>
 
       {/* OQ is Real Section */}
       <div className="relative w-[1280px] h-[821px] bg-green">
@@ -666,7 +666,7 @@ export const LandingPage = () => {
           className={`absolute top-[151px]  mt-[80px] left-[calc(50.00%_-_253px)] h-[186px] flex items-center justify-center text-amber-50 text-8xl tracking-[-0.64px] leading-[135.6px] text-center transition-all duration-1000
             ${oqRealInView ? 'opacity-100 transform scale-100' : 'opacity-0 transform scale-95'}
           `}
-          style={{
+              style={{
             fontFamily: 'ReperipointOblique',
             fontWeight: '200'
           }}
@@ -677,10 +677,10 @@ export const LandingPage = () => {
           
         </div>
 
-          <button 
+            <button
             onClick={() => navigate('/login')}
             className="absolute top-[586px] left-[calc(50.00%_-_562px)] w-[1124px] h-[187px] flex bg-amber-50 rounded-[999px] overflow-hidden hover:shadow-lg cursor-pointer group"
-            style={{
+              style={{
               position: 'relative',
               isolation: 'isolate'
             }}
@@ -716,7 +716,7 @@ export const LandingPage = () => {
           >
             궁금하지 않나요? OQ 이후 당신의 모습이?
           </p>
-        </button>
+            </button>
 
         {/* <div className="absolute top-[436px] left-[825px] w-[213px] h-[18px] flex gap-[41px]">
           <div className="w-[18px] h-[18px] bg-amber-50 rounded-[9px] border border-solid border-[#33302e91]" />
@@ -729,8 +729,8 @@ export const LandingPage = () => {
         </div> */}
 
         
-      </div>
-    </div>
+          </div>
+        </div>
   );
 }
 
