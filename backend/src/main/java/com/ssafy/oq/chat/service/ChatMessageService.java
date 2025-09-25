@@ -3,6 +3,7 @@ package com.ssafy.oq.chat.service;
 import com.ssafy.oq.chat.dto.ChatMessageRequestDto;
 import com.ssafy.oq.chat.dto.ChatMessageResponseDto;
 import com.ssafy.oq.chat.dto.SaveRecommendationRequestDto;
+import com.ssafy.oq.chat.dto.UpdateRecommendationImagesRequestDto;
 import com.ssafy.oq.chat.entity.ChatMessage;
 import java.util.List;
 
@@ -31,4 +32,9 @@ public interface ChatMessageService {
      * 메시지와 추천 정보 함께 가져오기
      */
     public ChatMessageResponseDto getMessageWithRecommendations(int chatMessageId);
+
+    /**
+     * 추천 이미지 업데이트하기
+     */
+    public void updateRecommendationImages(int chatMessageId, int setNumber, UpdateRecommendationImagesRequestDto requestDto);
 }

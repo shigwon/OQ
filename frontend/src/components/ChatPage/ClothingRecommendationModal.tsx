@@ -186,15 +186,19 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
 
 
   const getItemImage = (category: string, item: string, imageBase64?: string) => {
+    console.log('getItemImage 호출:', { category, item, imageBase64: imageBase64 ? 'Base64 데이터 있음' : '없음' });
     if (imageBase64) {
-      return `data:image/jpeg;base64,${imageBase64}`;
+      const imageUrl = `data:image/jpeg;base64,${imageBase64}`;
+      console.log('Base64 이미지 URL 생성:', imageUrl.substring(0, 50) + '...');
+      return imageUrl;
     }
     const imageMap: { [key: string]: string } = {
       '상의': top1,
       '하의': bottom1,
       '스커트': bottom1
     };
-    return imageMap[category]
+    console.log('기본 이미지 사용:', imageMap[category]);
+    return imageMap[category];
   };
 
   const getCategoryIcon = (category: string) => {

@@ -4,7 +4,20 @@ import useAuthStore from '../stores/authStore';
 import ClothingRecommendationModal from '../components/ChatPage/ClothingRecommendationModal';
 import ChatHistorySidebar from '../components/ChatPage/ChatHistorySidebar';
 import api from '../utils/api';
+import { fetchOutfitImages } from '../utils/outfitApi';
 import OQLogoWhite from '../assets/logos/OQ_Logo_white.png';
+
+interface OutfitItem {
+  category: string;
+  color: string;
+  material: string;
+}
+
+interface OutfitSet {
+  'set-index': number;
+  top: OutfitItem;
+  bottom: OutfitItem;
+}
 
 interface ChatMessage {
   id: string;
@@ -259,6 +272,21 @@ function ChatPage() {
       '스타일링 팁'
     ];
 
+    const excludeKeywords = [
+      '죄송해요, 그 분야는 저희 전문이 아니네요',
+      '저희는 패션 코디 컨설팅 전문이라',
+      '패션 관련 어떤 고민이라도 말씀해주세요',
+      '옷차림 가이드',
+      '패션 관련',
+      '코디를 제안해드릴게요'
+    ];
+
+    // 전문이 아니라는 거부 응답이면 false 반환
+    const hasExcludeKeyword = excludeKeywords.some(keyword => message.includes(keyword));
+    if (hasExcludeKeyword) {
+      return false;
+    }
+
     const hasMustInclude = mustIncludeKeywords.some(keyword => message.includes(keyword));
     const hasStructure = mustIncludeStructure.filter(keyword => message.includes(keyword)).length >= 2;
 
@@ -275,21 +303,21 @@ function ChatPage() {
   };
 
   const handleRecommendationClick = async (message: string, messageId?: string) => {
-    const extracted = parseRecommendations(message);
-
     try {
       if (messageId && !isNaN(Number(messageId))) {
-        console.log('추천 데이터 요청 시작:', messageId);
+        console.log('DB에서 추천 데이터 요청 시작:', messageId);
         const response = await api.get(`/api/chat/messages/${messageId}/recommendations`);
-        console.log('백엔드 응답:', response.data);
+        console.log('DB에서 받은 추천 데이터:', response.data);
+        console.log('첫 번째 추천 아이템 샘플:', response.data.recommendations[0]?.items?.[0]);
 
         if (response.data?.recommendations && response.data.recommendations.length > 0) {
-          const backendRecommendations = response.data.recommendations.map((rec: any, index: number) => {
+          const backendRecommendations = response.data.recommendations;
+
+          // DB에서 가져온 데이터를 모달 형식으로 변환 (이미지 포함)
+          const finalRecommendations = backendRecommendations.map((rec: any, index: number) => {
             const items = rec.items || [];
             const topItem = items.find((item: any) => item.clothingType === "상의");
             const bottomItem = items.find((item: any) => item.clothingType === "하의");
-
-            console.log('추천 세트:', rec.setNumber, 'topItem:', topItem, 'bottomItem:', bottomItem);
 
             return {
               title: rec.title || `추천 ${rec.setNumber || index + 1}`,
@@ -300,14 +328,14 @@ function ChatPage() {
                   item: topItem.filename || "상의",
                   color: "",
                   material: "",
-                  imageBase64: topItem.imageBase64
+                  imageBase64: topItem.imageBase64 // DB에 저장된 실제 이미지 사용
                 },
                 bottomItem && {
                   category: "하의",
                   item: bottomItem.filename || "하의",
                   color: "",
                   material: "",
-                  imageBase64: bottomItem.imageBase64
+                  imageBase64: bottomItem.imageBase64 // DB에 저장된 실제 이미지 사용
                 }
               ].filter(Boolean),
               styling_tips: rec.stylingTips || "",
@@ -315,12 +343,13 @@ function ChatPage() {
             };
           });
 
-          console.log('변환된 추천 데이터:', backendRecommendations);
-          setRecommendations(backendRecommendations);
+          console.log('DB에서 변환된 최종 추천 데이터:', finalRecommendations);
+        console.log('첫 번째 변환된 아이템:', finalRecommendations[0]?.items?.[0]);
+          setRecommendations(finalRecommendations);
           setIsModalOpen(true);
           return;
         } else {
-          console.warn('백엔드에서 추천 데이터가 없음');
+          console.warn('DB에서 추천 데이터가 없음');
           alert('추천 데이터가 없습니다.');
           return;
         }
@@ -329,7 +358,7 @@ function ChatPage() {
       console.warn('유효하지 않은 메시지 ID:', messageId);
       alert('추천 데이터를 불러올 수 없습니다. 메시지 ID가 유효하지 않습니다.');
     } catch (error) {
-      console.error('추천 데이터 로드 실패:', error);
+      console.error('DB 추천 데이터 로드 실패:', error);
       alert('추천 데이터를 불러오는 중 오류가 발생했습니다.');
     }
   };
@@ -508,6 +537,88 @@ function ChatPage() {
                   )
                 );
 
+                // AI 답변 완료 후 옷 추천인 경우 자동으로 이미지 가져오기
+                if (isRecommendation && isClothingRecommendation(finalMessage) && realChatMessageId) {
+                  setTimeout(async () => {
+                    try {
+                      console.log('AI 답변 완료 후 자동으로 옷 이미지 가져오기 시작:', realChatMessageId);
+                      const response = await api.get(`/api/chat/messages/${realChatMessageId}/recommendations`);
+
+                      if (response.data?.recommendations && response.data.recommendations.length > 0) {
+                        const backendRecommendations = response.data.recommendations;
+                        console.log('백그라운드에서 받은 추천 데이터 구조:', backendRecommendations[0]);
+                        console.log('추천 데이터의 모든 키:', Object.keys(backendRecommendations[0]));
+
+                        // 옷 추천 API 호출을 위한 데이터 변환
+                        const outfitSets: OutfitSet[] = backendRecommendations.map((rec: any, index: number) => {
+                          const items = rec.items || [];
+                          const topItem = items.find((item: any) => item.clothingType === "상의");
+                          const bottomItem = items.find((item: any) => item.clothingType === "하의");
+
+                          return {
+                            'set-index': index + 1,
+                            top: {
+                              category: topItem?.category || "t-shirt",
+                              color: topItem?.color || "White",
+                              material: topItem?.material || "Cotton"
+                            },
+                            bottom: {
+                              category: bottomItem?.category || "bottom",
+                              color: bottomItem?.color || "Blue",
+                              material: bottomItem?.material || "Cotton"
+                            }
+                          };
+                        });
+
+                        try {
+                          // 실제 옷 이미지 API 호출
+                          console.log('백그라운드에서 옷 이미지 API 호출...');
+                          const outfitResponse = await fetchOutfitImages(outfitSets);
+                          console.log('옷 이미지 API 성공:', outfitResponse);
+                          console.log('받은 이미지 데이터 샘플:', outfitResponse['outfit-sets-results'][0]);
+
+                          // API 성공 시 백엔드에 이미지 데이터 저장 요청
+                          const saveImageRequests = backendRecommendations.map(async (rec: any, index: number) => {
+                            const outfitResult = outfitResponse['outfit-sets-results'].find(
+                              result => result['set-index'] === index + 1
+                            );
+
+                            if (outfitResult) {
+                              try {
+                                await api.put(`/api/chat/messages/${realChatMessageId}/recommendations/${rec.setNumber}/images`, {
+                                  topImage: {
+                                    filename: outfitResult.top.filename,
+                                    imageBase64: outfitResult.top.image_base64
+                                  },
+                                  bottomImage: {
+                                    filename: outfitResult.bottom.filename,
+                                    imageBase64: outfitResult.bottom.image_base64
+                                  }
+                                });
+                                console.log(`추천 ${rec.setNumber}의 이미지 DB 저장 완료`);
+                                console.log('저장된 데이터:', {
+                                  topImage: { filename: outfitResult.top.filename, imageBase64: outfitResult.top.image_base64.substring(0, 50) + '...' },
+                                  bottomImage: { filename: outfitResult.bottom.filename, imageBase64: outfitResult.bottom.image_base64.substring(0, 50) + '...' }
+                                });
+                              } catch (saveError) {
+                                console.error(`추천 ${rec.setNumber}의 이미지 DB 저장 실패:`, saveError);
+                              }
+                            }
+                          });
+
+                          await Promise.all(saveImageRequests);
+                          console.log('모든 이미지 DB 저장 요청 완료');
+
+                        } catch (outfitApiError) {
+                          console.warn('백그라운드 옷 이미지 API 호출 실패:', outfitApiError);
+                          console.warn('API 호출 실패로 인해 실제 이미지가 DB에 저장되지 않았습니다.');
+                        }
+                      }
+                    } catch (error) {
+                      console.error('백그라운드 추천 데이터 로드 실패:', error);
+                    }
+                  }, 1000); // 1초 후 백그라운드에서 실행
+                }
 
                 setIsLoading(false);
                 setTimeout(() => {

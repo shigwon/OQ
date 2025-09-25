@@ -4,6 +4,7 @@ import com.ssafy.oq.chat.dto.ChatMessageRequestDto;
 import com.ssafy.oq.chat.dto.ChatMessageResponseDto;
 import com.ssafy.oq.chat.dto.ClothingRecommendationDto;
 import com.ssafy.oq.chat.dto.SaveRecommendationRequestDto;
+import com.ssafy.oq.chat.dto.UpdateRecommendationImagesRequestDto;
 import com.ssafy.oq.chat.entity.ChatMessage;
 import com.ssafy.oq.chat.entity.ChatSession;
 import com.ssafy.oq.chat.entity.ClothingRecommendation;
@@ -96,5 +97,35 @@ public class ChatMessageServiceImpl implements ChatMessageService {
         }
 
         return ChatMessageResponseDto.from(chatMessage);
+    }
+
+    @Override
+    @Transactional
+    public void updateRecommendationImages(int chatMessageId, int setNumber, UpdateRecommendationImagesRequestDto requestDto) {
+        // 1. ChatMessage 존재 확인
+        ChatMessage chatMessage = chatMessageRepository.findById(chatMessageId)
+                .orElseThrow(() -> new RuntimeException("Message not found"));
+
+        // 2. 해당 메시지의 특정 setNumber를 가진 추천 찾기
+        ClothingRecommendation recommendation = clothingRecommendationRepository
+                .findByChatMessageAndSetNumber(chatMessage, setNumber)
+                .orElseThrow(() -> new RuntimeException("Recommendation not found"));
+
+        // 3. 해당 추천의 RecommendationItem들 찾기
+        List<RecommendationItem> items = recommendationItemRepository
+                .findByClothingRecommendation(recommendation);
+
+        // 4. 상의와 하의 아이템 업데이트
+        for (RecommendationItem item : items) {
+            if ("상의".equals(item.getClothingType()) && requestDto.getTopImage() != null) {
+                item.setFilename(requestDto.getTopImage().getFilename());
+                item.setImageBase64(requestDto.getTopImage().getImageBase64());
+                recommendationItemRepository.save(item);
+            } else if ("하의".equals(item.getClothingType()) && requestDto.getBottomImage() != null) {
+                item.setFilename(requestDto.getBottomImage().getFilename());
+                item.setImageBase64(requestDto.getBottomImage().getImageBase64());
+                recommendationItemRepository.save(item);
+            }
+        }
     }
 }
