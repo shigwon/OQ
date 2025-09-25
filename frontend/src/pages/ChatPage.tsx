@@ -261,16 +261,41 @@ function ChatPage() {
   };
 
   const isClothingRecommendation = (message: string): boolean => {
-    const mustIncludeKeywords = [
-      '추천 코디',
+    // 인사말이나 일반 대화는 제외
+    const greetingKeywords = [
+      '반가워',
+      '안녕',
+      '도와드릴게요',
+      '물어보세요',
+      '편하게',
+      '준비하시나요',
+      '찾으세요'
+    ];
+
+    const isGreeting = greetingKeywords.some(keyword => message.includes(keyword)) &&
+                     message.length < 200; // 짧은 메시지는 인사말로 판단
+
+    if (isGreeting) return false;
+
+    // 실제 추천 메시지의 특징적인 구조
+    const recommendationStructure = [
+      '구성 아이템',
+      '스타일링 팁',
+      '상의',
+      '하의'
+    ];
+
+    // 추천 타입 키워드 (더 구체적으로)
+    const specificRecommendationKeywords = [
+      '🎯 추천 코디',
+      '📋 구성 아이템',
+      '✨ 스타일링 팁',
       'TPO 기반 맞춤 추천',
       '피드백 반영 맞춤 추천'
     ];
 
-    const mustIncludeStructure = [
-      '구성 아이템',
-      '스타일링 팁'
-    ];
+    const hasSpecificKeywords = specificRecommendationKeywords.some(keyword => message.includes(keyword));
+    const hasRecommendationStructure = recommendationStructure.filter(keyword => message.includes(keyword)).length >= 3;
 
     const excludeKeywords = [
       '죄송해요, 그 분야는 저희 전문이 아니네요',
@@ -869,7 +894,7 @@ function ChatPage() {
                             }}
                           />
 
-                          {message.sender === 'ai' && (message.isRecommendation || isClothingRecommendation(message.message || '')) && (
+                          {message.sender === 'ai' && message.flag === 1 && (
                             <div className="mt-4 pt-3 border-t border-white/10">
                               <button
                                 onClick={() => handleRecommendationClick(message.message || '', message.id)}

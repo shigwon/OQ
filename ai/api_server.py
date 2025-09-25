@@ -644,29 +644,28 @@ def determine_response_flag(response: str) -> int:
         "계신가요"
     ]
 
-    # 임시로 모든 조건을 무시하고 0 반환
-    # 숫자로 시작하는 추천 목록이 있으면 최종 추천으로 판단
-    # import re
-    # if re.search(r'\*?\*?\d+\.\s*[가-힣a-zA-Z]', response):
-    #     return 1
+    import re
+
+    # 3가지 옷 추천 목록이 있으면 최종 추천으로 판단 (flag = 1)
+    if re.search(r'\*?\*?\d+\.\s*[가-힣a-zA-Z]', response):
+        return 1
 
     # 상의/하의 구성이 있으면 최종 추천으로 판단
-    # if ("상의:" in response or "하의:" in response or
-    #     "• 상의" in response or "• 하의" in response):
-    #     return 1
+    if ("상의:" in response or "하의:" in response or
+        "• 상의" in response or "• 하의" in response):
+        return 1
 
     # 최종 추천 키워드가 포함되어 있으면 flag = 1
-    # for keyword in final_recommendation_keywords:
-    #     if keyword in response:
-    #         return 1
+    for keyword in final_recommendation_keywords:
+        if keyword in response:
+            return 1
 
     # 질문 키워드가 포함되어 있으면 flag = 0
-    # for keyword in question_keywords:
-    #     if keyword in response:
-    #         return 0
+    for keyword in question_keywords:
+        if keyword in response:
+            return 0
 
     # 기본값은 추가 질문으로 간주
-    # 임시로 모든 응답에 대해 0 반환
     return 0
 
 def format_ai_response(response: str) -> str:
