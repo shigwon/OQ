@@ -1,5 +1,6 @@
 package com.ssafy.oq.closet.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.ssafy.oq.category.entity.Category;
 import com.ssafy.oq.closet.dto.UserClosetUpdateRequestDto;
 import com.ssafy.oq.user.entity.User;
@@ -39,10 +40,12 @@ public class UserCloset {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private User user;
 
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    @JoinColumn(name = "category_id") // 외래키 컬럼 지정
+    @JoinColumn(name = "category_id")
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private List<Category> closetCategory;
 
     @Column(name = "item_name")
