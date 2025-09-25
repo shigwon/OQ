@@ -96,37 +96,36 @@ def find_outfits_api():
                 bottom_criteria=bottom_criteria
             )
 
-            # 2. 결과를 바탕으로 최종 응답 객체를 조립합니다.
-            set_result = {"set-index": set_index}
-
-            # 3. 상의 이미지를 찾아 base64로 인코딩합니다.
+            top_data = {}
             top_path = found_paths.get("top_image_path")
             if top_path:
-                set_result["top"] = encode_image_to_base64(top_criteria, top_path)
+                top_data = encode_image_to_base64(top_criteria, top_path)
             else:
-                set_result["top"] = {"error": "조건에 맞는 상의를 찾을 수 없습니다."}
+                top_data = {"error": "조건에 맞는 상의를 찾을 수 없습니다."}
 
-            # 4. 하의 이미지를 찾아 base64로 인코딩합니다.
+            bottom_data = {}
             bottom_path = found_paths.get("bottom_image_path")
             if bottom_path:
-                set_result["bottom"] = encode_image_to_base64(bottom_criteria, bottom_path)
+                bottom_data = encode_image_to_base64(bottom_criteria, bottom_path)
             else:
-                # find_outfit_set에서 이미 에러를 반환한 경우, 그 메시지를 사용합니다.
                 if "error" in found_paths and "하의" in found_paths["error"]:
-                    set_result["bottom"] = {"error": found_paths["error"]}
+                    bottom_data = {"error": found_paths["error"]}
                 else:
-                    set_result["bottom"] = {"error": "조건에 맞는 하의를 찾을 수 없습니다."}
+                    bottom_data = {"error": "조건에 맞는 하의를 찾을 수 없습니다."}
 
-            # 두 아이템 중 하나라도 못찾은 경우에 대한 에러 통합 (옵션)
-            if "error" in found_paths:
-                if "상의" in found_paths["error"] and "하의" in found_paths["error"]:
-                    set_result = {"set-index": set_index, "error": found_paths["error"]}
+            # 2. 원하는 순서대로 새로운 딕셔너리를 명시적으로 생성합니다.
+            ordered_set_result = {
+                "set-index": set_index,
+                "top": top_data,
+                "bottom": bottom_data
+            }
 
+            # 두 아이템 모두 못 찾았을 때의 에러 처리를 통합합니다.
+            if "error" in found_paths and "상의" in found_paths.get("error", "") and "하의" in found_paths.get("error", ""):
+                ordered_set_result = {"set-index": set_index, "error": found_paths["error"]}
 
-            results.append(set_result)
+            results.append(ordered_set_result)
 
-        # 5. 최종 결과를 JSON으로 반환합니다.
-        # 참고 코드의 출력 키('outfit-sets-results')를 사용합니다.
         return jsonify({"outfit-sets-results": results})
 
     except Exception as e:
