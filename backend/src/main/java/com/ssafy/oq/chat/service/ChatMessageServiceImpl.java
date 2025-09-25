@@ -59,6 +59,10 @@ public class ChatMessageServiceImpl implements ChatMessageService {
             ClothingRecommendation recommendation = ClothingRecommendation.builder()
                     .chatMessage(chatMessage)
                     .setNumber(setDto.getSetNumber())
+                    .title(setDto.getTitle())
+                    .description(setDto.getDescription())
+                    .stylingTips(setDto.getStylingTips())
+                    .tpoReason(setDto.getTpoReason())
                     .build();
 
             ClothingRecommendation savedRecommendation = clothingRecommendationRepository.save(recommendation);
