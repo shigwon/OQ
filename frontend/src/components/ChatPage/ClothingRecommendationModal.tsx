@@ -553,7 +553,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                         lineHeight: "1.5",
                         margin: "0 0 16px 0",
                       }}
-                      dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.tpo_reason) }}
+                      dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.tpo_reason || '') }}
                     />
                   </div>
 
