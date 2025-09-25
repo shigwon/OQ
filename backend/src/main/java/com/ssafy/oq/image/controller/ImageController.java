@@ -1,5 +1,6 @@
 package com.ssafy.oq.image.controller;
 
+import com.ssafy.oq.image.dto.GenderRequestDto;
 import com.ssafy.oq.image.dto.ImageUploadResponseDto;
 import com.ssafy.oq.image.service.ImageUploadService;
 import com.ssafy.oq.user.entity.User;
@@ -132,18 +133,18 @@ public class ImageController {
         @ApiResponse(responseCode = "401", description = "인증되지 않은 사용자")
     })
     public ResponseEntity<ImageUploadResponseDto> setDefaultMannequin(
-            @Parameter(description = "마네킹 타입 (male, female)", required = true)
-            @RequestParam("type") String mannequinType,
+            @RequestBody GenderRequestDto request,
             @AuthenticationPrincipal User user) {
         
+        String mannequinType = request.getGender().toLowerCase();
         log.info("Default mannequin setting request from user: {}, type: {}", user.getUserId(), mannequinType);
-        
+
         try {
             // 기존 이미지가 있다면 삭제
             if (user.getModelImg() != null && !user.getModelImg().isEmpty()) {
                 imageUploadService.deleteModelImage(user.getModelImg());
             }
-            
+
             // 기본 마네킹 이미지 URL 생성
             String defaultImageUrl = generateDefaultMannequinUrl(mannequinType);
             
