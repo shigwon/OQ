@@ -17,7 +17,7 @@ public class KafkaAiService {
     private final KafkaAiProducer kafkaAiProducer;
     private final KafkaAiConsumer kafkaAiConsumer;
 
-    @Value("${kafka.ai.response.timeout:60000}")
+    @Value("${kafka.ai.response.timeout:120000}")
     private long responseTimeout;
 
     public KafkaAiService(KafkaAiProducer kafkaAiProducer, KafkaAiConsumer kafkaAiConsumer) {
@@ -27,6 +27,7 @@ public class KafkaAiService {
 
     public Map<String, Object> forwardRequestViaKafka(Map<String, Object> requestBody) {
         log.info("Forwarding AI request via Kafka: {}", requestBody);
+        long startTime = System.currentTimeMillis();
 
         String correlationId = kafkaAiProducer.sendAiRequest(requestBody);
 
@@ -35,11 +36,14 @@ public class KafkaAiService {
 
         try {
             Map<String, Object> response = responseFuture.get(responseTimeout, TimeUnit.MILLISECONDS);
-            log.info("Received AI response for CorrelationId: {}", correlationId);
+            long processingTime = System.currentTimeMillis() - startTime;
+            log.info("Received AI response for CorrelationId: {} (Processing time: {}ms)", correlationId, processingTime);
             return response;
 
         } catch (Exception e) {
-            log.error("Timeout or error waiting for AI response - CorrelationId: {}", correlationId, e);
+            long processingTime = System.currentTimeMillis() - startTime;
+            log.error("Timeout or error waiting for AI response - CorrelationId: {}, Processing time: {}ms, Timeout setting: {}ms",
+                correlationId, processingTime, responseTimeout, e);
             kafkaAiConsumer.removePendingResponse(correlationId);
             throw new RuntimeException("AI 서버 응답 대기 중 오류 발생: " + e.getMessage(), e);
         }
