@@ -13,6 +13,9 @@ from find_clothes import find_outfit_set
 # 3. Flask 애플리케이션을 초기화합니다.
 app = Flask(__name__)
 
+# jsonify가 키를 알파벳 순으로 자동 정렬하는 기능을 비활성화합니다.
+app.config['JSON_SORT_KEYS'] = False
+
 # 4. Spark 세션을 담을 전역 변수와 이미지 기본 경로를 설정합니다.
 spark_session = None
 IMAGE_DIR = "/home/ubuntu/dataset/image"
@@ -36,20 +39,16 @@ def encode_image_to_base64(criteria, hdfs_path):
     이미지 경로를 받아 base64 인코딩된 문자열과 파일명을 반환합니다.
     """
     try:
-        # HDFS 경로에서 파일명 추출
         image_filename = os.path.basename(hdfs_path)
-        # 요청 데이터에서 카테고리 정보 가져오기
         category = criteria.get('category')
         if not category:
             return {"error": "요청 데이터에 'category' 정보가 없습니다."}
 
-        # EC2 서버의 실제 이미지 파일 경로 조합
         local_image_path = os.path.join(IMAGE_DIR, category, image_filename)
 
         if not os.path.exists(local_image_path):
             return {"error": f"서버에서 이미지 파일을 찾을 수 없습니다: {local_image_path}"}
 
-        # 파일을 바이너리(rb) 모드로 읽어 base64로 인코딩
         with open(local_image_path, "rb") as image_file:
             encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
 
@@ -89,44 +88,41 @@ def find_outfits_api():
             if not all([set_index, top_criteria, bottom_criteria]):
                 continue
 
-            # 1. find_clothes.py 함수를 호출하여 HDFS 경로를 먼저 찾습니다.
             found_paths = find_outfit_set(
                 spark=spark,
                 top_criteria=top_criteria,
                 bottom_criteria=bottom_criteria
             )
 
-            # 2. 결과를 바탕으로 최종 응답 객체를 조립합니다.
-            set_result = {"set-index": set_index}
-
-            # 3. 상의 이미지를 찾아 base64로 인코딩합니다.
+            top_data = {}
             top_path = found_paths.get("top_image_path")
             if top_path:
-                set_result["top"] = encode_image_to_base64(top_criteria, top_path)
+                top_data = encode_image_to_base64(top_criteria, top_path)
             else:
-                set_result["top"] = {"error": "조건에 맞는 상의를 찾을 수 없습니다."}
+                top_data = {"error": "조건에 맞는 상의를 찾을 수 없습니다."}
 
-            # 4. 하의 이미지를 찾아 base64로 인코딩합니다.
+            bottom_data = {}
             bottom_path = found_paths.get("bottom_image_path")
             if bottom_path:
-                set_result["bottom"] = encode_image_to_base64(bottom_criteria, bottom_path)
+                bottom_data = encode_image_to_base64(bottom_criteria, bottom_path)
             else:
-                # find_outfit_set에서 이미 에러를 반환한 경우, 그 메시지를 사용합니다.
                 if "error" in found_paths and "하의" in found_paths["error"]:
-                    set_result["bottom"] = {"error": found_paths["error"]}
+                    bottom_data = {"error": found_paths["error"]}
                 else:
-                    set_result["bottom"] = {"error": "조건에 맞는 하의를 찾을 수 없습니다."}
+                    bottom_data = {"error": "조건에 맞는 하의를 찾을 수 없습니다."}
 
-            # 두 아이템 중 하나라도 못찾은 경우에 대한 에러 통합 (옵션)
-            if "error" in found_paths:
-                if "상의" in found_paths["error"] and "하의" in found_paths["error"]:
-                    set_result = {"set-index": set_index, "error": found_paths["error"]}
+            # 원하는 순서대로 새로운 딕셔너리를 명시적으로 생성합니다.
+            ordered_set_result = {
+                "set-index": set_index,
+                "top": top_data,
+                "bottom": bottom_data
+            }
 
+            if "error" in found_paths and "상의" in found_paths.get("error", "") and "하의" in found_paths.get("error", ""):
+                ordered_set_result = {"set-index": set_index, "error": found_paths["error"]}
 
-            results.append(set_result)
+            results.append(ordered_set_result)
 
-        # 5. 최종 결과를 JSON으로 반환합니다.
-        # 참고 코드의 출력 키('outfit-sets-results')를 사용합니다.
         return jsonify({"outfit-sets-results": results})
 
     except Exception as e:
