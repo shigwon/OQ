@@ -262,7 +262,16 @@ function ChatPage() {
     const hasMustInclude = mustIncludeKeywords.some(keyword => message.includes(keyword));
     const hasStructure = mustIncludeStructure.filter(keyword => message.includes(keyword)).length >= 2;
 
-    return hasMustInclude || hasStructure;
+    // Extract and validate recommendation data
+    if (hasMustInclude || hasStructure) {
+      const extracted = parseRecommendations(message);
+      return extracted.length > 0 && extracted.some(rec =>
+        rec.items && rec.items.length > 0 &&
+        (rec.styling_tips || rec.tpo_reason)
+      );
+    }
+
+    return false;
   };
 
   const handleRecommendationClick = async (message: string, messageId?: string) => {
@@ -644,27 +653,47 @@ function ChatPage() {
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-8">
-                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                  <div
+                    className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer"
+                    onClick={() => {
+                      setInputMessage("회사 미팅용 정장 추천해줘");
+                      inputRef.current?.focus();
+                    }}
+                  >
                     <p className="text-sm text-gray-300">"회사 미팅용 정장 추천해줘"</p>
                   </div>
-                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                  <div
+                    className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer"
+                    onClick={() => {
+                      setInputMessage("주말 카페 갈 때 입을 편한 옷");
+                      inputRef.current?.focus();
+                    }}
+                  >
                     <p className="text-sm text-gray-300">"주말 카페 갈 때 입을 편한 옷"</p>
                   </div>
-                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                  <div
+                    className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer"
+                    onClick={() => {
+                      setInputMessage("겨울 데이트룩 추천");
+                      inputRef.current?.focus();
+                    }}
+                  >
                     <p className="text-sm text-gray-300">"겨울 데이트룩 추천"</p>
                   </div>
-                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                  <div
+                    className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer"
+                    onClick={() => {
+                      setInputMessage("친구 결혼식 하객 룩");
+                      inputRef.current?.focus();
+                    }}
+                  >
                     <p className="text-sm text-gray-300">"친구 결혼식 하객 룩"</p>
                   </div>
                 </div>
               </div>
 
               {/* 중앙 정렬된 입력 영역 */}
-              <div className="w-full max-w-3xl">
+              <div className="w-full max-w-3xl pb-8">
                 <div className="relative">
                   <input
                     ref={inputRef}
@@ -685,7 +714,9 @@ function ChatPage() {
                         : 'bg-gray-800 text-gray-600 cursor-not-allowed'
                     }`}
                   >
-                    <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center text-[8px]">IMG</div>
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                    </svg>
                   </button>
                 </div>
               </div>
@@ -754,7 +785,7 @@ function ChatPage() {
               </div>
 
             {/* 입력 영역 - 하단 고정 */}
-            <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#023534] via-[#023534]/95 to-transparent pt-8 pb-4">
+            <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#023534] via-[#023534]/95 to-transparent pt-8 pb-6">
               <div className="max-w-4xl mx-auto w-full px-6">
                 <div className="relative">
                   <input
@@ -776,7 +807,9 @@ function ChatPage() {
                         : 'bg-gray-800 text-gray-600 cursor-not-allowed'
                     }`}
                   >
-                    <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center text-[8px]">IMG</div>
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                    </svg>
                   </button>
                 </div>
               </div>
