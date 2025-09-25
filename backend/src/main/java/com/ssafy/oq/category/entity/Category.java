@@ -29,6 +29,9 @@ public class Category {
     @Column(name = "category_name")
     private String categoryName;
 
+    @Column(name = "display_name")
+    private String displayName;
+
     @Column(name = "parent_category")
     private String parentCategory;
 

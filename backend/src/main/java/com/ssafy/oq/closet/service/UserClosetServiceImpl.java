@@ -1,6 +1,7 @@
 package com.ssafy.oq.closet.service;
 
 import com.ssafy.oq.category.entity.Category;
+import com.ssafy.oq.category.repository.CategoryRepository;
 import com.ssafy.oq.closet.dto.UserClosetAddRequestDto;
 import com.ssafy.oq.closet.dto.UserClosetDto;
 import com.ssafy.oq.closet.dto.UserClosetUpdateRequestDto;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 public class UserClosetServiceImpl implements UserClosetService{
 
     private final UserClosetRepository userClosetRepository;
+    private final CategoryRepository categoryRepository;
 
 
     /**
@@ -67,6 +69,29 @@ public class UserClosetServiceImpl implements UserClosetService{
     @Override
     public void AddUserCloset(UserClosetAddRequestDto userCloset) {
         UserCloset closet = userCloset.toEntity();
+
+        // Category 엔티티가 detached 상태인 경우 데이터베이스에서 다시 로드
+        if (closet.getClosetCategory() != null && !closet.getClosetCategory().isEmpty()) {
+            List<Category> managedCategories = closet.getClosetCategory().stream()
+                    .map(category -> categoryRepository.getReferenceById(category.getCategory_id()))
+                    .collect(java.util.stream.Collectors.toList());
+            closet = UserCloset.builder()
+                    .user(closet.getUser())
+                    .closetCategory(managedCategories)
+                    .itemName(closet.getItemName())
+                    .brand(closet.getBrand())
+                    .color(closet.getColor())
+                    .size(closet.getSize())
+                    .material(closet.getMaterial())
+                    .purchaseDate(closet.getPurchaseDate())
+                    .itemImageUrl(closet.getItemImageUrl())
+                    .notes(closet.getNotes())
+                    .isFavorite(closet.getIsFavorite())
+                    .createdAt(closet.getCreatedAt())
+                    .updatedAt(closet.getUpdatedAt())
+                    .build();
+        }
+
         userClosetRepository.save(closet);
     }
 

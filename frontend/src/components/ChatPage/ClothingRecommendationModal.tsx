@@ -65,38 +65,57 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
     if (!modelImg) return null;
 
     try {
+      console.log("프록시를 통한 이미지 요청:", modelImg);
+
       // 백엔드를 통한 이미지 프록시 요청
       const response = await api.get('/api/proxy/image', {
         params: { url: modelImg },
-        responseType: 'blob'
+        responseType: 'blob',
+        timeout: 15000 // 15초 타임아웃
       });
 
       const blob = response.data;
       const type = blob.type.startsWith("image/") ? blob.type : "image/png";
       const downloadedFile = new File([blob], "model.png", { type });
 
-      setFile(downloadedFile); // 상태에도 저장
-      return downloadedFile;   // 👉 바로 리턴
-    } catch (err) {
-      console.error("이미지 다운로드 에러:", err);
+      console.log("프록시를 통한 이미지 다운로드 성공");
+      setFile(downloadedFile);
+      return downloadedFile;
+    } catch (err: any) {
+      console.error("프록시 이미지 다운로드 에러:", err);
+      console.error("에러 상세:", err.response?.status, err.response?.data);
 
       // 백업: 직접 fetch 시도 (CORS 허용되는 경우)
       try {
+        console.log("직접 다운로드 시도:", modelImg);
         const directResponse = await fetch(modelImg, {
           method: "GET",
           mode: 'cors'
         });
-        if (!directResponse.ok) throw new Error("직접 다운로드 실패");
+
+        if (!directResponse.ok) {
+          throw new Error(`HTTP ${directResponse.status}: ${directResponse.statusText}`);
+        }
 
         const blob = await directResponse.blob();
         const type = blob.type.startsWith("image/") ? blob.type : "image/png";
         const downloadedFile = new File([blob], "model.png", { type });
 
+        console.log("직접 다운로드 성공");
         setFile(downloadedFile);
         return downloadedFile;
-      } catch (directErr) {
+      } catch (directErr: any) {
         console.error("직접 다운로드도 실패:", directErr);
-        alert("모델 이미지를 불러올 수 없습니다. S3 CORS 설정을 확인해주세요.");
+
+        // 더 구체적인 에러 메시지
+        let errorMessage = "모델 이미지를 불러올 수 없습니다.";
+        if (err.response?.status === 500) {
+          errorMessage += " 백엔드 서버 오류가 발생했습니다.";
+        } else if (directErr.name === 'TypeError' && directErr.message.includes('fetch')) {
+          errorMessage += " CORS 정책으로 인해 직접 접근이 차단되었습니다.";
+        }
+
+        alert(errorMessage);
         return null;
       }
     }
@@ -348,13 +367,46 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
 
       // AI 추천의 각 옷을 개별적으로 옷장에 저장
       const savePromises = targetRecommendation.items.map(async (item) => {
+        // Base64 이미지를 S3에 업로드하여 URL 받기
+        let imageUrl = null;
+        if (item.imageBase64) {
+          try {
+            // Base64를 Blob으로 변환
+            const byteCharacters = atob(item.imageBase64);
+            const byteNumbers = new Array(byteCharacters.length);
+            for (let i = 0; i < byteCharacters.length; i++) {
+              byteNumbers[i] = byteCharacters.charCodeAt(i);
+            }
+            const byteArray = new Uint8Array(byteNumbers);
+            const blob = new Blob([byteArray], { type: 'image/jpeg' });
+
+            // FormData로 S3 업로드 요청
+            const formData = new FormData();
+            formData.append('image', blob, `ai_recommendation_${Date.now()}.jpg`);
+
+            console.log('AI 추천 아이템 이미지 S3 업로드 시도...');
+            const uploadResponse = await api.post('/api/closets/items/temp/image', formData, {
+              headers: {
+                'Content-Type': 'multipart/form-data'
+              }
+            });
+
+            imageUrl = uploadResponse.data;
+            console.log('S3 업로드 성공:', imageUrl);
+          } catch (uploadError) {
+            console.warn('이미지 S3 업로드 실패, URL 없이 저장:', uploadError);
+          }
+        }
+
         // UserCloset API 형식에 맞게 데이터 변환
         const closetItemData = {
           user: user, // 전체 user 객체 전달
           closetCategory: [
             {
-              categoryId: item.category === '상의' ? 1 : 2, // 임시로 상의=1, 하의=2
-              categoryName: item.category
+              category_id: item.category === '상의' ? 1 : 2, // 임시로 상의=1, 하의=2
+              categoryName: item.category,
+              parentCategory: null,
+              description: null
             }
           ],
           itemName: getClothingName(item.item), // 파싱된 이름 사용
@@ -363,13 +415,15 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
           size: "FREE",
           material: item.material || "기본소재",
           purchaseDate: new Date(),
-          itemImageUrl: item.imageBase64 ? `data:image/jpeg;base64,${item.imageBase64}` : null,
-          notes: `AI 추천: ${targetRecommendation.title}\n스타일링 팁: ${targetRecommendation.styling_tips || ''}\nTPO: ${targetRecommendation.tpo_reason || ''}${tryOnUrl ? `\n버추얼 트라이온: ${tryOnUrl}` : ''}`,
+          itemImageUrl: imageUrl, // S3에 업로드된 URL 또는 null
+          notes: "AI 추천",
           isFavorite: false
         };
 
         // UserCloset API 호출
+        console.log('옷장 저장 요청 데이터:', closetItemData);
         const response = await api.post('/api/closets/items', closetItemData);
+        console.log('옷장 저장 응답:', response.data);
         return response.data;
       });
 
@@ -381,9 +435,20 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
       // 모달 닫기
       setShowTryOnModal(false);
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('옷장 저장 실패:', error);
-      alert('옷장 저장에 실패했습니다. 다시 시도해주세요.');
+      console.error('에러 상세:', error.response?.status, error.response?.data);
+
+      let errorMessage = '옷장 저장에 실패했습니다.';
+      if (error.response?.status === 500) {
+        errorMessage += ' 서버 오류가 발생했습니다.';
+      } else if (error.response?.status === 400) {
+        errorMessage += ' 요청 데이터가 올바르지 않습니다.';
+      } else if (error.response?.status === 401) {
+        errorMessage += ' 로그인이 필요합니다.';
+      }
+
+      alert(errorMessage + ' 다시 시도해주세요.');
     }
   };
 

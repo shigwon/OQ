@@ -26,6 +26,28 @@ interface StylePreferenceStatus {
   hasStylePreferences: boolean;
 }
 
+interface UserClosetItem {
+  userClosetId: number;
+  itemName: string;
+  brand: string;
+  color: string;
+  size: string;
+  material: string;
+  itemImageUrl: string;
+  notes: string;
+  isFavorite: boolean;
+  closetCategory: Array<{
+    category_id: number;
+    categoryName: string;
+    displayName: string;
+  }>;
+  user: {
+    userId: number;
+    email: string;
+    nickName: string;
+  };
+}
+
 interface ClothingItem {
   id: number;
   name: string;
@@ -74,6 +96,9 @@ const MainPage = () => {
     const [loading, setLoading] = useState(true);
     const [recommendedSets, setRecommendedSets] = useState<RecommendedSet[]>([]);
     const [forceUpdate, setForceUpdate] = useState(0);
+    const [userClosetItems, setUserClosetItems] = useState<UserClosetItem[]>([]);
+    const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+    const [categories, setCategories] = useState<Array<{category_id: number, categoryName: string, displayName: string}>>([]);
 
     // user.modelImg를 직접 사용하되, 강제 업데이트 트리거 추가
     const displayImage = user?.modelImg || per1;
@@ -121,10 +146,66 @@ const MainPage = () => {
             fetchUserStyles();
             fetchStyleCategories();
             fetchRecommendedSets();
+            fetchUserClosetItems();
+            fetchCategories();
         };
 
         initializeAuth();
     }, [accessToken, user, initializeFromToken]);
+
+    // 사용자 옷장 아이템 조회
+    const fetchUserClosetItems = async (categoryId?: number) => {
+        if (!accessToken) return;
+
+        try {
+            const url = categoryId
+                ? `${BASE_URL}/api/closets/items?categoryId=${categoryId}`
+                : `${BASE_URL}/api/closets/items`;
+
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${accessToken}`,
+                },
+            });
+
+            if (response.ok) {
+                const items = await response.json();
+                setUserClosetItems(items);
+                console.log('사용자 옷장 아이템 조회 성공:', items);
+            } else {
+                console.error('사용자 옷장 아이템 조회 실패:', response.status, response.statusText);
+                setUserClosetItems([]);
+            }
+        } catch (error) {
+            console.error('사용자 옷장 아이템 조회 중 오류:', error);
+            setUserClosetItems([]);
+        }
+    };
+
+    // 카테고리 목록 조회
+    const fetchCategories = async () => {
+        try {
+            const response = await fetch(`${BASE_URL}/api/categories`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+                },
+            });
+
+            if (response.ok) {
+                const categoryData = await response.json();
+                setCategories(categoryData);
+                console.log('카테고리 조회 성공:', categoryData);
+            } else {
+                console.error('카테고리 조회 실패:', response.status, response.statusText);
+            }
+        } catch (error) {
+            console.error('카테고리 조회 중 오류:', error);
+        }
+    };
 
 
     const fetchUserStyles = async () => {
@@ -1632,6 +1713,37 @@ const MainPage = () => {
 
             {/* Swiper 커스텀 스타일 */}
             <style>{`
+                .closet-swiper {
+                    width: 100%;
+                    height: auto;
+                    overflow: visible;
+                }
+                .closet-swiper .swiper-wrapper {
+                    display: flex;
+                    align-items: stretch;
+                }
+                .closet-swiper .swiper-slide {
+                    height: auto;
+                    width: 250px;
+                    flex-shrink: 0;
+                }
+                .closet-swiper .swiper-pagination-bullet {
+                    background: #2563eb;
+                    opacity: 0.5;
+                }
+                .closet-swiper .swiper-pagination-bullet-active {
+                    background: #1d4ed8;
+                    opacity: 1;
+                }
+                .closet-swiper .swiper-pagination {
+                    bottom: 10px;
+                }
+                /* 3D 변형 허용 */
+                .closet-swiper .swiper-slide {
+                    transform-style: preserve-3d;
+                }
+
+                /* 기존 스타일 스와이퍼도 유지 */
                 .style-swiper {
                     width: 100%;
                     height: auto;
