@@ -17,8 +17,14 @@ public class ProxyController {
         try {
             log.info("이미지 프록시 요청: {}", imageUrl);
 
+            // HttpHeaders 설정으로 User-Agent 추가
+            HttpHeaders requestHeaders = new HttpHeaders();
+            requestHeaders.set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+
+            HttpEntity<String> entity = new HttpEntity<>(requestHeaders);
+
             // S3 이미지 다운로드
-            ResponseEntity<byte[]> response = restTemplate.getForEntity(imageUrl, byte[].class);
+            ResponseEntity<byte[]> response = restTemplate.exchange(imageUrl, HttpMethod.GET, entity, byte[].class);
 
             if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
                 // Content-Type 설정
@@ -41,7 +47,7 @@ public class ProxyController {
                 return ResponseEntity.notFound().build();
             }
         } catch (Exception e) {
-            log.error("이미지 프록시 오류: {}", e.getMessage());
+            log.error("이미지 프록시 오류: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }

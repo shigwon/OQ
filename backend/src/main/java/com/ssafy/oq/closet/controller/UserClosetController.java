@@ -190,4 +190,34 @@ public class UserClosetController {
             return ResponseEntity.badRequest().body("이미지 업로드에 실패했습니다: " + e.getMessage());
         }
     }
+
+    @Operation(
+        summary = "AI 추천 아이템 이미지 업로드",
+        description = "AI 추천 아이템의 이미지를 S3에 업로드하고 URL을 반환합니다.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "이미지 업로드 성공"),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청 또는 파일 형식"),
+        @ApiResponse(responseCode = "401", description = "인증 실패")
+    })
+    @PostMapping("/items/temp/image")
+    public ResponseEntity<String> uploadTempClosetImage(
+            @Parameter(description = "업로드할 이미지 파일") @RequestParam("image") MultipartFile image,
+            @Parameter(description = "현재 로그인한 사용자", hidden = true) @AuthenticationPrincipal User user) {
+
+        // 파일 유효성 검사
+        if (image.isEmpty()) {
+            return ResponseEntity.badRequest().body("이미지 파일이 비어있습니다.");
+        }
+
+        try {
+            // S3에 이미지 업로드
+            String imageUrl = imageUploadService.uploadClosetImage(image, user.getUserId());
+            return ResponseEntity.ok(imageUrl);
+
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body("이미지 업로드에 실패했습니다: " + e.getMessage());
+        }
+    }
 }

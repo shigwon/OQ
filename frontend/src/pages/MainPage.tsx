@@ -26,6 +26,28 @@ interface StylePreferenceStatus {
   hasStylePreferences: boolean;
 }
 
+interface UserClosetItem {
+  userClosetId: number;
+  itemName: string;
+  brand: string;
+  color: string;
+  size: string;
+  material: string;
+  itemImageUrl: string;
+  notes: string;
+  isFavorite: boolean;
+  closetCategory: Array<{
+    category_id: number;
+    categoryName: string;
+    displayName: string;
+  }>;
+  user: {
+    userId: number;
+    email: string;
+    nickName: string;
+  };
+}
+
 interface ClothingItem {
   id: number;
   name: string;
@@ -74,6 +96,9 @@ const MainPage = () => {
     const [loading, setLoading] = useState(true);
     const [recommendedSets, setRecommendedSets] = useState<RecommendedSet[]>([]);
     const [forceUpdate, setForceUpdate] = useState(0);
+    const [userClosetItems, setUserClosetItems] = useState<UserClosetItem[]>([]);
+    const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+    const [categories, setCategories] = useState<Array<{category_id: number, categoryName: string, displayName: string}>>([]);
 
     // user.modelImg를 직접 사용하되, 강제 업데이트 트리거 추가
     const displayImage = user?.modelImg || per1;
@@ -120,10 +145,66 @@ const MainPage = () => {
             fetchUserStyles();
             fetchStyleCategories();
             fetchRecommendedSets();
+            fetchUserClosetItems();
+            fetchCategories();
         };
 
         initializeAuth();
     }, [accessToken, user, initializeFromToken]);
+
+    // 사용자 옷장 아이템 조회
+    const fetchUserClosetItems = async (categoryId?: number) => {
+        if (!accessToken) return;
+
+        try {
+            const url = categoryId
+                ? `${BASE_URL}/api/closets/items?categoryId=${categoryId}`
+                : `${BASE_URL}/api/closets/items`;
+
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${accessToken}`,
+                },
+            });
+
+            if (response.ok) {
+                const items = await response.json();
+                setUserClosetItems(items);
+                console.log('사용자 옷장 아이템 조회 성공:', items);
+            } else {
+                console.error('사용자 옷장 아이템 조회 실패:', response.status, response.statusText);
+                setUserClosetItems([]);
+            }
+        } catch (error) {
+            console.error('사용자 옷장 아이템 조회 중 오류:', error);
+            setUserClosetItems([]);
+        }
+    };
+
+    // 카테고리 목록 조회
+    const fetchCategories = async () => {
+        try {
+            const response = await fetch(`${BASE_URL}/api/categories`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+                },
+            });
+
+            if (response.ok) {
+                const categoryData = await response.json();
+                setCategories(categoryData);
+                console.log('카테고리 조회 성공:', categoryData);
+            } else {
+                console.error('카테고리 조회 실패:', response.status, response.statusText);
+            }
+        } catch (error) {
+            console.error('카테고리 조회 중 오류:', error);
+        }
+    };
 
 
     const fetchUserStyles = async () => {
@@ -968,12 +1049,64 @@ const MainPage = () => {
                     <div style={{
                         marginBottom: '40px'
                     }}>
-                        <h3 style={{
-                            fontSize: '18px',
-                            fontWeight: '600',
-                            color: '#1e293b',
+                        <div style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
                             marginBottom: '20px'
-                        }}>{user?.nickName || '사용자'}님의 옷장</h3>
+                        }}>
+                            <h3 style={{
+                                fontSize: '18px',
+                                fontWeight: '600',
+                                color: '#1e293b',
+                                margin: 0
+                            }}>{user?.nickName || '사용자'}님의 옷장</h3>
+
+                            {/* 카테고리 필터 */}
+                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                <button
+                                    onClick={() => {
+                                        setSelectedCategory(null);
+                                        fetchUserClosetItems();
+                                    }}
+                                    style={{
+                                        padding: '6px 12px',
+                                        borderRadius: '20px',
+                                        border: 'none',
+                                        fontSize: '12px',
+                                        fontWeight: '500',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s',
+                                        backgroundColor: selectedCategory === null ? '#2563eb' : '#f3f4f6',
+                                        color: selectedCategory === null ? 'white' : '#6b7280'
+                                    }}
+                                >
+                                    전체
+                                </button>
+                                {categories.map(category => (
+                                    <button
+                                        key={category.category_id}
+                                        onClick={() => {
+                                            setSelectedCategory(category.category_id);
+                                            fetchUserClosetItems(category.category_id);
+                                        }}
+                                        style={{
+                                            padding: '6px 12px',
+                                            borderRadius: '20px',
+                                            border: 'none',
+                                            fontSize: '12px',
+                                            fontWeight: '500',
+                                            cursor: 'pointer',
+                                            transition: 'all 0.2s',
+                                            backgroundColor: selectedCategory === category.category_id ? '#2563eb' : '#f3f4f6',
+                                            color: selectedCategory === category.category_id ? 'white' : '#6b7280'
+                                        }}
+                                    >
+                                        {category.displayName}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
 
                         <div
                             style={{
@@ -1019,150 +1152,201 @@ const MainPage = () => {
                                 </svg>
                             </button>
 
-                            <Swiper
-                                onSwiper={(swiper) => {
-                                    swiperRef.current = swiper;
-                                }}
-                                effect={'coverflow'}
-                                grabCursor={true}
-                                centeredSlides={true}
-                                slidesPerView={3}
-                                loop={true}
-                                coverflowEffect={{
-                                    rotate: 0,
-                                    stretch: -60,
-                                    depth: 300,
-                                    modifier: 1,
-                                    slideShadows: true,
-                                }}
-                                pagination={{
-                                    clickable: true,
-                                }}
-                                navigation={false}
-                                modules={[EffectCoverflow, Pagination]}
-                                className="style-swiper"
-                                style={{
-                                    padding: '20px 0 40px 0',
-                                    width: '100%'
-                                }}
-                            >
-                                {recommendedSets.map((set) => (
-                                    <SwiperSlide key={`style-${set.id}`}>
-                                        <div
+                            {userClosetItems.length > 0 ? (
+                                <Swiper
+                                    onSwiper={(swiper) => {
+                                        swiperRef.current = swiper;
+                                    }}
+                                    effect={'coverflow'}
+                                    grabCursor={true}
+                                    centeredSlides={false}
+                                    slidesPerView={4}
+                                    spaceBetween={20}
+                                    loop={false}
+                                    coverflowEffect={{
+                                        rotate: 0,
+                                        stretch: -20,
+                                        depth: 100,
+                                        modifier: 1,
+                                        slideShadows: false,
+                                    }}
+                                    pagination={{
+                                        clickable: true,
+                                    }}
+                                    navigation={false}
+                                    modules={[EffectCoverflow, Pagination]}
+                                    className="closet-swiper"
+                                    style={{
+                                        padding: '20px 0 40px 0',
+                                        width: '100%'
+                                    }}
+                                >
+                                    {userClosetItems.map((item) => (
+                                        <SwiperSlide key={`closet-${item.userClosetId}`}>
+                                            <div
+                                                style={{
+                                                    width: '100%',
+                                                    backgroundColor: '#ffffff',
+                                                    borderRadius: '12px',
+                                                    padding: '16px',
+                                                    border: '2px solid #e2e8f0',
+                                                    transition: 'all 0.3s',
+                                                    cursor: 'pointer',
+                                                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
+                                                    height: '100%',
+                                                    minHeight: '320px',
+                                                    position: 'relative'
+                                                }}
+                                                onMouseOver={(e) => {
+                                                    e.currentTarget.style.transform = 'translateY(-4px)';
+                                                    e.currentTarget.style.boxShadow = '0 8px 24px rgba(0, 0, 0, 0.15)';
+                                                }}
+                                                onMouseOut={(e) => {
+                                                    e.currentTarget.style.transform = 'translateY(0px)';
+                                                    e.currentTarget.style.boxShadow = '0 2px 8px rgba(0, 0, 0, 0.05)';
+                                                }}
+                                            >
+                                                {/* 즐겨찾기 표시 */}
+                                                {item.isFavorite && (
+                                                    <div style={{
+                                                        position: 'absolute',
+                                                        top: '12px',
+                                                        right: '12px',
+                                                        fontSize: '16px'
+                                                    }}>
+                                                        ❤️
+                                                    </div>
+                                                )}
+
+                                                {/* 아이템 이미지 */}
+                                                <div style={{
+                                                    width: '100%',
+                                                    height: '180px',
+                                                    borderRadius: '8px',
+                                                    overflow: 'hidden',
+                                                    marginBottom: '12px',
+                                                    backgroundColor: '#f3f4f6',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center'
+                                                }}>
+                                                    {item.itemImageUrl ? (
+                                                        <img
+                                                            src={`${BASE_URL}/api/proxy/image?url=${encodeURIComponent(item.itemImageUrl)}`}
+                                                            alt={item.itemName}
+                                                            style={{
+                                                                width: '100%',
+                                                                height: '100%',
+                                                                objectFit: 'cover'
+                                                            }}
+                                                            onError={(e) => {
+                                                                const target = e.target as HTMLElement;
+                                                                target.style.display = 'none';
+                                                                const parent = target.parentElement;
+                                                                if (parent) {
+                                                                    parent.innerHTML = '<span style="font-size: 12px; color: #9ca3af;">이미지 없음</span>';
+                                                                }
+                                                            }}
+                                                        />
+                                                    ) : (
+                                                        <span style={{ fontSize: '12px', color: '#9ca3af' }}>이미지 없음</span>
+                                                    )}
+                                                </div>
+
+                                                {/* 아이템 정보 */}
+                                                <div style={{ textAlign: 'left' }}>
+                                                    <h4 style={{
+                                                        fontSize: '14px',
+                                                        fontWeight: '600',
+                                                        color: '#1e293b',
+                                                        margin: '0 0 4px 0',
+                                                        overflow: 'hidden',
+                                                        textOverflow: 'ellipsis',
+                                                        whiteSpace: 'nowrap'
+                                                    }}>{item.itemName}</h4>
+
+                                                    <p style={{
+                                                        fontSize: '12px',
+                                                        color: '#64748b',
+                                                        margin: '0 0 4px 0'
+                                                    }}>{item.brand}</p>
+
+                                                    <p style={{
+                                                        fontSize: '12px',
+                                                        color: '#64748b',
+                                                        margin: '0 0 8px 0'
+                                                    }}>{item.color} | {item.size}</p>
+
+                                                    {/* 카테고리 태그 */}
+                                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                        {item.closetCategory.slice(0, 2).map((category, index) => (
+                                                            <span
+                                                                key={index}
+                                                                style={{
+                                                                    fontSize: '10px',
+                                                                    backgroundColor: '#e0f2fe',
+                                                                    color: '#0369a1',
+                                                                    padding: '2px 6px',
+                                                                    borderRadius: '8px',
+                                                                    fontWeight: '500'
+                                                                }}
+                                                            >
+                                                                {category.displayName}
+                                                            </span>
+                                                        ))}
+                                                        {item.closetCategory.length > 2 && (
+                                                            <span style={{
+                                                                fontSize: '10px',
+                                                                color: '#6b7280',
+                                                                padding: '2px 6px'
+                                                            }}>+{item.closetCategory.length - 2}</span>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </SwiperSlide>
+                                    ))}
+                                </Swiper>
+                            ) : (
+                                <div style={{
+                                    textAlign: 'center',
+                                    padding: '60px 20px',
+                                    backgroundColor: 'white',
+                                    borderRadius: '12px',
+                                    border: '2px dashed #e2e8f0'
+                                }}>
+                                    <div style={{ fontSize: '48px', marginBottom: '16px' }}>👕</div>
+                                    <h3 style={{
+                                        fontSize: '18px',
+                                        fontWeight: '600',
+                                        color: '#6b7280',
+                                        margin: '0 0 8px 0'
+                                    }}>옷장이 비어있습니다</h3>
+                                    <p style={{
+                                        fontSize: '14px',
+                                        color: '#9ca3af',
+                                        margin: '0 0 24px 0'
+                                    }}>AI 추천을 통해 옷을 저장해보세요!</p>
+                                    <button
+                                        onClick={() => navigate('/chat')}
                                         style={{
-                                                width: '100%',
-                                            backgroundColor: '#ffffff',
-                                            borderRadius: '12px',
-                                            padding: '16px',
-                                            border: selectedSet?.id === set.id ? '2px solid #2563eb' : '2px solid #e2e8f0',
-                                            transition: 'all 0.3s',
+                                            backgroundColor: '#2563eb',
+                                            color: 'white',
+                                            border: 'none',
+                                            borderRadius: '8px',
+                                            padding: '12px 24px',
+                                            fontSize: '14px',
+                                            fontWeight: '500',
                                             cursor: 'pointer',
-                                                boxShadow: selectedSet?.id === set.id ? '0 8px 24px rgba(37, 99, 235, 0.15)' : '0 2px 8px rgba(0, 0, 0, 0.05)',
-                                                height: '100%',
-                                                minHeight: '280px'
+                                            transition: 'all 0.2s'
                                         }}
-                                        onClick={() => setSelectedSet(set)}
+                                        onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#1d4ed8'}
+                                        onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#2563eb'}
                                     >
-                                        {/* 스타일 제목 */}
-                                        <div style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            marginBottom: '16px'
-                                        }}>
-                                            <h4 style={{
-                                                fontSize: '16px',
-                                                fontWeight: '600',
-                                                color: '#1e293b',
-                                                margin: 0
-                                            }}>{set.setName}</h4>
-                                            <span style={{
-                                                fontSize: '11px',
-                                                backgroundColor: '#2563eb',
-                                                color: 'white',
-                                                padding: '4px 8px',
-                                                borderRadius: '12px',
-                                                fontWeight: '500'
-                                            }}>{set.style}</span>
-                                        </div>
-
-                                        {/* 상의/하의 이미지 */}
-                                        <div style={{
-                                            display: 'flex',
-                                            gap: '12px',
-                                            marginBottom: '16px'
-                                        }}>
-                                            <div style={{
-                                                flex: 1,
-                                                textAlign: 'center'
-                                            }}>
-                                                <div style={{
-                                                    width: '100%',
-                                                    height: '120px',
-                                                    borderRadius: '8px',
-                                                    overflow: 'hidden',
-                                                    marginBottom: '6px',
-                                                        border: '1px solid #e2e8f0',
-                                                        backgroundColor: '#f3f4f6',
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'center'
-                                                    }}>
-                                                        <span style={{ fontSize: '12px', color: '#9ca3af' }}>상의 이미지</span>
-                                                </div>
-                                                <p style={{
-                                                    fontSize: '12px',
-                                                    color: '#64748b',
-                                                    margin: '0 0 4px 0',
-                                                    fontWeight: '500'
-                                                }}>상의</p>
-                                                <p style={{
-                                                    fontSize: '11px',
-                                                    color: '#1e293b',
-                                                    margin: 0,
-                                                    fontWeight: '600'
-                                                }}>{set.top.name}</p>
-                                            </div>
-
-                                            <div style={{
-                                                flex: 1,
-                                                textAlign: 'center'
-                                            }}>
-                                                <div style={{
-                                                    width: '100%',
-                                                    height: '120px',
-                                                    borderRadius: '8px',
-                                                    overflow: 'hidden',
-                                                    marginBottom: '6px',
-                                                        border: '1px solid #e2e8f0',
-                                                        backgroundColor: '#f3f4f6',
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'center'
-                                                    }}>
-                                                        <span style={{ fontSize: '12px', color: '#9ca3af' }}>하의 이미지</span>
-                                                </div>
-                                                <p style={{
-                                                    fontSize: '12px',
-                                                    color: '#64748b',
-                                                    margin: '0 0 4px 0',
-                                                    fontWeight: '500'
-                                                }}>하의</p>
-                                                <p style={{
-                                                    fontSize: '11px',
-                                                    color: '#1e293b',
-                                                    margin: 0,
-                                                    fontWeight: '600'
-                                                }}>{set.bottom.name}</p>
-                                            </div>
-                                        </div>
-
-                                        {/* 선택 버튼 */}
-                                       
-                                    </div>
-                                </SwiperSlide>
-                                ))}
-                            </Swiper>
+                                        AI 추천 받기
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -1442,6 +1626,37 @@ const MainPage = () => {
 
             {/* Swiper 커스텀 스타일 */}
             <style>{`
+                .closet-swiper {
+                    width: 100%;
+                    height: auto;
+                    overflow: visible;
+                }
+                .closet-swiper .swiper-wrapper {
+                    display: flex;
+                    align-items: stretch;
+                }
+                .closet-swiper .swiper-slide {
+                    height: auto;
+                    width: 250px;
+                    flex-shrink: 0;
+                }
+                .closet-swiper .swiper-pagination-bullet {
+                    background: #2563eb;
+                    opacity: 0.5;
+                }
+                .closet-swiper .swiper-pagination-bullet-active {
+                    background: #1d4ed8;
+                    opacity: 1;
+                }
+                .closet-swiper .swiper-pagination {
+                    bottom: 10px;
+                }
+                /* 3D 변형 허용 */
+                .closet-swiper .swiper-slide {
+                    transform-style: preserve-3d;
+                }
+
+                /* 기존 스타일 스와이퍼도 유지 */
                 .style-swiper {
                     width: 100%;
                     height: auto;
