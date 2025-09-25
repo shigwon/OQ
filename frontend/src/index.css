@@ -192,12 +192,29 @@ html {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   font-synthesis: none;
-  touch-action: none;
-  cursor: none;
 }
 
-* {
-  cursor: none !important;
+/* 데스크톱에서만 커서 숨기기 */
+@media (min-width: 769px) and (hover: hover) {
+  html {
+    cursor: none;
+  }
+
+  * {
+    cursor: none !important;
+  }
+}
+
+/* 모바일/터치 디바이스에서는 기본 커서 유지 및 스크롤 허용 */
+@media (max-width: 768px), (hover: none) {
+  html {
+    touch-action: auto;
+    cursor: auto;
+  }
+
+  * {
+    cursor: auto !important;
+  }
 }
 
 body {
