@@ -74,6 +74,9 @@ class ClothingRecommendationAgent:
         self.chat_session_id = chat_session_id
         self.workflow = self._create_workflow()
 
+        # TPO 테이블 초기화
+        self.db.create_tpo_table()
+
         # 사용자 인증 및 대화 히스토리 로드
         if not self._authenticate_user(user_name):
             raise ValueError(f"사용자 '{user_name}'를 데이터베이스에서 찾을 수 없습니다.")
@@ -83,6 +86,19 @@ class ClothingRecommendationAgent:
 
         # 사용자 스타일 선호도 및 전체 스타일 정보 로드
         self._load_style_information()
+
+    def save_tpo_to_db(self, tpo_data: dict):
+        """TPO 정보를 데이터베이스에 저장"""
+        if self.user_info and self.chat_session_id:
+            user_id = self.user_info['user_id']
+            self.db.save_tpo_info(self.chat_session_id, user_id, tpo_data)
+
+    def load_tpo_from_db(self) -> dict:
+        """데이터베이스에서 TPO 정보 조회"""
+        if self.user_info and self.chat_session_id:
+            user_id = self.user_info['user_id']
+            return self.db.get_tpo_info(self.chat_session_id, user_id)
+        return {}
 
     def clean_text_for_encoding(self, text: str) -> str:
         """cp949 인코딩 에러를 방지하기 위해 텍스트를 정제"""
@@ -328,7 +344,7 @@ class ClothingRecommendationAgent:
         return "\n".join(context_parts)
 
     def _get_mysql_conversation_context(self, limit: int = 10) -> str:
-        """MySQL에서 최근 대화 히스토리를 가져와서 컨텍스트 문자열로 변환"""
+        """MySQL에서 최근 대화 히스토리를 가져와서 컨텍스트 문자열만 반환 (TPO는 전용 테이블 사용)"""
         try:
             if not self.user_info or not self.chat_session_id:
                 return "이번이 첫 대화입니다."
@@ -342,54 +358,14 @@ class ClothingRecommendationAgent:
                 return "이번이 첫 대화입니다."
 
             context_parts = ["=== 이전 대화 내용 (최근 순) ==="]
-
-            # TPO 관련 정보 추출
-            tpo_info = {"time": [], "place": [], "occasion": []}
             previous_recommendations = []
 
             for msg in history:
                 role = "사용자" if msg['sender_type'] == 'User' else "AI"
                 content = msg['message_content']
-                timestamp = msg['created_at']
 
-                # TPO 정보 추출
-                if msg['sender_type'] == 'User':
-                    # 시간 관련 키워드 (더 상세하게)
-                    # 우선순위가 있는 시간 키워드 매핑 (높은 우선순위부터)
-                    priority_time_keywords = [
-                        ('새벽', ['새벽', '새벽녘', '새벽에', '새벽시간']),
-                        ('아침', ['아침', '오전', '모닝', '아침에', '오전에', '아침시간', '오전시간', '점심전']),
-                        ('점심', ['점심', '점심시간', '점심때', '낮', '낮시간', '대낮', '정오', '12시']),
-                        ('오후', ['오후', '애프터눈', '오후시간', '오후에', '낮시간대']),
-                        ('저녁', ['저녁', '밤', '나이트', '저녁시간', '저녁에', '밤에', '저녁식사', '디너']),
-                        ('심야', ['심야', '늦은밤', '새벽전', '밤늦게', '늦은시간']),
-                        ('정보없음', ['내일', '이따', '나중에', '하루종일', '온종일', '종일', '계속'])  # 명확화 필요
-                    ]
-
-                    # 우선순위대로 검사하여 첫 번째 매치되는 것만 사용
-                    for time_category, keywords in priority_time_keywords:
-                        for keyword in keywords:
-                            if keyword in content:
-                                tpo_info["time"] = [time_category]  # 하나만 설정하고 즉시 종료
-                                print(f"🎯 시간 키워드 '{keyword}' → '{time_category}' 매칭 (우선순위 적용)")
-                                break
-                        if tpo_info["time"]:  # 이미 매칭된 경우 외부 루프도 종료
-                            break
-
-                    # 장소 관련 키워드
-                    place_keywords = ['회사', '학교', '카페', '식당', '데이트', '산책', '쇼핑', '여행', '집', '야외', '실내']
-                    for keyword in place_keywords:
-                        if keyword in content and keyword not in tpo_info["place"]:
-                            tpo_info["place"].append(keyword)
-
-                    # 상황 관련 키워드
-                    occasion_keywords = ['미팅', '면접', '약속', '모임', '파티', '결혼식', '장례식', '운동', '휴식']
-                    for keyword in occasion_keywords:
-                        if keyword in content and keyword not in tpo_info["occasion"]:
-                            tpo_info["occasion"].append(keyword)
-
-                # 이전 추천 내용 추출 (더 정확하게)
-                elif msg['sender_type'] == 'AI' and ('추천' in content or 'TPO' in content):
+                # 이전 추천 내용 추출만 유지 (TPO는 전용 테이블 사용)
+                if msg['sender_type'] == 'AI' and ('추천' in content or 'TPO' in content):
                     # 구체적인 아이템 이름 추출
                     import re
                     items = []
@@ -421,16 +397,6 @@ class ClothingRecommendationAgent:
                 # 대화 내용 추가 (길이 제한)
                 display_content = content[:150] + "..." if len(content) > 150 else content
                 context_parts.append(f"{role}: {display_content}")
-
-            # TPO 정보 요약 추가
-            if any(tpo_info.values()):
-                context_parts.append("\n=== 추출된 TPO 정보 ===")
-                if tpo_info["time"]:
-                    context_parts.append(f"시간: {', '.join(tpo_info['time'])}")
-                if tpo_info["place"]:
-                    context_parts.append(f"장소: {', '.join(tpo_info['place'])}")
-                if tpo_info["occasion"]:
-                    context_parts.append(f"상황: {', '.join(tpo_info['occasion'])}")
 
             # 이전 추천 요약 추가
             if previous_recommendations:
@@ -545,11 +511,15 @@ class ClothingRecommendationAgent:
             print("DEBUG - Alternative recommendation request detected")
             if send_stream:
                 send_stream("다른 추천 요청 감지됨")
-            # MySQL에서 TPO 정보가 있는지 AI로 분석
+            # 전용 테이블에서 TPO 정보 복원
             try:
                 if send_stream:
-                    send_stream("이전 대화 내역 조회 중...")
-                conversation_context = self._get_mysql_conversation_context(limit=10)
+                    send_stream("이전 TPO 정보 조회 중...")
+
+                db_tpo = self.load_tpo_from_db()
+                if db_tpo:
+                    state["accumulated_tpo"] = db_tpo.copy()
+                    print(f"TPO 전용 테이블에서 정보 복원: {db_tpo}")
 
                 if send_stream:
                     send_stream("AI가 TPO 정보 분석 중...")
@@ -581,7 +551,9 @@ class ClothingRecommendationAgent:
                 response = self.client.chat.completions.create(
                     model="gpt-4o-mini",
                     messages=[{"role": "user", "content": tpo_analysis_prompt}],
-                    temperature=0.1
+                    temperature=0.1,
+                    max_tokens=800,
+                    timeout=15
                 )
 
                 response_text = response.choices[0].message.content.strip()
@@ -650,7 +622,9 @@ class ClothingRecommendationAgent:
             response = self.client.chat.completions.create(
                 model="gpt-4o-mini",
                 messages=[{"role": "user", "content": relevance_check_prompt}],
-                temperature=0.1
+                temperature=0.1,
+                max_tokens=800,
+                timeout=20
             )
             relevance_response = response.choices[0].message.content.strip()
 
@@ -728,7 +702,9 @@ class ClothingRecommendationAgent:
             response = self.client.chat.completions.create(
                 model="gpt-4o-mini",
                 messages=[{"role": "user", "content": tpo_analysis_prompt}],
-                temperature=0.1
+                temperature=0.1,
+                max_tokens=800,
+                timeout=20
             )
             response_text = response.choices[0].message.content.strip()
 
@@ -878,7 +854,17 @@ class ClothingRecommendationAgent:
     def check_ambiguity(self, state: AgentState) -> AgentState:
         user_message = state["messages"][-1].content if state["messages"] else ""
         recent_history = state.get("recent_history", [])
-        
+
+        # 전용 TPO 테이블에서 기존 정보 복원
+        if not state.get("accumulated_tpo") or not any(v and v != "정보없음" for v in state.get("accumulated_tpo", {}).values()):
+            try:
+                db_tpo = self.load_tpo_from_db()
+                if db_tpo:
+                    state["accumulated_tpo"] = db_tpo.copy()
+                    print(f"🔄 check_ambiguity에서 TPO 전용 테이블에서 복원: {db_tpo}")
+            except Exception as e:
+                print(f"TPO 테이블 복원 실패: {e}")
+
         # 이전 대화 내역 포함
         history_context = ""
         if recent_history:
@@ -913,6 +899,9 @@ class ClothingRecommendationAgent:
         accumulated_tpo = state.get("accumulated_tpo", {})
         collected_tpo_count = sum(1 for value in accumulated_tpo.values() if value and value != "null")
 
+        # 상황 변화 확인
+        situation_changed = state.get("situation_changed", False)
+
         prompt = f"""
         사용자의 메시지와 이전 대화를 종합하여 TPO(Time, Place, Occasion) 분석 후 추천 단계를 결정하세요.
 
@@ -929,6 +918,7 @@ class ClothingRecommendationAgent:
         - AI가 정보를 요청한 횟수: {ai_question_count}번
         - AI가 2번 이상 질문했는가: {multiple_ai_questions}
         - 동일한 요청 반복인가: {is_repeated_request}
+        - 상황 변화가 감지되었는가: {situation_changed}
 
         **TPO 우선순위 분석 기준:**
         1. Time(시간): 언제 입을지 - 새벽, 아침, 오전, 점심, 점심시간, 오후, 저녁, 밤, 심야, 하루종일, 평일, 주말, 내일, 오늘, 이따, 나중에 등
@@ -955,12 +945,13 @@ class ClothingRecommendationAgent:
         - 수집된 TPO가 2개 이상인 경우 (현재: {collected_tpo_count}개)
         - AI가 이미 2번 이상 질문한 경우 (현재: {ai_question_count}번)
         - 사용자가 바로 추천을 요청하는 경우
+        - 상황 변화가 감지된 경우 (기존 대화 맥락 유지하며 바로 추천)
 
         **2순위 - 정보 수집 (needs_clarification: true):**
         - 수집된 TPO가 1개 이하이고 AI 질문이 2번 미만인 경우만
 
-         현재 상황: TPO {collected_tpo_count}개 수집됨, AI {ai_question_count}번 질문함
-        → {collected_tpo_count >= 2 or ai_question_count >= 2}이면 무조건 추천 진행!
+         현재 상황: TPO {collected_tpo_count}개 수집됨, AI {ai_question_count}번 질문함, 상황변화: {situation_changed}
+        → {collected_tpo_count >= 2 or ai_question_count >= 2 or situation_changed}이면 무조건 추천 진행!
         
         JSON 형식으로 응답하세요:
         {{
@@ -991,7 +982,9 @@ class ClothingRecommendationAgent:
                     {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.3
+                temperature=0.1,
+                max_tokens=800,
+                timeout=20
             )
             
             response_text = response.choices[0].message.content.strip()
@@ -1006,7 +999,12 @@ class ClothingRecommendationAgent:
             current_time = accumulated_tpo.get("time")
             valid_times = ["새벽", "아침", "점심", "오후", "저녁", "심야", "하루종일", "내일", "오늘", "이따", "나중에"]
 
-            if not current_time or current_time == "정보없음" or current_time == "null" or current_time not in valid_times:
+            # 상황 변화가 감지된 경우 바로 추천 진행
+            if situation_changed:
+                print(f"✅ 상황 변화 감지로 추천 진행: TPO {collected_tpo_count}개")
+                state["needs_clarification"] = False
+                state["needs_confirmation"] = False
+            elif not current_time or current_time == "정보없음" or current_time == "null" or current_time not in valid_times:
                 print(f"⚠️ 시간 정보 부족 (현재: {current_time}) - 반드시 질문 필요")
                 state["needs_clarification"] = True
                 state["needs_confirmation"] = False
@@ -1027,24 +1025,48 @@ class ClothingRecommendationAgent:
             state["identified_tpo"] = ambiguity_check.get("identified_tpo", {})
             state["missing_tpo"] = ambiguity_check.get("missing_tpo", [])
 
-            # TPO 정보를 누적으로 저장 (시간 정보는 보존 우선)
+            # 기존 TPO 정보 보존 로직 개선
+            user_message = state.get("messages", [])[-1].content if state.get("messages") else ""
+
+            # 명시적 시간 변경 키워드 감지
+            time_change_keywords = ["저녁이 아니라", "아침이 아니라", "점심이 아니라", "오후가 아니라", "새벽이 아니라", "심야가 아니라"]
+            explicit_time_change = any(keyword in user_message for keyword in time_change_keywords)
+
+            # TPO 정보를 누적으로 저장 (기존 정보 최대한 보존)
             new_tpo = ambiguity_check.get("identified_tpo", {})
-            for key, value in new_tpo.items():
-                if value and value != "null":
-                    # 시간의 경우 기존 값이 있으면 보존
-                    if key == "time" and accumulated_tpo.get(key) and accumulated_tpo.get(key) != "정보없음":
-                        print(f"🔒 check_ambiguity에서 시간 정보 보존: {accumulated_tpo.get(key)} (새 분석 {value} 무시)")
-                        continue  # 기존 시간 정보 보존
+
+            # 기존 정보 유지하면서 새 정보만 업데이트
+            for key in ["time", "place", "occasion"]:
+                new_value = new_tpo.get(key)
+                current_value = accumulated_tpo.get(key)
+
+                if key == "time":
+                    # 명시적 시간 변경 요청이 있는 경우만 시간 변경
+                    if explicit_time_change and new_value and new_value != "null":
+                        # "내일"이 포함된 메시지에서 구체적 시간이 없을 때만 "하루종일"로 보정
+                        if "내일" in user_message and new_value in ["정보없음", "null"] and new_value != "하루종일":
+                            print(f"🚫 '내일' 키워드 발견으로 시간 강제 보정: {new_value} → 하루종일")
+                            new_value = "하루종일"
+                        print(f"⚡ 명시적 시간 변경 감지: {current_value} → {new_value}")
+                        accumulated_tpo[key] = new_value
+                    elif not current_value or current_value == "정보없음":
+                        # 기존 시간 정보가 없는 경우에만 새 시간 적용
+                        if new_value and new_value != "null":
+                            if "내일" in user_message and new_value in ["정보없음", "null"] and new_value != "하루종일":
+                                print(f"🚫 '내일' 키워드 발견으로 시간 강제 보정: {new_value} → 하루종일")
+                                new_value = "하루종일"
+                            print(f"🆕 check_ambiguity에서 새로운 시간 정보 적용: {new_value}")
+                            accumulated_tpo[key] = new_value
                     else:
-                        # 시간의 경우 추가 검증
-                        if key == "time":
-                            # "내일"이 포함된 메시지는 항상 "하루종일"
-                            user_message = state.get("messages", [])[-1].content if state.get("messages") else ""
-                            if "내일" in user_message and value != "하루종일":
-                                print(f"🚫 '내일' 키워드 발견으로 시간 강제 보정: {value} → 하루종일")
-                                value = "하루종일"
-                            print(f"🆕 check_ambiguity에서 새로운 시간 정보 적용: {value}")
-                        accumulated_tpo[key] = value
+                        # 기존 시간 정보 보존
+                        print(f"🔒 check_ambiguity에서 기존 시간 정보 보존: {current_value}")
+                else:
+                    # place와 occasion은 기존 값이 있으면 유지, 없으면 새 값 적용
+                    if new_value and new_value != "null" and (not current_value or current_value == "정보없음"):
+                        accumulated_tpo[key] = new_value
+                        print(f"🆕 check_ambiguity에서 새로운 {key} 정보 적용: {new_value}")
+                    elif current_value and current_value != "정보없음":
+                        print(f"🔒 check_ambiguity에서 기존 {key} 정보 보존: {current_value}")
 
             # 장소가 없으면 기본값 "집근처"로 설정
             if not accumulated_tpo.get("place"):
@@ -1052,6 +1074,9 @@ class ClothingRecommendationAgent:
 
             state["accumulated_tpo"] = accumulated_tpo
             print(f"누적된 TPO 정보: {accumulated_tpo}")
+
+            # 업데이트된 TPO 정보를 전용 테이블에 저장
+            self.save_tpo_to_db(accumulated_tpo)
             
         except Exception as e:
             print(f"모호성 검사 오류: {e}")
@@ -1479,7 +1504,9 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                     {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.3
+                temperature=0.1,
+                max_tokens=800,
+                timeout=20
             )
             
             response_text = response.choices[0].message.content.strip()
@@ -1576,7 +1603,9 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                 response = self.client.chat.completions.create(
                     model="gpt-4o-mini",
                     messages=[{"role": "user", "content": summary_prompt}],
-                    temperature=0.3
+                    temperature=0.1,
+                max_tokens=800,
+                timeout=20
                 )
 
                 state["history_summary"] = response.choices[0].message.content
@@ -1598,6 +1627,16 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         recent_history = state.get("recent_history", [])
         history_summary = state.get("history_summary", "")
         user_info = state.get("user_info", {})
+
+        # 전용 TPO 테이블에서 기존 정보 복원
+        if not state.get("accumulated_tpo") or not any(v and v != "정보없음" for v in state.get("accumulated_tpo", {}).values()):
+            try:
+                db_tpo = self.load_tpo_from_db()
+                if db_tpo:
+                    state["accumulated_tpo"] = db_tpo.copy()
+                    print(f"🔄 analyze_preferences에서 TPO 전용 테이블에서 복원: {db_tpo}")
+            except Exception as e:
+                print(f"TPO 테이블 복원 실패: {e}")
         
         # 사용자 정보 컨텍스트 생성
         user_context = ""
@@ -1714,7 +1753,9 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                     {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.3
+                temperature=0.1,
+                max_tokens=800,
+                timeout=20
             )
             
             response_text = response.choices[0].message.content.strip()
@@ -1823,7 +1864,18 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                         merged_tpo[key] = new_time_value
                         print(f"🆕 새로운 시간 정보 적용: {new_time_value}")
                 else:
-                    merged_tpo[key] = accumulated_tpo.get(key) or analyzed_tpo.get(key, "정보없음")
+                    # place와 occasion은 accumulated_tpo를 우선적으로 사용하여 기존 정보 보존
+                    existing_value = accumulated_tpo.get(key)
+                    new_value = analyzed_tpo.get(key, "정보없음")
+
+                    if existing_value and existing_value != "정보없음":
+                        merged_tpo[key] = existing_value
+                        print(f"🔒 기존 {key} 정보 보존: {existing_value}")
+                    elif new_value and new_value != "정보없음":
+                        merged_tpo[key] = new_value
+                        print(f"🆕 새로운 {key} 정보 적용: {new_value}")
+                    else:
+                        merged_tpo[key] = "정보없음"
 
             # 시간 변경 시 이전 추천 무효화
             if time_changed:
@@ -1834,7 +1886,11 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                     self.send_stream("시간 변경으로 인해 완전히 새로운 스타일로 추천해드립니다!")
 
             state["tpo_analysis"] = merged_tpo
+            state["accumulated_tpo"] = merged_tpo.copy()  # accumulated_tpo도 업데이트
             state["time_changed"] = time_changed  # 시간 변경 플래그 저장
+
+            # 업데이트된 TPO 정보를 전용 테이블에 저장
+            self.save_tpo_to_db(merged_tpo)
             print(f"최종 TPO 분석 결과: {merged_tpo}")
             if time_changed:
                 print("⚡ 시간 변경으로 인한 새로운 추천 모드 활성화")
@@ -2559,7 +2615,9 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                     {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.7
+                temperature=0.1,
+                max_tokens=800,
+                timeout=20
             )
             
             if send_stream:
