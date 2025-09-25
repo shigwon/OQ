@@ -4,26 +4,40 @@ import result from '../../assets/samples/result.png';
 interface TryOnModalProps {
   imageUrl: string;
   onClose: () => void;
-  onAddToCart?: () => void; // 장바구니 추가 핸들러 (옵션)
+  onAddToCloset?: () => void; // 내 옷장 추가 핸들러 (옵션)
 }
 
-const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToCart }) => {
+const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToCloset }) => {
   return (
-    <div
-      style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        zIndex: 10000,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: "rgba(0, 0, 0, 0.6)",
-      }}
-      onClick={onClose}
-    >
+    <>
+      <style>
+        {`
+          .tryon-modal-container * {
+            cursor: default !important;
+          }
+          .tryon-modal-container button {
+            cursor: pointer !important;
+          }
+        `}
+      </style>
+      <div
+        className="tryon-modal-container"
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          zIndex: 999999,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: "rgba(0, 0, 0, 0.6)",
+          pointerEvents: "all",
+          cursor: "default",
+        }}
+        onClick={onClose}
+      >
       {/* 내부 컨테이너 */}
       <div
         style={{
@@ -34,6 +48,7 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToCart 
           width: "90%",
           textAlign: "center",
           position: "relative",
+          cursor: "default",
         }}
         onClick={(e) => e.stopPropagation()} // 모달 내부 클릭 시 닫히지 않게
       >
@@ -72,10 +87,10 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToCart 
           }}
         />
 
-        {/* 장바구니 버튼 */}
+        {/* 내 옷장 버튼 */}
         <div style={{ marginTop: "16px" }}>
           <button
-            onClick={onAddToCart}
+            onClick={onAddToCloset}
             style={{
               display: "inline-block",
               padding: "10px 16px",
@@ -87,11 +102,12 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToCart 
               cursor: "pointer",
             }}
           >
-            🛒 장바구니 추가
+            👔 내 옷장
           </button>
         </div>
       </div>
     </div>
+    </>
   );
 };
 
