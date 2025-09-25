@@ -10,11 +10,19 @@ import lombok.Getter;
 @Builder
 public class ClothingRecommendationDto {
     private Integer setNumber;
+    private String title;
+    private String description;
+    private String stylingTips;
+    private String tpoReason;
     private List<RecommendationItemDto> items;
 
     public static ClothingRecommendationDto from(ClothingRecommendation recommendation) {
         return ClothingRecommendationDto.builder()
                 .setNumber(recommendation.getSetNumber())
+                .title(recommendation.getTitle())
+                .description(recommendation.getDescription())
+                .stylingTips(recommendation.getStylingTips())
+                .tpoReason(recommendation.getTpoReason())
                 .items(recommendation.getItems().stream()
                         .map(RecommendationItemDto::from)
                         .collect(Collectors.toList()))

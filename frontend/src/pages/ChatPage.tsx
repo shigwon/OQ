@@ -4,7 +4,20 @@ import useAuthStore from '../stores/authStore';
 import ClothingRecommendationModal from '../components/ChatPage/ClothingRecommendationModal';
 import ChatHistorySidebar from '../components/ChatPage/ChatHistorySidebar';
 import api from '../utils/api';
+import { fetchOutfitImages } from '../utils/outfitApi';
 import OQLogoWhite from '../assets/logos/OQ_Logo_white.png';
+
+interface OutfitItem {
+  category: string;
+  color: string;
+  material: string;
+}
+
+interface OutfitSet {
+  'set-index': number;
+  top: OutfitItem;
+  bottom: OutfitItem;
+}
 
 interface ChatMessage {
   id: string;
@@ -45,6 +58,7 @@ function ChatPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [recommendations, setRecommendations] = useState<ClothingRecommendation[]>([]);
   const [sessionId, setSessionId] = useState<number | null>(null);
+  const [sessionTitle, setSessionTitle] = useState<string | null>(null);
   const [isWaitingForChat, setIsWaitingForChat] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
@@ -88,6 +102,7 @@ function ChatPage() {
           });
 
           setSessionId(latestSession.chatSessionId);
+          setSessionTitle(latestSession.chatSessionTitle || null);
 
           // 해당 세션의 메시지 로드
           try {
@@ -102,6 +117,7 @@ function ChatPage() {
                   sender,
                   timestamp: new Date(msg.createdAt || msg.timestamp),
                   isRecommendation: msg.isRecommendation || false,
+                  flag: msg.flag,
                 };
               });
               setMessages(formattedMessages);
@@ -131,6 +147,13 @@ function ChatPage() {
     setMessages([]);
 
     try {
+      // 세션 정보 가져오기
+      const sessionResponse = await api.get(`/api/chat-sessions/${selectedSessionId}`);
+      if (sessionResponse.data) {
+        setSessionTitle(sessionResponse.data.chatSessionTitle || null);
+      }
+
+      // 메시지 가져오기
       const response = await api.get(`/api/chat/session/${selectedSessionId}/messages`);
       if (response.data && response.data.length > 0) {
         const formattedMessages = response.data.map((msg: any) => {
@@ -142,6 +165,7 @@ function ChatPage() {
             sender,
             timestamp: new Date(msg.createdAt || msg.timestamp),
             isRecommendation: msg.isRecommendation || false,
+            flag: msg.flag,
           };
         });
         setMessages(formattedMessages);
@@ -160,6 +184,7 @@ function ChatPage() {
 
     // 새 채팅은 단순히 대기 상태로 돌아가기
     setSessionId(null);
+    setSessionTitle(null);
     setMessages([]);
     setIsWaitingForChat(true);
   };
@@ -214,91 +239,150 @@ function ChatPage() {
   };
 
   const processMessageForDisplay = (message: string): string => {
-    return message
-      // 1. 먼저 완전한 ** 패턴들을 임시로 마킹
-      .replace(/\*\*([^*\n]+)\*\*/g, '||BOLD_START||$1||BOLD_END||')
-      // 2. 남은 고립된 ** 모두 제거
+    let processed = message;
+
+    processed = processed
+      .replace(/TPO 기반 맞춤 추천[\s\S]*?추천 코디:/gi, '<strong>추천 코디:</strong>')
+      .replace(/TPO 분석 결과:[\s\S]*?(?=\d+\.|\n\n|$)/gi, '')
+      .replace(/사용자 선호도:[\s\S]*?(?=\d+\.|\n\n|$)/gi, '')
+      .replace(/구성 아이템:[\s\S]*?(?=스타일링 팁|TPO 적합성|---|\d+\.|$)/gi, '');
+
+    processed = processed
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong class="text-white">$1</strong>')
       .replace(/\*\*/g, '')
-      // 3. 특정 패턴들 추가 볼드 처리
-      .replace(/(사용자 선호도|구성 아이템|스타일링 팁|TPO 적합성|피드백 안내):/g, '<strong>$1:</strong>')
-      .replace(/(TPO 기반 맞춤 추천|추천 코디)/g, '<strong>$1</strong>')
-      // 4. 임시 마킹을 실제 HTML로 변환
-      .replace(/\|\|BOLD_START\|\|(.*?)\|\|BOLD_END\|\|/g, '<strong>$1</strong>')
-      // 5. 줄바꿈 처리 개선
-      .replace(/\\n/g, '<br>')     // 이스케이프된 \n 처리
-      .replace(/\r\n/g, '<br>')    // Windows 줄바꿈
-      .replace(/\n/g, '<br>')      // Unix 줄바꿈
-      .replace(/\r/g, '<br>')      // Mac 줄바꿈
-      // 6. 연속된 <br> 정리 및 섹션 구분
-      .replace(/(<br\s*\/?>\s*){3,}/g, '<br><br>')  // 3개 이상 → 2개로
-      .replace(/(<br\s*\/?>\s*){2}/g, '<br><br>');  // 일관된 형태로 정규화
+      .replace(/(스타일링 팁|TPO 적합성|피드백 안내):/g, '<strong class="text-white">$1:</strong>')
+      .replace(/(추천 코디)/g, '<strong class="text-white">$1</strong>')
+      .replace(/\\n/g, '<br>')
+      .replace(/\r\n/g, '<br>')
+      .replace(/\n/g, '<br>')
+      .replace(/\r/g, '<br>')
+      .replace(/(<br\s*\/?>\s*){3,}/g, '<br><br>')
+      .replace(/(<br\s*\/?>\s*){2}/g, '<br><br>');
+
+    return processed;
   };
 
   const isClothingRecommendation = (message: string): boolean => {
-    const mustIncludeKeywords = [
-      '추천 코디',
+    // 인사말이나 일반 대화는 제외
+    const greetingKeywords = [
+      '반가워',
+      '안녕',
+      '도와드릴게요',
+      '물어보세요',
+      '편하게',
+      '준비하시나요',
+      '찾으세요'
+    ];
+
+    const isGreeting = greetingKeywords.some(keyword => message.includes(keyword)) &&
+                     message.length < 200; // 짧은 메시지는 인사말로 판단
+
+    if (isGreeting) return false;
+
+    // 실제 추천 메시지의 특징적인 구조
+    const recommendationStructure = [
+      '구성 아이템',
+      '스타일링 팁',
+      '상의',
+      '하의'
+    ];
+
+    // 추천 타입 키워드 (더 구체적으로)
+    const specificRecommendationKeywords = [
+      '🎯 추천 코디',
+      '📋 구성 아이템',
+      '✨ 스타일링 팁',
       'TPO 기반 맞춤 추천',
       '피드백 반영 맞춤 추천'
     ];
 
-    const mustIncludeStructure = [
-      '구성 아이템',
-      '스타일링 팁'
+    const hasSpecificKeywords = specificRecommendationKeywords.some(keyword => message.includes(keyword));
+    const hasRecommendationStructure = recommendationStructure.filter(keyword => message.includes(keyword)).length >= 3;
+
+    const excludeKeywords = [
+      '죄송해요, 그 분야는 저희 전문이 아니네요',
+      '저희는 패션 코디 컨설팅 전문이라',
+      '패션 관련 어떤 고민이라도 말씀해주세요',
+      '옷차림 가이드',
+      '패션 관련',
+      '코디를 제안해드릴게요'
     ];
 
-    const hasMustInclude = mustIncludeKeywords.some(keyword => message.includes(keyword));
-    const hasStructure = mustIncludeStructure.filter(keyword => message.includes(keyword)).length >= 2;
+    // 전문이 아니라는 거부 응답이면 false 반환
+    const hasExcludeKeyword = excludeKeywords.some(keyword => message.includes(keyword));
+    if (hasExcludeKeyword) {
+      return false;
+    }
 
-    return hasMustInclude || hasStructure;
+    // 추천 메시지에 있어야 할 핵심 키워드들
+    const coreRecommendationKeywords = [
+      '추천 코디',
+      '스타일링 팁',
+      'TPO 적합성',
+      '첫 번째 코디',
+      '두 번째 코디',
+      '세 번째 코디'
+    ];
+
+    const hasCoreKeywords = coreRecommendationKeywords.some(keyword => message.includes(keyword));
+
+    // Extract and validate recommendation data
+    if (hasSpecificKeywords || hasRecommendationStructure || hasCoreKeywords) {
+      const extracted = parseRecommendations(message);
+      return extracted.length > 0 || hasCoreKeywords; // 추천 키워드가 있으면 true
+    }
+
+    return false;
   };
 
   const handleRecommendationClick = async (message: string, messageId?: string) => {
-    const extracted = parseRecommendations(message);
-
     try {
       if (messageId && !isNaN(Number(messageId))) {
-        console.log('추천 데이터 요청 시작:', messageId);
+        console.log('DB에서 추천 데이터 요청 시작:', messageId);
         const response = await api.get(`/api/chat/messages/${messageId}/recommendations`);
-        console.log('백엔드 응답:', response.data);
+        console.log('DB에서 받은 추천 데이터:', response.data);
+        console.log('첫 번째 추천 아이템 샘플:', response.data.recommendations[0]?.items?.[0]);
 
         if (response.data?.recommendations && response.data.recommendations.length > 0) {
-          const backendRecommendations = response.data.recommendations.map((rec: any, index: number) => {
+          const backendRecommendations = response.data.recommendations;
+
+          // DB에서 가져온 데이터를 모달 형식으로 변환 (이미지 포함)
+          const finalRecommendations = backendRecommendations.map((rec: any, index: number) => {
             const items = rec.items || [];
             const topItem = items.find((item: any) => item.clothingType === "상의");
             const bottomItem = items.find((item: any) => item.clothingType === "하의");
 
-            console.log('추천 세트:', rec.setNumber, 'topItem:', topItem, 'bottomItem:', bottomItem);
-
             return {
-              title: `추천 ${rec.setNumber || index + 1}`,
-              description: `세트 ${rec.setNumber || index + 1}`,
+              title: rec.title || `추천 ${rec.setNumber || index + 1}`,
+              description: rec.description || `세트 ${rec.setNumber || index + 1}`,
               items: [
                 topItem && {
                   category: "상의",
                   item: topItem.filename || "상의",
                   color: "",
                   material: "",
-                  imageBase64: topItem.imageBase64
+                  imageBase64: topItem.imageBase64 // DB에 저장된 실제 이미지 사용
                 },
                 bottomItem && {
                   category: "하의",
                   item: bottomItem.filename || "하의",
                   color: "",
                   material: "",
-                  imageBase64: bottomItem.imageBase64
+                  imageBase64: bottomItem.imageBase64 // DB에 저장된 실제 이미지 사용
                 }
               ].filter(Boolean),
-              styling_tips: "",
-              tpo_reason: ""
+              styling_tips: rec.stylingTips || "",
+              tpo_reason: rec.tpoReason || ""
             };
           });
 
-          console.log('변환된 추천 데이터:', backendRecommendations);
-          setRecommendations(backendRecommendations);
+          console.log('DB에서 변환된 최종 추천 데이터:', finalRecommendations);
+        console.log('첫 번째 변환된 아이템:', finalRecommendations[0]?.items?.[0]);
+          setRecommendations(finalRecommendations);
           setIsModalOpen(true);
           return;
         } else {
-          console.warn('백엔드에서 추천 데이터가 없음');
+          console.warn('DB에서 추천 데이터가 없음');
           alert('추천 데이터가 없습니다.');
           return;
         }
@@ -307,7 +391,7 @@ function ChatPage() {
       console.warn('유효하지 않은 메시지 ID:', messageId);
       alert('추천 데이터를 불러올 수 없습니다. 메시지 ID가 유효하지 않습니다.');
     } catch (error) {
-      console.error('추천 데이터 로드 실패:', error);
+      console.error('DB 추천 데이터 로드 실패:', error);
       alert('추천 데이터를 불러오는 중 오류가 발생했습니다.');
     }
   };
@@ -327,7 +411,24 @@ function ChatPage() {
         if (response.data && response.data.chatSessionId) {
           currentSessionId = response.data.chatSessionId;
           setSessionId(currentSessionId);
+          setSessionTitle(response.data.chatSessionTitle || null);
           setIsWaitingForChat(false);
+
+          // 첫 메시지 후 제목 자동 생성 시도
+          if (!response.data.chatSessionTitle) {
+            setTimeout(async () => {
+              try {
+                const titleResponse = await api.post(`/api/chat-sessions/${currentSessionId}/auto-title`);
+                if (titleResponse.data && titleResponse.data.chatSessionTitle) {
+                  setSessionTitle(titleResponse.data.chatSessionTitle);
+                  // 사이드바 갱신 이벤트 발생
+                  window.dispatchEvent(new Event('newChatCreated'));
+                }
+              } catch (error) {
+                console.error('제목 자동 생성 실패:', error);
+              }
+            }, 2000); // 2초 후 제목 생성 시도 (첫 메시지 전송 후)
+          }
 
           // 사이드바 새로고침을 위해 이벤트 발생
           window.dispatchEvent(new CustomEvent('newChatCreated'));
@@ -407,7 +508,6 @@ function ChatPage() {
       while (true) {
         const { done, value } = await reader.read();
         if (done) {
-          console.log('SSE 스트림 종료');
           break;
         }
 
@@ -416,12 +516,9 @@ function ChatPage() {
         const lines = buffer.split('\n');
         buffer = lines.pop() || '';
 
-        console.log('청크 수신, 라인 수:', lines.length);
-
         for (const line of lines) {
           if (line.startsWith('event:')) {
             currentEventType = line.slice(6).trim();
-            console.log('이벤트 타입 변경:', currentEventType);
             continue;
           }
 
@@ -435,7 +532,6 @@ function ChatPage() {
               }
 
               const data = JSON.parse(jsonString);
-              console.log('SSE 데이터 수신:', { eventType: currentEventType, data });
 
               if (data.error) {
                 throw new Error(data.error);
@@ -459,6 +555,8 @@ function ChatPage() {
                 let finalMessage = data.fullResponse || currentMessage || '응답을 받을 수 없습니다.';
                 const realChatMessageId = data.chatMessageId;
                 const isRecommendation = data.isRecommendation;
+                const flag = data.flag;
+
 
                 // 메시지 업데이트 (실제 chatMessageId로 교체)
                 setMessages(prev =>
@@ -468,17 +566,94 @@ function ChatPage() {
                           ...msg,
                           id: realChatMessageId ? realChatMessageId.toString() : msg.id,
                           message: processMessageForDisplay(finalMessage),
-                          isRecommendation: isRecommendation
+                          isRecommendation: isRecommendation,
+                          flag: flag
                         }
                       : msg
                   )
                 );
 
-                // 🟢 여기서 통합 파싱 함수 사용
-                const parsedList = parseRecommendations(finalMessage);
-                if (parsedList.length > 0) {
-                  setRecommendations(parsedList);
-                  setIsModalOpen(true);
+                // AI 답변 완료 후 옷 추천인 경우 자동으로 이미지 가져오기
+                if (isRecommendation && isClothingRecommendation(finalMessage) && realChatMessageId) {
+                  setTimeout(async () => {
+                    try {
+                      console.log('AI 답변 완료 후 자동으로 옷 이미지 가져오기 시작:', realChatMessageId);
+                      const response = await api.get(`/api/chat/messages/${realChatMessageId}/recommendations`);
+
+                      if (response.data?.recommendations && response.data.recommendations.length > 0) {
+                        const backendRecommendations = response.data.recommendations;
+                        console.log('백그라운드에서 받은 추천 데이터 구조:', backendRecommendations[0]);
+                        console.log('추천 데이터의 모든 키:', Object.keys(backendRecommendations[0]));
+
+                        // 옷 추천 API 호출을 위한 데이터 변환
+                        const outfitSets: OutfitSet[] = backendRecommendations.map((rec: any, index: number) => {
+                          const items = rec.items || [];
+                          const topItem = items.find((item: any) => item.clothingType === "상의");
+                          const bottomItem = items.find((item: any) => item.clothingType === "하의");
+
+                          return {
+                            'set-index': index + 1,
+                            top: {
+                              category: topItem?.category || "t-shirt",
+                              color: topItem?.color || "White",
+                              material: topItem?.material || "Cotton"
+                            },
+                            bottom: {
+                              category: bottomItem?.category || "bottom",
+                              color: bottomItem?.color || "Blue",
+                              material: bottomItem?.material || "Cotton"
+                            }
+                          };
+                        });
+
+                        try {
+                          // 실제 옷 이미지 API 호출
+                          console.log('백그라운드에서 옷 이미지 API 호출...');
+                          const outfitResponse = await fetchOutfitImages(outfitSets);
+                          console.log('옷 이미지 API 성공:', outfitResponse);
+                          console.log('받은 이미지 데이터 샘플:', outfitResponse['outfit-sets-results'][0]);
+
+                          // API 성공 시 백엔드에 이미지 데이터 저장 요청
+                          const saveImageRequests = backendRecommendations.map(async (rec: any, index: number) => {
+                            const outfitResult = outfitResponse['outfit-sets-results'].find(
+                              result => result['set-index'] === index + 1
+                            );
+
+                            if (outfitResult) {
+                              try {
+                                await api.put(`/api/chat/messages/${realChatMessageId}/recommendations/${rec.setNumber}/images`, {
+                                  topImage: {
+                                    filename: outfitResult.top.filename,
+                                    imageBase64: outfitResult.top.image_base64
+                                  },
+                                  bottomImage: {
+                                    filename: outfitResult.bottom.filename,
+                                    imageBase64: outfitResult.bottom.image_base64
+                                  }
+                                });
+                                console.log(`추천 ${rec.setNumber}의 이미지 DB 저장 완료`);
+                                console.log('저장된 데이터:', {
+                                  topImage: { filename: outfitResult.top.filename, imageBase64: outfitResult.top.image_base64.substring(0, 50) + '...' },
+                                  bottomImage: { filename: outfitResult.bottom.filename, imageBase64: outfitResult.bottom.image_base64.substring(0, 50) + '...' }
+                                });
+                              } catch (saveError) {
+                                console.error(`추천 ${rec.setNumber}의 이미지 DB 저장 실패:`, saveError);
+                              }
+                            }
+                          });
+
+                          await Promise.all(saveImageRequests);
+                          console.log('모든 이미지 DB 저장 요청 완료');
+
+                        } catch (outfitApiError) {
+                          console.warn('백그라운드 옷 이미지 API 호출 실패:', outfitApiError);
+                          console.warn('API 호출 실패로 인해 실제 이미지가 DB에 저장되지 않았습니다.');
+                        }
+                      }
+                    } catch (error) {
+                      console.error('백그라운드 추천 데이터 로드 실패:', error);
+                    }
+                  }, 1000); // 1초 후 백그라운드에서 실행
                 }
 
                 setIsLoading(false);
@@ -592,7 +767,7 @@ function ChatPage() {
               <h1 className="text-lg font-bold text-white">스타일 추천</h1>
               <div className="border-l border-gray-600 h-6 mx-2"></div>
               <p className="text-gray-300 text-sm font-semibold">
-                {sessionId ? `대화 #${sessionId}` : '새로운 대화'}
+                {sessionTitle || (sessionId ? `대화 #${sessionId}` : '새로운 대화')}
               </p>
             </div>
             <div className="flex gap-2">
@@ -625,27 +800,47 @@ function ChatPage() {
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-8">
-                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                  <div
+                    className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer"
+                    onClick={() => {
+                      setInputMessage("회사 미팅용 정장 추천해줘");
+                      inputRef.current?.focus();
+                    }}
+                  >
                     <p className="text-sm text-gray-300">"회사 미팅용 정장 추천해줘"</p>
                   </div>
-                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                  <div
+                    className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer"
+                    onClick={() => {
+                      setInputMessage("주말 카페 갈 때 입을 편한 옷");
+                      inputRef.current?.focus();
+                    }}
+                  >
                     <p className="text-sm text-gray-300">"주말 카페 갈 때 입을 편한 옷"</p>
                   </div>
-                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                  <div
+                    className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer"
+                    onClick={() => {
+                      setInputMessage("겨울 데이트룩 추천");
+                      inputRef.current?.focus();
+                    }}
+                  >
                     <p className="text-sm text-gray-300">"겨울 데이트룩 추천"</p>
                   </div>
-                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gray-700 rounded-lg flex items-center justify-center text-xs text-gray-500">IMG</div>
+                  <div
+                    className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer"
+                    onClick={() => {
+                      setInputMessage("친구 결혼식 하객 룩");
+                      inputRef.current?.focus();
+                    }}
+                  >
                     <p className="text-sm text-gray-300">"친구 결혼식 하객 룩"</p>
                   </div>
                 </div>
               </div>
 
               {/* 중앙 정렬된 입력 영역 */}
-              <div className="w-full max-w-3xl">
+              <div className="w-full max-w-3xl pb-8">
                 <div className="relative">
                   <input
                     ref={inputRef}
@@ -666,7 +861,9 @@ function ChatPage() {
                         : 'bg-gray-800 text-gray-600 cursor-not-allowed'
                     }`}
                   >
-                    <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center text-[8px]">IMG</div>
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                    </svg>
                   </button>
                 </div>
               </div>
@@ -708,7 +905,7 @@ function ChatPage() {
                             }}
                           />
 
-                          {message.sender === 'ai' && (message.isRecommendation || isClothingRecommendation(message.message || '')) && (
+                          {message.sender === 'ai' && (message.flag === 1 || message.isRecommendation || isClothingRecommendation(message.message || '')) && (
                             <div className="mt-4 pt-3 border-t border-white/10">
                               <button
                                 onClick={() => handleRecommendationClick(message.message || '', message.id)}
@@ -735,7 +932,7 @@ function ChatPage() {
               </div>
 
             {/* 입력 영역 - 하단 고정 */}
-            <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#023534] via-[#023534]/95 to-transparent pt-8 pb-4">
+            <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#023534] via-[#023534]/95 to-transparent pt-8 pb-6">
               <div className="max-w-4xl mx-auto w-full px-6">
                 <div className="relative">
                   <input
@@ -757,7 +954,9 @@ function ChatPage() {
                         : 'bg-gray-800 text-gray-600 cursor-not-allowed'
                     }`}
                   >
-                    <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center text-[8px]">IMG</div>
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                    </svg>
                   </button>
                 </div>
               </div>

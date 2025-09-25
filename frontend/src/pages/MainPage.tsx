@@ -362,86 +362,60 @@ const MainPage = () => {
     };
 
 
+
     const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
         if (!file) return;
 
-        // 입력 필드 리셋 (같은 파일 다시 선택 가능)
-        event.target.value = '';
-
-        // 파일 크기 검증 (5MB 제한)
-        if (file.size > 5 * 1024 * 1024) {
-            alert('파일 크기는 5MB 이하여야 합니다.');
-            return;
-        }
-
-        // 파일 타입 검증
-        if (!file.type.startsWith('image/')) {
-            alert('이미지 파일만 업로드 가능합니다.');
-            return;
-        }
-
-        // 먼저 로컬 미리보기로 즉시 표시
-        const localImageUrl = URL.createObjectURL(file);
-        updateUserModelImage(localImageUrl);
-        setForceUpdate(prev => prev + 1);
+        event.target.value = ''; // 입력 초기화
         setImageLoading(true);
 
         try {
             const formData = new FormData();
             formData.append('file', file);
 
-            console.log('이미지 업로드 시작:', file.name, file.size);
-
-            const response = await fetch(`${BASE_URL}/api/images/model-image`, {
-                method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${accessToken}`,
-                },
-                body: formData,
+            // 1. 업로드 요청
+            const uploadResponse = await fetch(`${BASE_URL}/api/images/model-image`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${accessToken}` },
+            body: formData,
             });
 
-            console.log('업로드 응답 상태:', response.status);
+            if (!uploadResponse.ok) {
+            console.error('업로드 실패', await uploadResponse.text());
+            return;
+            }
 
-            if (response.ok) {
-                const result = await response.json();
-                console.log('업로드 성공:', result);
+            // 2. 업로드 끝나면 바로 유저 정보 다시 요청
+            const meResponse = await fetch(`${BASE_URL}/api/users/me`, {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${accessToken}`,
+            },
+            });
 
-                // S3 업로드 완료 후 페이지 새로고침
-                const imageUrlWithTimestamp = `${result.imageUrl}?t=${Date.now()}`;
-                console.log('새 이미지 URL 설정:', imageUrlWithTimestamp);
+            if (meResponse.ok) {
+            const latestUser = await meResponse.json();
 
-                // 로컬스토리지 업데이트
-                const storedUser = localStorage.getItem('user');
-                if (storedUser) {
-                    const userData = JSON.parse(storedUser);
-                    userData.modelImg = imageUrlWithTimestamp;
-                    localStorage.setItem('user', JSON.stringify(userData));
-                }
+            // Zustand & localStorage 업데이트
+            updateUserModelImage(latestUser.modelImg);
 
-                // 로컬 URL 정리
-                URL.revokeObjectURL(localImageUrl);
-                setImageLoading(false);
+            localStorage.setItem('user', JSON.stringify(latestUser));
 
-                setShowImageOptions(false);
+            console.log('최신 유저 정보 갱신 완료:', latestUser);
             } else {
-                const errorText = await response.text();
-                console.error('업로드 실패:', response.status, errorText);
-                setImageLoading(false);
+            console.error('유저 정보 갱신 실패', meResponse.status);
             }
         } catch (error) {
-            console.error('이미지 업로드 오류:', error);
+            console.error('이미지 업로드 중 오류:', error);
+        } finally {
             setImageLoading(false);
-
-            // 인증 에러인 경우 로그인 페이지로 리다이렉트
-            if (error instanceof Error && error.message.includes('401')) {
-                localStorage.removeItem('accessToken');
-                localStorage.removeItem('refreshToken');
-                localStorage.removeItem('user');
-                navigate('/login');
-            }
+            setShowImageOptions(false);
         }
     };
+
+
 
     const handleSelectMannequin = async (mannequinImage: string, mannequinName: string) => {
         try {
@@ -1301,6 +1275,13 @@ const MainPage = () => {
                             gap: '8px',
                             zIndex: 50
                         }}>
+                            <input
+                                id="imageUpload"
+                                type="file"
+                                accept="image/*"
+                                style={{ display: 'none' }}
+                                onChange={handleImageUpload}
+                            />
                             <button
                                 onClick={() => document.getElementById('imageUpload')?.click()}
                                 style={{

@@ -23,6 +23,10 @@ public class SaveRecommendationRequestDto {
     @AllArgsConstructor
     public static class RecommendationSetDto {
         private Integer setNumber;
+        private String title;
+        private String description;
+        private String stylingTips;
+        private String tpoReason;
         private List<RecommendationItemRequestDto> items;
     }
 

@@ -3,7 +3,8 @@ import useUserStore from '../../stores/authStore';
 import top1 from '../../assets/samples/top6.png';
 import bottom1 from '../../assets/samples/skirt1.png';
 import TryOnModal from './TryOnModal';
-import { urlToFile } from './urlToFile.ts'
+import { urlToFile } from './urlToFile.ts';
+import api from '../../utils/api';
 
 interface ClothingItem {
   category: string;
@@ -45,27 +46,32 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
   const [loading, setLoading] = useState(false);
   const [showTryOnModal, setShowTryOnModal] = useState(false);
   const [resultFile, setResultFile] = useState<File | null>(null);
+  const [currentRecommendation, setCurrentRecommendation] = useState<ClothingRecommendation | null>(null);
+  const [tryOnCache, setTryOnCache] = useState<{[key: string]: string}>({});
 
   const [file, setFile] = useState<File | null>(null);
 
 
   const API_URL = "https://www.ailabapi.com/api/portrait/editing/try-on-clothes-pro";
   const RESULT_URL = "https://www.ailabapi.com/api/common/query-async-task-result";
-  const API_KEY = "your-api";
+  const API_KEY = "api";
 
   console.log("내 상태", user);
   console.log("모델 이미지",modelImg);
 
 
-  // S3 URL → File 변환
+  // S3 URL → File 변환 (CORS 우회)
   const fetchImageAsFile = async (): Promise<File | null> => {
     if (!modelImg) return null;
 
     try {
-      const response = await fetch(modelImg, { method: "GET" });
-      if (!response.ok) throw new Error("이미지 다운로드 실패");
+      // 백엔드를 통한 이미지 프록시 요청
+      const response = await api.get('/api/proxy/image', {
+        params: { url: modelImg },
+        responseType: 'blob'
+      });
 
-      const blob = await response.blob();
+      const blob = response.data;
       const type = blob.type.startsWith("image/") ? blob.type : "image/png";
       const downloadedFile = new File([blob], "model.png", { type });
 
@@ -73,24 +79,92 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
       return downloadedFile;   // 👉 바로 리턴
     } catch (err) {
       console.error("이미지 다운로드 에러:", err);
-      return null;
+
+      // 백업: 직접 fetch 시도 (CORS 허용되는 경우)
+      try {
+        const directResponse = await fetch(modelImg, {
+          method: "GET",
+          mode: 'cors'
+        });
+        if (!directResponse.ok) throw new Error("직접 다운로드 실패");
+
+        const blob = await directResponse.blob();
+        const type = blob.type.startsWith("image/") ? blob.type : "image/png";
+        const downloadedFile = new File([blob], "model.png", { type });
+
+        setFile(downloadedFile);
+        return downloadedFile;
+      } catch (directErr) {
+        console.error("직접 다운로드도 실패:", directErr);
+        alert("모델 이미지를 불러올 수 없습니다. S3 CORS 설정을 확인해주세요.");
+        return null;
+      }
     }
   };
 
   console.log("추천 데이터", recommendations)
 
-  const handleTryOn = async (personFile:File) => {
+  const processMarkdown = (text: string): string => {
+    if (!text) return '';
+    return text
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\n/g, '<br/>');
+  };
+
+  // 캐시 키 생성 함수
+  const generateCacheKey = (recommendation: ClothingRecommendation): string => {
+    const topItem = recommendation.items.find(item => item.category === '상의');
+    const bottomItem = recommendation.items.find(item => item.category === '하의' || item.category === '스커트');
+
+    const key = `${user?.userId || 'guest'}_${topItem?.item || 'none'}_${bottomItem?.item || 'none'}`;
+    return key;
+  };
+
+  const handleTryOn = async (personFile: File, recommendation: ClothingRecommendation) => {
     try {
       if (!personFile) {
         alert("사용자 이미지가 없습니다.");
         return;
       }
 
-      setLoading(true);
+      // 캐시 확인
+      const cacheKey = generateCacheKey(recommendation);
 
-      const topFile = await urlToFile(top1, "top.png");
+      // 로컬스토리지에서 캐시 확인
+      const cachedTryOnResults = JSON.parse(localStorage.getItem('tryOnCache') || '{}');
+
+      if (cachedTryOnResults[cacheKey]) {
+        console.log('캐시된 버추얼 트라이온 결과 사용:', cacheKey);
+        setTryOnUrl(cachedTryOnResults[cacheKey]);
+        setShowTryOnModal(true);
+        return;
+      }
+
+      setLoading(true);
+      console.log('새로운 버추얼 트라이온 API 호출:', cacheKey);
+
+      // DB에서 받은 실제 옷 이미지 사용
+      const topItem = recommendation.items.find(item => item.category === '상의');
+      const bottomItem = recommendation.items.find(item => item.category === '하의' || item.category === '스커트');
+
+      let topFile: File | null = null;
       let bottomFile: File | null = null;
-      if (bottom1) {
+
+      // 상의 이미지 처리
+      if (topItem && topItem.imageBase64) {
+        const topBlob = await fetch(`data:image/jpeg;base64,${topItem.imageBase64}`).then(res => res.blob());
+        topFile = new File([topBlob], 'top.jpg', { type: 'image/jpeg' });
+      } else {
+        // 백업으로 기본 이미지 사용
+        topFile = await urlToFile(top1, "top.png");
+      }
+
+      // 하의 이미지 처리
+      if (bottomItem && bottomItem.imageBase64) {
+        const bottomBlob = await fetch(`data:image/jpeg;base64,${bottomItem.imageBase64}`).then(res => res.blob());
+        bottomFile = new File([bottomBlob], 'bottom.jpg', { type: 'image/jpeg' });
+      } else if (bottom1) {
+        // 백업으로 기본 이미지 사용
         bottomFile = await urlToFile(bottom1, "bottom.png");
       }
 
@@ -153,6 +227,11 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
         setTryOnUrl(resultImg);
         setShowTryOnModal(true); // 🔥 결과 모달 열기
 
+        // 캐시에 결과 저장
+        const updatedCache = { ...cachedTryOnResults, [cacheKey]: resultImg };
+        localStorage.setItem('tryOnCache', JSON.stringify(updatedCache));
+        console.log('버추얼 트라이온 결과 캐시 저장:', cacheKey);
+
         // ✅ URL → File 변환해서 state에 저장
         try {
           const res = await fetch(resultImg);
@@ -179,15 +258,64 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
 
 
   const getItemImage = (category: string, item: string, imageBase64?: string) => {
+    console.log('getItemImage 호출:', { category, item, imageBase64: imageBase64 ? 'Base64 데이터 있음' : '없음' });
     if (imageBase64) {
-      return `data:image/jpeg;base64,${imageBase64}`;
+      const imageUrl = `data:image/jpeg;base64,${imageBase64}`;
+      console.log('Base64 이미지 URL 생성:', imageUrl.substring(0, 50) + '...');
+      return imageUrl;
     }
     const imageMap: { [key: string]: string } = {
       '상의': top1,
       '하의': bottom1,
       '스커트': bottom1
     };
-    return imageMap[category]
+    console.log('기본 이미지 사용:', imageMap[category]);
+    return imageMap[category];
+  };
+
+  const getClothingName = (filename: string) => {
+    if (!filename || !filename.includes('_')) {
+      return filename;
+    }
+
+    // 파일명 파싱: 01_sou_099466_497326_front_02top_02t-shirt_man.jpg
+    const parts = filename.split('_');
+    if (parts.length < 6) {
+      return filename;
+    }
+
+    const clothingType = parts[5]; // 02t-shirt, 01pants 등
+    const gender = parts[6]?.split('.')[0]; // man, woman
+
+    // 의류 타입 매핑
+    const typeMap: { [key: string]: string } = {
+      't-shirt': '티셔츠',
+      'shirt': '셔츠',
+      'sweater': '스웨터',
+      'knit': '니트',
+      'pants': '팬츠',
+      'slacks': '슬랙스',
+      'top': '상의',
+      'bottom': '하의'
+    };
+
+    // 성별 매핑
+    const genderMap: { [key: string]: string } = {
+      'man': '남성용',
+      'woman': '여성용'
+    };
+
+    // 의류 타입 추출 (02t-shirt에서 t-shirt 부분)
+    let cleanType = clothingType;
+    if (clothingType.includes('02')) cleanType = clothingType.replace('02', '');
+    if (clothingType.includes('01')) cleanType = clothingType.replace('01', '');
+    if (clothingType.includes('03')) cleanType = clothingType.replace('03', '');
+    if (clothingType.includes('04')) cleanType = clothingType.replace('04', '');
+
+    const typeName = typeMap[cleanType] || cleanType;
+    const genderName = genderMap[gender] || '';
+
+    return genderName ? `${genderName} ${typeName}` : typeName;
   };
 
   const getCategoryIcon = (category: string) => {
@@ -203,17 +331,89 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
     return iconMap[category] || '👕';
   };
 
+  const handleAddToCloset = async (recommendation?: ClothingRecommendation) => {
+    try {
+      if (!user) {
+        alert('로그인이 필요합니다.');
+        return;
+      }
+
+      // 현재 추천 또는 전달받은 추천 사용
+      const targetRecommendation = recommendation || currentRecommendation;
+
+      if (!targetRecommendation) {
+        alert('추천 정보를 찾을 수 없습니다.');
+        return;
+      }
+
+      // AI 추천의 각 옷을 개별적으로 옷장에 저장
+      const savePromises = targetRecommendation.items.map(async (item) => {
+        // UserCloset API 형식에 맞게 데이터 변환
+        const closetItemData = {
+          user: user, // 전체 user 객체 전달
+          closetCategory: [
+            {
+              categoryId: item.category === '상의' ? 1 : 2, // 임시로 상의=1, 하의=2
+              categoryName: item.category
+            }
+          ],
+          itemName: getClothingName(item.item), // 파싱된 이름 사용
+          brand: "AI 추천",
+          color: item.color || "기본색상",
+          size: "FREE",
+          material: item.material || "기본소재",
+          purchaseDate: new Date(),
+          itemImageUrl: item.imageBase64 ? `data:image/jpeg;base64,${item.imageBase64}` : null,
+          notes: `AI 추천: ${targetRecommendation.title}\n스타일링 팁: ${targetRecommendation.styling_tips || ''}\nTPO: ${targetRecommendation.tpo_reason || ''}${tryOnUrl ? `\n버추얼 트라이온: ${tryOnUrl}` : ''}`,
+          isFavorite: false
+        };
+
+        // UserCloset API 호출
+        const response = await api.post('/api/closets/items', closetItemData);
+        return response.data;
+      });
+
+      // 모든 아이템 저장 완료까지 대기
+      await Promise.all(savePromises);
+
+      alert(`총 ${targetRecommendation.items.length}개 아이템이 내 옷장에 저장되었습니다!`);
+
+      // 모달 닫기
+      setShowTryOnModal(false);
+
+    } catch (error) {
+      console.error('옷장 저장 실패:', error);
+      alert('옷장 저장에 실패했습니다. 다시 시도해주세요.');
+    }
+  };
+
   return (
     <>
+      <style>
+        {`
+          .modal-container * {
+            cursor: default !important;
+          }
+          .modal-container button {
+            cursor: pointer !important;
+          }
+          .modal-container input {
+            cursor: text !important;
+          }
+        `}
+      </style>
       <div
+        className="modal-container"
         style={{
           position: "fixed",
           top: 0,
           left: 0,
           right: 0,
           bottom: 0,
-          zIndex: 9999,
+          zIndex: 99999,
           display: "flex",
+          pointerEvents: "all",
+          cursor: "default",
         }}
       >
         <div
@@ -241,6 +441,8 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
             overflow: "hidden",
             display: "flex",
             flexDirection: "column",
+            pointerEvents: "all",
+            cursor: "default",
           }}
         >
           {/* 헤더 */}
@@ -342,13 +544,13 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                   <div
                     style={{
                       display: "flex",
-                      alignItems: "center",
+                      alignItems: "flex-start",
                       justifyContent: "space-between",
                       marginBottom: "12px",
-                      gap: "8px",
+                      gap: "12px",
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flex: 1, minWidth: 0 }}>
                       <span
                         style={{
                           backgroundColor: "#ff6b35",
@@ -357,6 +559,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                           fontWeight: "bold",
                           padding: "4px 8px",
                           borderRadius: "20px",
+                          flexShrink: 0,
                         }}
                       >
                         {index + 1}
@@ -365,8 +568,12 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                         style={{
                           fontWeight: "600",
                           color: "#1f2937",
-                          fontSize: "16px",
+                          fontSize: "14px",
                           margin: 0,
+                          lineHeight: "1.3",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
                         }}
                       >
                         {recommendation.title}
@@ -374,39 +581,28 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                     </div>
 
                     {/* 버튼 그룹 */}
-                    <div style={{ display: "flex", gap: "8px" }}>
+                    <div style={{ display: "flex", gap: "6px", flexShrink: 0 }}>
                       <button
                         onClick={async () => {
                           const personFile = await fetchImageAsFile();
                           if (personFile) {
-                            await handleTryOn(personFile);
+                            setCurrentRecommendation(recommendation); // 현재 추천 저장
+                            await handleTryOn(personFile, recommendation);
                           }
                         }}
                         disabled={loading}
                         style={{
-                          padding: "4px 8px",
+                          padding: "6px 10px",
                           backgroundColor: "#3b82f6",
                           color: "white",
                           border: "none",
                           borderRadius: "6px",
                           cursor: "pointer",
-                          fontSize: "12px",
+                          fontSize: "11px",
+                          whiteSpace: "nowrap",
                         }}
                       >
-                        {loading ? "합성 중..." : "미리보기"}
-                      </button>
-                      <button
-                        style={{
-                          padding: "4px 8px",
-                          backgroundColor: "#10b981",
-                          color: "white",
-                          border: "none",
-                          borderRadius: "6px",
-                          cursor: "pointer",
-                          fontSize: "12px",
-                        }}
-                      >
-                        장바구니
+                        {loading ? "합성중" : "미리보기"}
                       </button>
                       {/* 🔥 TryOnModal 단순 호출 */}
                       {showTryOnModal && !tryOnUrl && (
@@ -426,9 +622,8 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                       lineHeight: "1.5",
                       margin: "0 0 16px 0",
                     }}
-                  >
-                    {recommendation.description}
-                  </p>
+                    dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.description) }}
+                  />
 
                   {/* 아이템 리스트 */}
                   <div
@@ -486,7 +681,8 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                             style={{
                               width: "100%",
                               height: "100%",
-                              objectFit: "cover",
+                              objectFit: "contain",
+                              backgroundColor: "white",
                             }}
                           />
                         </div>
@@ -497,9 +693,10 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                               fontSize: "14px",
                               color: "#1f2937",
                               marginBottom: "4px",
+                              lineHeight: "1.2",
                             }}
                           >
-                            {item.item}
+                            {getClothingName(item.item)}
                           </h4>
                           <span style={{ fontSize: "12px", color: "#6b7280" }}>
                             {item.color}
@@ -509,34 +706,46 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                     ))}
                   </div>
                   <div>
-                    <h3>
+                    <h3
+                      style={{
+                        fontSize: "15px",
+                        fontWeight: "600",
+                        color: "#1f2937",
+                        marginBottom: "8px",
+                      }}
+                    >
                       스타일링 팁
                     </h3>
                     <p
                       style={{
                         fontSize: "14px",
-                        color: "#6b7280",
+                        color: "#374151",
                         marginBottom: "16px",
                         lineHeight: "1.5",
                         margin: "0 0 16px 0",
                       }}
+                      dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.styling_tips) }}
+                    />
+                    <h3
+                      style={{
+                        fontSize: "15px",
+                        fontWeight: "600",
+                        color: "#1f2937",
+                        marginBottom: "8px",
+                      }}
                     >
-                      {recommendation.styling_tips}
-                    </p>
-                    <h3>
                       TPO 적합성
                     </h3>
                     <p
                       style={{
                         fontSize: "14px",
-                        color: "#6b7280",
+                        color: "#374151",
                         marginBottom: "16px",
                         lineHeight: "1.5",
                         margin: "0 0 16px 0",
                       }}
-                    >
-                      {recommendation.tpo_reason}
-                    </p>
+                      dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.tpo_reason || '') }}
+                    />
                   </div>
 
                 </div>
@@ -585,6 +794,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
         <TryOnModal
           imageUrl={tryOnUrl}
           onClose={() => setShowTryOnModal(false)}
+          onAddToCloset={() => handleAddToCloset()}
         />
       )}
     </>

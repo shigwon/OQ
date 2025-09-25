@@ -60,4 +60,9 @@ public class ChatSession {
     @Builder.Default
     private List<ChatMessage> chatMessages = new ArrayList<>();
 
+    public void updateSessionTitle(String newTitle) {
+        this.sessionTitle = newTitle;
+        this.updatedAt = LocalDateTime.now();
+    }
+
 }

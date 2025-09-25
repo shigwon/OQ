@@ -644,29 +644,28 @@ def determine_response_flag(response: str) -> int:
         "계신가요"
     ]
 
-    # 임시로 모든 조건을 무시하고 0 반환
-    # 숫자로 시작하는 추천 목록이 있으면 최종 추천으로 판단
-    # import re
-    # if re.search(r'\*?\*?\d+\.\s*[가-힣a-zA-Z]', response):
-    #     return 1
+    import re
+
+    # 3가지 옷 추천 목록이 있으면 최종 추천으로 판단 (flag = 1)
+    if re.search(r'\*?\*?\d+\.\s*[가-힣a-zA-Z]', response):
+        return 1
 
     # 상의/하의 구성이 있으면 최종 추천으로 판단
-    # if ("상의:" in response or "하의:" in response or
-    #     "• 상의" in response or "• 하의" in response):
-    #     return 1
+    if ("상의:" in response or "하의:" in response or
+        "• 상의" in response or "• 하의" in response):
+        return 1
 
     # 최종 추천 키워드가 포함되어 있으면 flag = 1
-    # for keyword in final_recommendation_keywords:
-    #     if keyword in response:
-    #         return 1
+    for keyword in final_recommendation_keywords:
+        if keyword in response:
+            return 1
 
     # 질문 키워드가 포함되어 있으면 flag = 0
-    # for keyword in question_keywords:
-    #     if keyword in response:
-    #         return 0
+    for keyword in question_keywords:
+        if keyword in response:
+            return 0
 
     # 기본값은 추가 질문으로 간주
-    # 임시로 모든 응답에 대해 0 반환
     return 0
 
 def format_ai_response(response: str) -> str:
@@ -674,6 +673,10 @@ def format_ai_response(response: str) -> str:
     import re
 
     print(f"Original response: {response[:100]}...")  # 디버깅용
+
+    # TPO 분석 결과와 사용자 선호도 섹션 제거
+    response = re.sub(r'\*\*TPO 분석 결과:\*\*.*?(?=\*\*추천 코디:\*\*|\*\*\d+\.)', '', response, flags=re.DOTALL)
+    response = re.sub(r'\*\*사용자 선호도:\*\*.*?(?=\*\*추천 코디:\*\*|\*\*\d+\.)', '', response, flags=re.DOTALL)
 
     # 가격 관련 정보 제거
     response = re.sub(r'\s*-\s*가격[^-\n]*', '', response)
@@ -706,8 +709,14 @@ def format_ai_response(response: str) -> str:
     # • 불릿 포인트 앞에 줄바꿈 추가
     response = re.sub(r'(•\s)', r'\n\1', response)
 
-    # --- 구분선 앞뒤에 줄바꿈 추가
-    response = re.sub(r'(---)', r'\n\1\n', response)
+    # 패션 추천이 아닌 관련없는 질문일 때만 --- 이후 제거
+    # 패션 추천에는 "추천 코디", "구성 아이템" 등이 포함됨
+    if not ("추천 코디" in response or "구성 아이템" in response or "스타일링 팁" in response):
+        # 패션과 관련없는 응답일 때만 첫 번째 --- 이후 제거
+        response = re.sub(r'\n?---.*$', '', response, flags=re.DOTALL)
+    else:
+        # 패션 추천일 때는 --- 구분선 앞뒤에 줄바꿈만 추가
+        response = re.sub(r'(---)', r'\n\1\n', response)
 
     # 연속된 줄바꿈 정리 (2개 이상을 1개로)
     response = re.sub(r'\n{2,}', '\n', response)

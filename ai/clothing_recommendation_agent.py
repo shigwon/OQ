@@ -74,6 +74,9 @@ class ClothingRecommendationAgent:
         self.chat_session_id = chat_session_id
         self.workflow = self._create_workflow()
 
+        # TPO 테이블 초기화
+        self.db.create_tpo_table()
+
         # 사용자 인증 및 대화 히스토리 로드
         if not self._authenticate_user(user_name):
             raise ValueError(f"사용자 '{user_name}'를 데이터베이스에서 찾을 수 없습니다.")
@@ -83,6 +86,19 @@ class ClothingRecommendationAgent:
 
         # 사용자 스타일 선호도 및 전체 스타일 정보 로드
         self._load_style_information()
+
+    def save_tpo_to_db(self, tpo_data: dict):
+        """TPO 정보를 데이터베이스에 저장"""
+        if self.user_info and self.chat_session_id:
+            user_id = self.user_info['user_id']
+            self.db.save_tpo_info(self.chat_session_id, user_id, tpo_data)
+
+    def load_tpo_from_db(self) -> dict:
+        """데이터베이스에서 TPO 정보 조회"""
+        if self.user_info and self.chat_session_id:
+            user_id = self.user_info['user_id']
+            return self.db.get_tpo_info(self.chat_session_id, user_id)
+        return {}
 
     def clean_text_for_encoding(self, text: str) -> str:
         """cp949 인코딩 에러를 방지하기 위해 텍스트를 정제"""
@@ -328,7 +344,7 @@ class ClothingRecommendationAgent:
         return "\n".join(context_parts)
 
     def _get_mysql_conversation_context(self, limit: int = 10) -> str:
-        """MySQL에서 최근 대화 히스토리를 가져와서 컨텍스트 문자열로 변환"""
+        """MySQL에서 최근 대화 히스토리를 가져와서 컨텍스트 문자열만 반환 (TPO는 전용 테이블 사용)"""
         try:
             if not self.user_info or not self.chat_session_id:
                 return "이번이 첫 대화입니다."
@@ -342,54 +358,14 @@ class ClothingRecommendationAgent:
                 return "이번이 첫 대화입니다."
 
             context_parts = ["=== 이전 대화 내용 (최근 순) ==="]
-
-            # TPO 관련 정보 추출
-            tpo_info = {"time": [], "place": [], "occasion": []}
             previous_recommendations = []
 
             for msg in history:
                 role = "사용자" if msg['sender_type'] == 'User' else "AI"
                 content = msg['message_content']
-                timestamp = msg['created_at']
 
-                # TPO 정보 추출
-                if msg['sender_type'] == 'User':
-                    # 시간 관련 키워드 (더 상세하게)
-                    # 우선순위가 있는 시간 키워드 매핑 (높은 우선순위부터)
-                    priority_time_keywords = [
-                        ('새벽', ['새벽', '새벽녘', '새벽에', '새벽시간']),
-                        ('아침', ['아침', '오전', '모닝', '아침에', '오전에', '아침시간', '오전시간', '점심전']),
-                        ('점심', ['점심', '점심시간', '점심때', '낮', '낮시간', '대낮', '정오', '12시']),
-                        ('오후', ['오후', '애프터눈', '오후시간', '오후에', '낮시간대']),
-                        ('저녁', ['저녁', '밤', '나이트', '저녁시간', '저녁에', '밤에', '저녁식사', '디너']),
-                        ('심야', ['심야', '늦은밤', '새벽전', '밤늦게', '늦은시간']),
-                        ('정보없음', ['내일', '이따', '나중에', '하루종일', '온종일', '종일', '계속'])  # 명확화 필요
-                    ]
-
-                    # 우선순위대로 검사하여 첫 번째 매치되는 것만 사용
-                    for time_category, keywords in priority_time_keywords:
-                        for keyword in keywords:
-                            if keyword in content:
-                                tpo_info["time"] = [time_category]  # 하나만 설정하고 즉시 종료
-                                print(f"🎯 시간 키워드 '{keyword}' → '{time_category}' 매칭 (우선순위 적용)")
-                                break
-                        if tpo_info["time"]:  # 이미 매칭된 경우 외부 루프도 종료
-                            break
-
-                    # 장소 관련 키워드
-                    place_keywords = ['회사', '학교', '카페', '식당', '데이트', '산책', '쇼핑', '여행', '집', '야외', '실내']
-                    for keyword in place_keywords:
-                        if keyword in content and keyword not in tpo_info["place"]:
-                            tpo_info["place"].append(keyword)
-
-                    # 상황 관련 키워드
-                    occasion_keywords = ['미팅', '면접', '약속', '모임', '파티', '결혼식', '장례식', '운동', '휴식']
-                    for keyword in occasion_keywords:
-                        if keyword in content and keyword not in tpo_info["occasion"]:
-                            tpo_info["occasion"].append(keyword)
-
-                # 이전 추천 내용 추출 (더 정확하게)
-                elif msg['sender_type'] == 'AI' and ('추천' in content or 'TPO' in content):
+                # 이전 추천 내용 추출만 유지 (TPO는 전용 테이블 사용)
+                if msg['sender_type'] == 'AI' and ('추천' in content or 'TPO' in content):
                     # 구체적인 아이템 이름 추출
                     import re
                     items = []
@@ -421,16 +397,6 @@ class ClothingRecommendationAgent:
                 # 대화 내용 추가 (길이 제한)
                 display_content = content[:150] + "..." if len(content) > 150 else content
                 context_parts.append(f"{role}: {display_content}")
-
-            # TPO 정보 요약 추가
-            if any(tpo_info.values()):
-                context_parts.append("\n=== 추출된 TPO 정보 ===")
-                if tpo_info["time"]:
-                    context_parts.append(f"시간: {', '.join(tpo_info['time'])}")
-                if tpo_info["place"]:
-                    context_parts.append(f"장소: {', '.join(tpo_info['place'])}")
-                if tpo_info["occasion"]:
-                    context_parts.append(f"상황: {', '.join(tpo_info['occasion'])}")
 
             # 이전 추천 요약 추가
             if previous_recommendations:
@@ -545,11 +511,15 @@ class ClothingRecommendationAgent:
             print("DEBUG - Alternative recommendation request detected")
             if send_stream:
                 send_stream("다른 추천 요청 감지됨")
-            # MySQL에서 TPO 정보가 있는지 AI로 분석
+            # 전용 테이블에서 TPO 정보 복원
             try:
                 if send_stream:
-                    send_stream("이전 대화 내역 조회 중...")
-                conversation_context = self._get_mysql_conversation_context(limit=10)
+                    send_stream("이전 TPO 정보 조회 중...")
+
+                db_tpo = self.load_tpo_from_db()
+                if db_tpo:
+                    state["accumulated_tpo"] = db_tpo.copy()
+                    print(f"TPO 전용 테이블에서 정보 복원: {db_tpo}")
 
                 if send_stream:
                     send_stream("AI가 TPO 정보 분석 중...")
@@ -581,7 +551,9 @@ class ClothingRecommendationAgent:
                 response = self.client.chat.completions.create(
                     model="gpt-4o-mini",
                     messages=[{"role": "user", "content": tpo_analysis_prompt}],
-                    temperature=0.1
+                    temperature=0.1,
+                    max_tokens=800,
+                    timeout=15
                 )
 
                 response_text = response.choices[0].message.content.strip()
@@ -622,13 +594,18 @@ class ClothingRecommendationAgent:
 
             패션 관련으로 판단해야 하는 경우:
             - 옷, 의상, 코디, 패션, 스타일 관련 직접적 언급
-            - 데이트, 면접, 파티, 회의 등 특정 상황에서 입을 옷에 대한 질문
+            - 데이트, 면접, 파티, 회의, 미팅 등 특정 상황에서 입을 옷에 대한 질문
             - "뭐 입지?", "어떤 옷?", "코디 추천" 등의 표현
-            - 특정 장소나 상황을 언급하면서 옷 관련 맥락이 있는 경우
+            - **특정 활동이나 장소를 언급하는 경우 (옷 추천이 필요한 상황):**
+              * "산책", "쇼핑", "운동", "여행", "식사", "모임"
+              * "공원", "카페", "식당", "회사", "학교", "집"
+              * "내일", "오늘", "저녁", "아침" + 활동/장소 조합
             - 이전에 패션 추천을 받은 후 시간, 장소, 상황을 수정하는 요청
             - "시간은 아침이야", "저녁이 아니라 오후야", "장소는 실내야" 등 TPO 수정 요청
             - 추천받은 옷에 대한 피드백이나 수정 요청
             - "하루종일이 아니라 저녁으로", "아침으로 바꿔줘" 등 시간 변경 요청
+
+            **예시**: "내일 저녁에 공원 산책", "오늘 카페 가기", "주말에 쇼핑몰", "회사 미팅" 등은 모두 패션 관련으로 판단
 
             **중요**: 다음 키워드가 포함된 경우 무조건 패션 관련으로 판단:
             {time_change_keywords}
@@ -645,7 +622,9 @@ class ClothingRecommendationAgent:
             response = self.client.chat.completions.create(
                 model="gpt-4o-mini",
                 messages=[{"role": "user", "content": relevance_check_prompt}],
-                temperature=0.1
+                temperature=0.1,
+                max_tokens=800,
+                timeout=20
             )
             relevance_response = response.choices[0].message.content.strip()
 
@@ -723,7 +702,9 @@ class ClothingRecommendationAgent:
             response = self.client.chat.completions.create(
                 model="gpt-4o-mini",
                 messages=[{"role": "user", "content": tpo_analysis_prompt}],
-                temperature=0.1
+                temperature=0.1,
+                max_tokens=800,
+                timeout=20
             )
             response_text = response.choices[0].message.content.strip()
 
@@ -873,7 +854,17 @@ class ClothingRecommendationAgent:
     def check_ambiguity(self, state: AgentState) -> AgentState:
         user_message = state["messages"][-1].content if state["messages"] else ""
         recent_history = state.get("recent_history", [])
-        
+
+        # 전용 TPO 테이블에서 기존 정보 복원
+        if not state.get("accumulated_tpo") or not any(v and v != "정보없음" for v in state.get("accumulated_tpo", {}).values()):
+            try:
+                db_tpo = self.load_tpo_from_db()
+                if db_tpo:
+                    state["accumulated_tpo"] = db_tpo.copy()
+                    print(f"🔄 check_ambiguity에서 TPO 전용 테이블에서 복원: {db_tpo}")
+            except Exception as e:
+                print(f"TPO 테이블 복원 실패: {e}")
+
         # 이전 대화 내역 포함
         history_context = ""
         if recent_history:
@@ -908,6 +899,9 @@ class ClothingRecommendationAgent:
         accumulated_tpo = state.get("accumulated_tpo", {})
         collected_tpo_count = sum(1 for value in accumulated_tpo.values() if value and value != "null")
 
+        # 상황 변화 확인
+        situation_changed = state.get("situation_changed", False)
+
         prompt = f"""
         사용자의 메시지와 이전 대화를 종합하여 TPO(Time, Place, Occasion) 분석 후 추천 단계를 결정하세요.
 
@@ -924,10 +918,11 @@ class ClothingRecommendationAgent:
         - AI가 정보를 요청한 횟수: {ai_question_count}번
         - AI가 2번 이상 질문했는가: {multiple_ai_questions}
         - 동일한 요청 반복인가: {is_repeated_request}
+        - 상황 변화가 감지되었는가: {situation_changed}
 
         **TPO 우선순위 분석 기준:**
         1. Time(시간): 언제 입을지 - 새벽, 아침, 오전, 점심, 점심시간, 오후, 저녁, 밤, 심야, 하루종일, 평일, 주말, 내일, 오늘, 이따, 나중에 등
-        2. Place(장소): 어디서 입을지 - 회사, 학교, 집, 집근처, 카페, 레스토랑, 쇼핑몰, 야외, 실내, 공원, 거리 등
+        2. Place(장소): 어디서 입을지 - 회사, 학교, 집, 집근처, 카페, 식당, 쇼핑몰, 야외, 실내, 공원, 거리 등
         3. Occasion(상황/목적): 무엇을 할 때 입을지 - 데이트, 미팅, 파티, 운동, 쇼핑, 식사, 친구만남, 모임 등
 
         **시간 키워드 매핑 (정확히 따라야 함):**
@@ -950,12 +945,13 @@ class ClothingRecommendationAgent:
         - 수집된 TPO가 2개 이상인 경우 (현재: {collected_tpo_count}개)
         - AI가 이미 2번 이상 질문한 경우 (현재: {ai_question_count}번)
         - 사용자가 바로 추천을 요청하는 경우
+        - 상황 변화가 감지된 경우 (기존 대화 맥락 유지하며 바로 추천)
 
         **2순위 - 정보 수집 (needs_clarification: true):**
         - 수집된 TPO가 1개 이하이고 AI 질문이 2번 미만인 경우만
 
-         현재 상황: TPO {collected_tpo_count}개 수집됨, AI {ai_question_count}번 질문함
-        → {collected_tpo_count >= 2 or ai_question_count >= 2}이면 무조건 추천 진행!
+         현재 상황: TPO {collected_tpo_count}개 수집됨, AI {ai_question_count}번 질문함, 상황변화: {situation_changed}
+        → {collected_tpo_count >= 2 or ai_question_count >= 2 or situation_changed}이면 무조건 추천 진행!
         
         JSON 형식으로 응답하세요:
         {{
@@ -986,7 +982,9 @@ class ClothingRecommendationAgent:
                     {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.3
+                temperature=0.1,
+                max_tokens=800,
+                timeout=20
             )
             
             response_text = response.choices[0].message.content.strip()
@@ -1001,7 +999,12 @@ class ClothingRecommendationAgent:
             current_time = accumulated_tpo.get("time")
             valid_times = ["새벽", "아침", "점심", "오후", "저녁", "심야", "하루종일", "내일", "오늘", "이따", "나중에"]
 
-            if not current_time or current_time == "정보없음" or current_time == "null" or current_time not in valid_times:
+            # 상황 변화가 감지된 경우 바로 추천 진행
+            if situation_changed:
+                print(f"✅ 상황 변화 감지로 추천 진행: TPO {collected_tpo_count}개")
+                state["needs_clarification"] = False
+                state["needs_confirmation"] = False
+            elif not current_time or current_time == "정보없음" or current_time == "null" or current_time not in valid_times:
                 print(f"⚠️ 시간 정보 부족 (현재: {current_time}) - 반드시 질문 필요")
                 state["needs_clarification"] = True
                 state["needs_confirmation"] = False
@@ -1022,24 +1025,48 @@ class ClothingRecommendationAgent:
             state["identified_tpo"] = ambiguity_check.get("identified_tpo", {})
             state["missing_tpo"] = ambiguity_check.get("missing_tpo", [])
 
-            # TPO 정보를 누적으로 저장 (시간 정보는 보존 우선)
+            # 기존 TPO 정보 보존 로직 개선
+            user_message = state.get("messages", [])[-1].content if state.get("messages") else ""
+
+            # 명시적 시간 변경 키워드 감지
+            time_change_keywords = ["저녁이 아니라", "아침이 아니라", "점심이 아니라", "오후가 아니라", "새벽이 아니라", "심야가 아니라"]
+            explicit_time_change = any(keyword in user_message for keyword in time_change_keywords)
+
+            # TPO 정보를 누적으로 저장 (기존 정보 최대한 보존)
             new_tpo = ambiguity_check.get("identified_tpo", {})
-            for key, value in new_tpo.items():
-                if value and value != "null":
-                    # 시간의 경우 기존 값이 있으면 보존
-                    if key == "time" and accumulated_tpo.get(key) and accumulated_tpo.get(key) != "정보없음":
-                        print(f"🔒 check_ambiguity에서 시간 정보 보존: {accumulated_tpo.get(key)} (새 분석 {value} 무시)")
-                        continue  # 기존 시간 정보 보존
+
+            # 기존 정보 유지하면서 새 정보만 업데이트
+            for key in ["time", "place", "occasion"]:
+                new_value = new_tpo.get(key)
+                current_value = accumulated_tpo.get(key)
+
+                if key == "time":
+                    # 명시적 시간 변경 요청이 있는 경우만 시간 변경
+                    if explicit_time_change and new_value and new_value != "null":
+                        # "내일"이 포함된 메시지에서 구체적 시간이 없을 때만 "하루종일"로 보정
+                        if "내일" in user_message and new_value in ["정보없음", "null"] and new_value != "하루종일":
+                            print(f"🚫 '내일' 키워드 발견으로 시간 강제 보정: {new_value} → 하루종일")
+                            new_value = "하루종일"
+                        print(f"⚡ 명시적 시간 변경 감지: {current_value} → {new_value}")
+                        accumulated_tpo[key] = new_value
+                    elif not current_value or current_value == "정보없음":
+                        # 기존 시간 정보가 없는 경우에만 새 시간 적용
+                        if new_value and new_value != "null":
+                            if "내일" in user_message and new_value in ["정보없음", "null"] and new_value != "하루종일":
+                                print(f"🚫 '내일' 키워드 발견으로 시간 강제 보정: {new_value} → 하루종일")
+                                new_value = "하루종일"
+                            print(f"🆕 check_ambiguity에서 새로운 시간 정보 적용: {new_value}")
+                            accumulated_tpo[key] = new_value
                     else:
-                        # 시간의 경우 추가 검증
-                        if key == "time":
-                            # "내일"이 포함된 메시지는 항상 "하루종일"
-                            user_message = state.get("messages", [])[-1].content if state.get("messages") else ""
-                            if "내일" in user_message and value != "하루종일":
-                                print(f"🚫 '내일' 키워드 발견으로 시간 강제 보정: {value} → 하루종일")
-                                value = "하루종일"
-                            print(f"🆕 check_ambiguity에서 새로운 시간 정보 적용: {value}")
-                        accumulated_tpo[key] = value
+                        # 기존 시간 정보 보존
+                        print(f"🔒 check_ambiguity에서 기존 시간 정보 보존: {current_value}")
+                else:
+                    # place와 occasion은 기존 값이 있으면 유지, 없으면 새 값 적용
+                    if new_value and new_value != "null" and (not current_value or current_value == "정보없음"):
+                        accumulated_tpo[key] = new_value
+                        print(f"🆕 check_ambiguity에서 새로운 {key} 정보 적용: {new_value}")
+                    elif current_value and current_value != "정보없음":
+                        print(f"🔒 check_ambiguity에서 기존 {key} 정보 보존: {current_value}")
 
             # 장소가 없으면 기본값 "집근처"로 설정
             if not accumulated_tpo.get("place"):
@@ -1047,6 +1074,9 @@ class ClothingRecommendationAgent:
 
             state["accumulated_tpo"] = accumulated_tpo
             print(f"누적된 TPO 정보: {accumulated_tpo}")
+
+            # 업데이트된 TPO 정보를 전용 테이블에 저장
+            self.save_tpo_to_db(accumulated_tpo)
             
         except Exception as e:
             print(f"모호성 검사 오류: {e}")
@@ -1056,9 +1086,9 @@ class ClothingRecommendationAgent:
         return state
 
     def handle_irrelevant(self, state: AgentState) -> AgentState:
-        """패션과 관련없는 질문에 대한 응답"""
+        """패션과 관련없는 질문에 대한 응답 - 다양한 응답 제공"""
 
-        # 다양한 예외처리 응답 템플릿들
+        # 다양한 예외처리 응답 템플릿들 (더 많은 옵션 제공)
         irrelevant_responses = [
             """**어머, 손님! 그런 건 저희 매장에서 도와드릴 수 없어요**
 
@@ -1118,13 +1148,49 @@ class ClothingRecommendationAgent:
 • **매력 포인트 극대화**
 
 **패션이나 스타일에 관한 질문이라면 뭐든 환영이에요!**
-손님께 딱 어울리는 코디를 찾아드릴게요"""
+손님께 딱 어울리는 코디를 찾아드릴게요""",
+
+            """**손님, 그런 문의는 저희가 도와드리기 힘들어요**
+
+저희는 **스타일 컨설턴트**여서 이런 것들을 도와드릴 수 있어요:
+
+• **트렌드 분석과 스타일 추천**
+• **연령대별 맞춤 패션 가이드**
+• **브랜드별 코디 노하우**
+• **소재와 실루엣 매칭**
+
+**스타일이나 패션에 대한 궁금증이 있으시면 편하게 물어보세요!**
+손님의 개성을 살린 완벽한 룩을 제안해드릴게요""",
+
+            """**죄송해요, 그 분야는 저희 전문이 아니네요**
+
+저희는 **패션 코디 컨설팅** 전문이라 이런 걸 잘해요:
+
+• **업무별 드레스코드 가이드** (회사/미팅/프레젠테이션)
+• **관계별 스타일링** (친구/연인/가족 모임)
+• **장소별 코디 팁** (카페/레스토랑/쇼핑몰/야외)
+• **날씨별 옷차림 가이드**
+
+**패션 관련 어떤 고민이라도 말씀해주세요!**
+손님의 라이프스타일에 딱 맞는 코디를 제안해드릴게요""",
+
+            """**그런 질문은 저희 영역이 아니어서요**
+
+저희는 **개인 맞춤 스타일리스트**로서 이런 걸 도와드릴 수 있어요:
+
+• **체형별 보정 스타일링**
+• **퍼스널 컬러 진단과 활용법**
+• **유행 아이템 활용 코디**
+• **클래식부터 트렌디까지 다양한 스타일**
+
+**어떤 옷 관련 고민이든지 자유롭게 상담해주세요!**
+손님만의 특별하고 매력적인 스타일을 만들어드릴게요"""
         ]
 
-        # 랜덤하게 응답 선택
-        irrelevant_response = random.choice(irrelevant_responses)
+        # 하나의 응답만 랜덤하게 선택
+        selected_response = random.choice(irrelevant_responses)
 
-        state["messages"].append(AIMessage(content=irrelevant_response))
+        state["messages"].append(AIMessage(content=selected_response))
         return state
 
     def _is_greeting(self, message: str) -> bool:
@@ -1438,7 +1504,9 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                     {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.3
+                temperature=0.1,
+                max_tokens=800,
+                timeout=20
             )
             
             response_text = response.choices[0].message.content.strip()
@@ -1535,7 +1603,9 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                 response = self.client.chat.completions.create(
                     model="gpt-4o-mini",
                     messages=[{"role": "user", "content": summary_prompt}],
-                    temperature=0.3
+                    temperature=0.1,
+                max_tokens=800,
+                timeout=20
                 )
 
                 state["history_summary"] = response.choices[0].message.content
@@ -1557,6 +1627,16 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         recent_history = state.get("recent_history", [])
         history_summary = state.get("history_summary", "")
         user_info = state.get("user_info", {})
+
+        # 전용 TPO 테이블에서 기존 정보 복원
+        if not state.get("accumulated_tpo") or not any(v and v != "정보없음" for v in state.get("accumulated_tpo", {}).values()):
+            try:
+                db_tpo = self.load_tpo_from_db()
+                if db_tpo:
+                    state["accumulated_tpo"] = db_tpo.copy()
+                    print(f"🔄 analyze_preferences에서 TPO 전용 테이블에서 복원: {db_tpo}")
+            except Exception as e:
+                print(f"TPO 테이블 복원 실패: {e}")
         
         # 사용자 정보 컨텍스트 생성
         user_context = ""
@@ -1615,8 +1695,8 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
 
         **TPO 우선순위 분석:**
         1. Time(시간): 언제 입을지 - 평일/주말, 아침/점심/저녁, 하루종일 등
-        2. Place(장소): 어디서 입을지 - 실내/야외, 회사/학교/카페/레스토랑 등
-        3. Occasion(상황): 무엇을 할 때 입을지 - 데이트/미팅/파티/운동/쇼핑 등
+        2. Place(장소): 어디서 입을지 - 실내/야외, 회사/학교/카페/식당/공원 등
+        3. Occasion(상황): 무엇을 할 때 입을지 - 데이트/미팅/파티/운동/쇼핑/산책 등
 
         **시간 키워드 매핑 (정확히 따라야 함):**
         **구체적 시간대 (우선):**
@@ -1673,7 +1753,9 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                     {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.3
+                temperature=0.1,
+                max_tokens=800,
+                timeout=20
             )
             
             response_text = response.choices[0].message.content.strip()
@@ -1782,7 +1864,18 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                         merged_tpo[key] = new_time_value
                         print(f"🆕 새로운 시간 정보 적용: {new_time_value}")
                 else:
-                    merged_tpo[key] = accumulated_tpo.get(key) or analyzed_tpo.get(key, "정보없음")
+                    # place와 occasion은 accumulated_tpo를 우선적으로 사용하여 기존 정보 보존
+                    existing_value = accumulated_tpo.get(key)
+                    new_value = analyzed_tpo.get(key, "정보없음")
+
+                    if existing_value and existing_value != "정보없음":
+                        merged_tpo[key] = existing_value
+                        print(f"🔒 기존 {key} 정보 보존: {existing_value}")
+                    elif new_value and new_value != "정보없음":
+                        merged_tpo[key] = new_value
+                        print(f"🆕 새로운 {key} 정보 적용: {new_value}")
+                    else:
+                        merged_tpo[key] = "정보없음"
 
             # 시간 변경 시 이전 추천 무효화
             if time_changed:
@@ -1793,7 +1886,11 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                     self.send_stream("시간 변경으로 인해 완전히 새로운 스타일로 추천해드립니다!")
 
             state["tpo_analysis"] = merged_tpo
+            state["accumulated_tpo"] = merged_tpo.copy()  # accumulated_tpo도 업데이트
             state["time_changed"] = time_changed  # 시간 변경 플래그 저장
+
+            # 업데이트된 TPO 정보를 전용 테이블에 저장
+            self.save_tpo_to_db(merged_tpo)
             print(f"최종 TPO 분석 결과: {merged_tpo}")
             if time_changed:
                 print("⚡ 시간 변경으로 인한 새로운 추천 모드 활성화")
@@ -1857,49 +1954,162 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         weather_requirements = state.get("weather_requirements", {})
         tpo_analysis = state.get("tpo_analysis", {})
 
-        # 이동할 목적지가 있는지 확인
-        destination = weather_requirements.get("destination")
-        place = tpo_analysis.get("place", "실내")
-        indoor_outdoor = weather_requirements.get("indoor_outdoor", "실내")
-
-        weather_location = destination if destination else user_address
-
-        if weather_location:
-            location_name = destination if destination else user_address
-            print(f"{location_name} 지역의 실시간 날씨 조회 중...")
+        # 회원 주소를 최우선으로 사용
+        if user_address:
             if send_stream:
-                send_stream(f"{location_name} 지역의 실시간 날씨 조회 중...")
-            weather_data = self.weather_service.get_weather_from_address(weather_location)
+                send_stream(f"🌤️ 회원 주소 기반 실시간 날씨 조회 중... ({user_address})")
+
+            # 실제 날씨 API 호출
+            weather_data = self.weather_service.get_weather_from_address(user_address)
 
             if weather_data:
-                base_weather_context = self.weather_service.get_clothing_weather_context(weather_data)
-                print(f"날씨 정보 조회 완료: {weather_data['temperature']}°C, {weather_data['weather_description']}")
+                # 날씨 데이터 성공적으로 가져온 경우
+                temp = weather_data.get('temperature', 20)
+                weather_desc = weather_data.get('weather_description', '맑음')
+                humidity = weather_data.get('humidity', 50)
+                wind_speed = weather_data.get('wind_speed', 0)
+
+                print(f"✅ 실시간 날씨 조회 성공: {temp}°C, {weather_desc}, 습도 {humidity}%")
                 if send_stream:
-                    send_stream(f"날씨 정보: {weather_data['temperature']}°C, {weather_data['weather_description']}")
-                
-                # TPO와 날씨를 결합한 컨텍스트 생성
-                combined_context = self._create_weather_tpo_context(
-                    base_weather_context, 
-                    weather_data,
-                    place,
-                    indoor_outdoor,
-                    destination is not None
-                )
-                state["weather_info"] = combined_context
-                state["weather_data"] = weather_data  # 원본 날씨 데이터도 저장
-                
+                    send_stream(f"🌡️ 현재 날씨: {temp}°C, {weather_desc} (습도 {humidity}%)")
+
+                # 온도와 날씨 상태에 따른 상세 컨텍스트 생성
+                detailed_weather_context = self._create_detailed_weather_context(weather_data, tpo_analysis)
+                state["weather_info"] = detailed_weather_context
+                state["weather_data"] = weather_data
+
+                if send_stream:
+                    # 온도대별 옷차림 안내
+                    if temp >= 25:
+                        send_stream("☀️ 더운 날씨 - 시원하고 통풍이 좋은 소재 추천")
+                    elif temp >= 20:
+                        send_stream("🌤️ 따뜻한 날씨 - 가벼운 소재의 옷 추천")
+                    elif temp >= 15:
+                        send_stream("🌥️ 선선한 날씨 - 가벼운 겉옷 추천")
+                    elif temp >= 10:
+                        send_stream("🌨️ 쌀쌀한 날씨 - 따뜻한 겉옷 필수")
+                    else:
+                        send_stream("❄️ 추운 날씨 - 두꺼운 보온 의류 필수")
+
             else:
-                print("실시간 날씨 조회 실패, TPO 기반 기본 컨텍스트 사용")
-                state["weather_info"] = self._get_default_weather_context(
-                    place, indoor_outdoor, weather_requirements.get("season_preference", "현재")
-                )
+                # 날씨 API 실패 시 기본값
+                print("⚠️ 실시간 날씨 조회 실패 - 계절 기본값 사용")
+                if send_stream:
+                    send_stream("⚠️ 실시간 날씨 조회 실패 - 일반적인 계절 기준 적용")
+                state["weather_info"] = self._get_seasonal_default_context()
         else:
-            # 주소 정보가 없는 경우 TPO와 계절 정보로 기본 컨텍스트 생성
-            season = weather_requirements.get("season_preference", "현재")
-            state["weather_info"] = self._get_default_weather_context(place, indoor_outdoor, season)
-        
+            # 회원 주소가 없는 경우
+            print("⚠️ 회원 주소 정보 없음 - 일반 날씨 기준 적용")
+            if send_stream:
+                send_stream("⚠️ 주소 정보 없음 - 일반적인 계절 기준 적용")
+            state["weather_info"] = self._get_seasonal_default_context()
+
         return state
-    
+
+    def _create_detailed_weather_context(self, weather_data: Dict, tpo_analysis: Dict) -> str:
+        """온도와 날씨 상태에 따른 상세한 의류 추천 컨텍스트 생성"""
+        temp = weather_data.get('temperature', 20)
+        weather_desc = weather_data.get('weather_description', '맑음')
+        humidity = weather_data.get('humidity', 50)
+        wind_speed = weather_data.get('wind_speed', 0)
+        rainfall = weather_data.get('rainfall', 0)
+        city = weather_data.get('city', '현재 지역')
+
+        place = tpo_analysis.get('place', '일반')
+        occasion = tpo_analysis.get('occasion', '일반')
+
+        context = f"🌍 {city} 실시간 날씨 정보:\n"
+        context += f"• 온도: {temp}°C\n"
+        context += f"• 날씨: {weather_desc}\n"
+        context += f"• 습도: {humidity}%\n"
+        if wind_speed > 0:
+            context += f"• 바람: {wind_speed}m/s\n"
+        if rainfall > 0:
+            context += f"• 강수량: {rainfall}mm\n"
+
+        # 온도별 의류 추천
+        context += "\n🌡️ 온도 기반 의류 가이드:\n"
+        if temp >= 28:
+            context += "• 매우 더움: 린넨, 면 소재 반팔/반바지, 통풍성 좋은 옷\n"
+            context += "• 소재: 린넨, 면, 쿨링 원단 추천\n"
+        elif temp >= 23:
+            context += "• 따뜻함: 반팔, 얇은 긴팔, 가벼운 원피스\n"
+            context += "• 소재: 면, 레이온, 얇은 폴리에스터 추천\n"
+        elif temp >= 17:
+            context += "• 쾌적함: 긴팔 셔츠, 가벼운 가디건, 청바지\n"
+            context += "• 소재: 면, 폴리 혼방, 얇은 니트 추천\n"
+        elif temp >= 12:
+            context += "• 선선함: 니트, 가디건, 자켓 레이어링\n"
+            context += "• 소재: 울, 두꺼운 면, 플리스 추천\n"
+        elif temp >= 5:
+            context += "• 쌀쌀함: 두꺼운 니트, 코트, 따뜻한 바지\n"
+            context += "• 소재: 울, 캐시미어, 패딩 추천\n"
+        else:
+            context += "• 추움: 패딩, 두꺼운 코트, 기모 의류 필수\n"
+            context += "• 소재: 다운, 울, 기모, 방풍 소재 추천\n"
+
+        # 날씨 상태별 추가 고려사항
+        if "비" in weather_desc or rainfall > 0:
+            context += "\n☔ 우천 시 고려사항:\n"
+            context += "• 방수/발수 소재 아우터 추천\n"
+            context += "• 빠르게 마르는 소재 선택\n"
+            context += "• 어두운 색상보다 밝은 색상 안전\n"
+
+        if "눈" in weather_desc:
+            context += "\n❄️ 눈 날씨 고려사항:\n"
+            context += "• 방수 기능 있는 신발과 바지\n"
+            context += "• 미끄럼 방지를 위한 안전한 소재\n"
+
+        if wind_speed >= 7:
+            context += "\n💨 강풍 시 고려사항:\n"
+            context += "• 바람막이 기능 있는 아우터\n"
+            context += "• 너무 헐렁하지 않은 핏 선택\n"
+
+        # 습도별 고려사항
+        if humidity >= 70:
+            context += "\n💧 높은 습도 고려사항:\n"
+            context += "• 흡습, 속건 기능 소재 추천\n"
+            context += "• 통풍성 좋은 디자인 선택\n"
+
+        # TPO 장소별 추가 고려사항
+        if place == "야외":
+            context += f"\n🌳 야외 활동 ({temp}°C 직접 노출):\n"
+            context += "• UV 차단 고려\n• 활동성 좋은 핏\n"
+        elif place == "실내":
+            context += f"\n🏢 실내 활동 (에어컨/난방 고려):\n"
+            context += "• 실내외 온도차 고려한 레이어링\n"
+
+        return context
+
+    def _get_seasonal_default_context(self) -> str:
+        """계절별 기본 날씨 컨텍스트"""
+        from datetime import datetime
+        month = datetime.now().month
+
+        if month in [12, 1, 2]:  # 겨울
+            return """🌨️ 겨울철 일반 기준:
+• 온도: 0-10°C 예상
+• 두꺼운 아우터, 니트, 보온 소재 필수
+• 레이어드 착장으로 체온 조절"""
+
+        elif month in [3, 4, 5]:  # 봄
+            return """🌸 봄철 일반 기준:
+• 온도: 10-20°C 예상
+• 일교차 큰 계절, 가벼운 겉옷 준비
+• 가디건, 얇은 자켓 활용"""
+
+        elif month in [6, 7, 8]:  # 여름
+            return """☀️ 여름철 일반 기준:
+• 온도: 25-35°C 예상
+• 시원하고 통풍성 좋은 소재 필수
+• 린넨, 면 등 자연 섬유 추천"""
+
+        else:  # 가을
+            return """🍂 가을철 일반 기준:
+• 온도: 10-20°C 예상
+• 선선한 날씨, 니트와 아우터 시즌
+• 따뜻한 색감의 가을 소재 추천"""
+
     def _create_weather_tpo_context(self, base_weather_context, weather_data, place, indoor_outdoor, has_destination):
         """날씨와 TPO를 결합한 상세 컨텍스트 생성"""
         temp = weather_data.get('temperature', 20)
@@ -2225,11 +2435,36 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         body_info = state.get("body_info", {})
         feedback_constraints = state.get("feedback_constraints", {})
 
+        # 상황 변경 감지 및 적응형 추천 로직
+        previous_tpo = getattr(self, '_previous_tpo', {})
+        current_tpo = {
+            'time': tpo_analysis.get('time', '정보없음'),
+            'place': tpo_analysis.get('place', '정보없음'),
+            'occasion': tpo_analysis.get('occasion', '정보없음')
+        }
+
+        situation_changed = self._detect_situation_change(previous_tpo, current_tpo)
+        if situation_changed and send_stream:
+            changed_elements = []
+            if previous_tpo.get('time') != current_tpo.get('time'):
+                changed_elements.append(f"시간: {previous_tpo.get('time', '없음')} → {current_tpo.get('time')}")
+            if previous_tpo.get('place') != current_tpo.get('place'):
+                changed_elements.append(f"장소: {previous_tpo.get('place', '없음')} → {current_tpo.get('place')}")
+            if previous_tpo.get('occasion') != current_tpo.get('occasion'):
+                changed_elements.append(f"상황: {previous_tpo.get('occasion', '없음')} → {current_tpo.get('occasion')}")
+
+            if changed_elements:
+                send_stream(f"🔄 상황 변경 감지! {', '.join(changed_elements)}")
+                send_stream("변경된 상황에 맞는 새로운 추천을 생성합니다...")
+
+        # 현재 TPO 저장 (다음 추천을 위해)
+        self._previous_tpo = current_tpo.copy()
+
         if send_stream:
             send_stream("TPO 정보 종합 분석 중...")
-            time_info = tpo_analysis.get('time', '정보없음')
-            place_info = tpo_analysis.get('place', '정보없음')
-            occasion_info = tpo_analysis.get('occasion', '정보없음')
+            time_info = current_tpo['time']
+            place_info = current_tpo['place']
+            occasion_info = current_tpo['occasion']
             send_stream(f"확정된 TPO: 시간({time_info}), 장소({place_info}), 상황({occasion_info})")
 
         # MySQL에서 최근 대화 히스토리 가져오기 (상한 10개)
@@ -2286,7 +2521,7 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         
         **날씨/계절 정보:**
         {weather}
-        
+
         **사용자 정보:**
         {json.dumps(preferences, ensure_ascii=False, indent=2)}
 
@@ -2301,34 +2536,64 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
 
         {feedback_context}
 
+        **상황 변경 정보:**
+        {'상황이 바뀐 경우 특별히 강조' if situation_changed else '동일 상황 지속 중'}
+
         **추천 지침:**
         1. 사용자의 선호 스타일을 최우선으로 고려하여 추천
-        2. 위의 대중적 조합들을 참고하되, TPO와 날씨에 맞게 조정
-        3. 체형별 스타일 팁을 반드시 포함
-        4. 데이터베이스의 스타일 정보를 활용하여 정확한 스타일 특징 반영
-        5. 모호한 단어는 대중적으로 해석
-        6. 각 추천마다 구체적인 이유 설명
-        7. 피드백이 있다면 반드시 반영하여 개선된 추천 제공
-        8. 상의와 하의만 추천 (신발, 아우터 제외)
-        9. 가격이나 브랜드 정보는 포함하지 않음
-        10. 절대 중요: 이전 대화에서 이미 추천한 아이템들(블레이저, 치노 팬츠, 니트, 슬랙스 등)은 절대 다시 추천하지 말고, 완전히 다른 새로운 아이템들로만 추천하세요!
-        
+        2. 위의 대중적 조합들을 참고하되, TPO에 맞게 조정
+        3. 실시간 날씨 정보를 반영하여 온도에 적합한 소재와 두께 선택
+        4. 체형별 스타일 팁을 반드시 포함
+        5. 데이터베이스의 스타일 정보를 활용하여 정확한 스타일 특징 반영
+        6. 모호한 단어는 대중적으로 해석
+        7. 각 추천마다 구체적인 이유 설명 (날씨 고려사항 포함)
+        8. 피드백이 있다면 반드시 반영하여 개선된 추천 제공
+        9. 상의와 하의만 추천 (신발, 아우터 제외)
+        10. 가격이나 브랜드 정보는 포함하지 않음
+        11. 절대 중요: 이전 대화에서 이미 추천한 아이템들(블레이저, 치노 팬츠, 니트, 슬랙스 등)은 절대 다시 추천하지 말고, 완전히 다른 새로운 아이템들로만 추천하세요!
+        {'12. 🔄 상황 변경 특별 지침: 장소나 상황이 바뀌었으므로 이전 추천과는 완전히 다른 스타일로 새로운 상황에 최적화된 추천을 제공하세요!' if situation_changed else ''}
+
+        **날씨 반영 가이드:**
+        - 현재 온도가 25°C 이상이면 시원한 소재 (린넨, 면) 우선 선택
+        - 15°C 이하면 따뜻한 소재 (울, 니트) 고려
+        - 비 예보시 빠르게 마르는 소재나 방수 기능 언급
+        - 바람이 강하면 바람막이 기능이나 밀착 핏 권장
+
+        **🚨 필수: 반드시 정확히 3개의 서로 다른 추천 코디를 제공하세요!**
+        **각 추천은 완전히 다른 스타일과 아이템으로 구성되어야 합니다.**
+
         다음 JSON 형식으로 정확히 3가지 추천 코디를 제공하세요:
         {{
             "recommendations": [
                 {{
-                    "title": "코디 제목 (TPO 상황 반영)",
-                    "description": "왜 이 TPO 상황에 적합한지 설명",
+                    "title": "첫 번째 코디 제목",
+                    "description": "첫 번째 코디 설명",
                     "items": [
-                        {{
-                            "category": "상의/하의/악세서리",
-                            "item": "구체적인 아이템명",
-                            "color": "색상",
-                            "material": "소재 (날씨 고려)"
-                        }}
+                        {{"category": "상의", "item": "아이템1", "color": "색상1", "material": "소재1"}},
+                        {{"category": "하의", "item": "아이템2", "color": "색상2", "material": "소재2"}}
                     ],
-                    "styling_tips": "스타일링 팁 + 체형별 팁",
-                    "tpo_reason": "이 조합이 해당 TPO에 적합한 구체적 이유"
+                    "styling_tips": "첫 번째 스타일링 팁",
+                    "tpo_reason": "첫 번째 TPO 적합성"
+                }},
+                {{
+                    "title": "두 번째 코디 제목 (완전히 다른 스타일)",
+                    "description": "두 번째 코디 설명",
+                    "items": [
+                        {{"category": "상의", "item": "다른아이템1", "color": "다른색상1", "material": "다른소재1"}},
+                        {{"category": "하의", "item": "다른아이템2", "color": "다른색상2", "material": "다른소재2"}}
+                    ],
+                    "styling_tips": "두 번째 스타일링 팁",
+                    "tpo_reason": "두 번째 TPO 적합성"
+                }},
+                {{
+                    "title": "세 번째 코디 제목 (또 다른 스타일)",
+                    "description": "세 번째 코디 설명",
+                    "items": [
+                        {{"category": "상의", "item": "또다른아이템1", "color": "또다른색상1", "material": "또다른소재1"}},
+                        {{"category": "하의", "item": "또다른아이템2", "color": "또다른색상2", "material": "또다른소재2"}}
+                    ],
+                    "styling_tips": "세 번째 스타일링 팁",
+                    "tpo_reason": "세 번째 TPO 적합성"
                 }}
             ]
         }}
@@ -2350,7 +2615,9 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                     {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.7
+                temperature=0.1,
+                max_tokens=800,
+                timeout=20
             )
             
             if send_stream:
@@ -2486,12 +2753,51 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
             tips.append("모든 체형에 어울리는 핏과 스타일로 자신감 있게 연출하세요!")
             
         return " ".join(tips)
-    
+
+    def _detect_situation_change(self, previous_tpo: Dict, current_tpo: Dict) -> bool:
+        """상황 변경 감지 - 장소나 상황이 바뀌면 True 반환"""
+        if not previous_tpo:  # 이전 TPO 정보가 없으면 변경되지 않음
+            return False
+
+        # 의미있는 변경만 감지 (정보없음 → 구체적 정보 또는 구체적 정보 간 변경)
+        significant_changes = []
+
+        # 시간 변경 체크
+        prev_time = previous_tpo.get('time', '정보없음')
+        curr_time = current_tpo.get('time', '정보없음')
+        if prev_time != '정보없음' and curr_time != '정보없음' and prev_time != curr_time:
+            significant_changes.append('time')
+
+        # 장소 변경 체크 (더 중요함)
+        prev_place = previous_tpo.get('place', '정보없음')
+        curr_place = current_tpo.get('place', '정보없음')
+        if prev_place != '정보없음' and curr_place != '정보없음' and prev_place != curr_place:
+            significant_changes.append('place')
+
+        # 상황 변경 체크 (가장 중요함)
+        prev_occasion = previous_tpo.get('occasion', '정보없음')
+        curr_occasion = current_tpo.get('occasion', '정보없음')
+        if prev_occasion != '정보없음' and curr_occasion != '정보없음' and prev_occasion != curr_occasion:
+            significant_changes.append('occasion')
+
+        # 장소나 상황이 변경되면 상황 변경으로 간주
+        return 'place' in significant_changes or 'occasion' in significant_changes
+
     def format_response(self, state: AgentState) -> AgentState:
         recommendations = state["recommendations"]
         preferences = state["user_preferences"]
         tpo_analysis = state.get("tpo_analysis", {})
         feedback_constraints = state.get("feedback_constraints", {})
+
+        # 누적된 TPO 정보도 확인 (더 완전한 정보를 위해)
+        accumulated_tpo = state.get("accumulated_tpo", {})
+
+        # 최종 TPO 정보 결합 (tpo_analysis 우선, 없으면 accumulated_tpo 사용)
+        final_tpo = {
+            'time': tpo_analysis.get('time') or accumulated_tpo.get('time', '정보없음'),
+            'place': tpo_analysis.get('place') or accumulated_tpo.get('place', '정보없음'),
+            'occasion': tpo_analysis.get('occasion') or accumulated_tpo.get('occasion', '정보없음')
+        }
 
         # 간단한 응답 메시지로 변경
         simple_response = "옷을 추천해드리겠습니다."
@@ -2500,21 +2806,14 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         if feedback_constraints:
             simple_response = "피드백을 반영해서 새로운 옷을 추천해드리겠습니다."
 
-        # 추천 정보를 JSON으로 저장 (모달에서 사용)
-        detailed_response = f"""
-**TPO 기반 맞춤 추천**
+        # TPO 정보가 모두 없는 경우 기본 메시지
+        def format_tpo_value(value):
+            if not value or value in ['정보없음', 'N/A', '']:
+                return '일반적인 상황'
+            return value
 
-**TPO 분석 결과:**
-- Time (시간): {tpo_analysis.get('time', 'N/A')}
-- Place (장소): {tpo_analysis.get('place', 'N/A')}
-- Occasion (상황): {tpo_analysis.get('occasion', 'N/A')}
-
-**사용자 선호도:**
-- 스타일: {self._get_user_preferred_style() or preferences.get('style_preference', 'N/A')}
-- 예산: {preferences.get('budget', 'N/A')}
-- 선호 색상: {', '.join(preferences.get('colors', []))}
-
-**추천 코디:**
+        # 추천 정보를 JSON으로 저장 (모달에서 사용) - TPO와 선호도 정보 제거
+        detailed_response = """**추천 코디:**
 
 """
 

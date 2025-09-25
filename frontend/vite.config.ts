@@ -10,6 +10,11 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:8080',
         changeOrigin: true,
+      },
+      '/outfit-api': {
+        target: 'http://j13c202a.p.ssafy.io:5000',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/outfit-api/, ''),
       }
     }
   }

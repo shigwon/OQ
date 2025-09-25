@@ -32,6 +32,8 @@ function ChatHistorySidebar({
   const [isLoading, setIsLoading] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [sessionToDelete, setSessionToDelete] = useState<number | null>(null);
+  const [editingSessionId, setEditingSessionId] = useState<number | null>(null);
+  const [editingTitle, setEditingTitle] = useState('');
   const { user } = useAuthStore();
   const navigate = useNavigate();
 
@@ -126,6 +128,52 @@ function ChatHistorySidebar({
     setSessionToDelete(null);
   };
 
+  const handleEditTitle = (sessionId: number, currentTitle: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditingSessionId(sessionId);
+    setEditingTitle(currentTitle || '');
+  };
+
+  const handleSaveTitle = async (sessionId: number) => {
+    if (!editingTitle.trim()) {
+      setEditingSessionId(null);
+      return;
+    }
+
+    try {
+      await api.put(`/api/chat-sessions/${sessionId}/title`, { title: editingTitle });
+      setChatSessions(prev => prev.map(session =>
+        session.chatSessionId === sessionId
+          ? { ...session, chatSessionTitle: editingTitle }
+          : session
+      ));
+      setEditingSessionId(null);
+    } catch (error) {
+      console.error('제목 수정 실패:', error);
+      setEditingSessionId(null);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditingSessionId(null);
+    setEditingTitle('');
+  };
+
+  const handleGenerateTitle = async (sessionId: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+
+    try {
+      const response = await api.post(`/api/chat-sessions/${sessionId}/auto-title`);
+      setChatSessions(prev => prev.map(session =>
+        session.chatSessionId === sessionId
+          ? { ...session, chatSessionTitle: response.data.chatSessionTitle }
+          : session
+      ));
+    } catch (error) {
+      console.error('제목 자동 생성 실패:', error);
+    }
+  };
+
   return (
     <div className={`${isExpanded ? 'w-64' : 'w-16'} bg-gradient-to-br from-emerald-100 via-teal-100 to-cyan-100 border-r border-emerald-200 flex flex-col transition-all duration-300 ease-in-out shadow-xl`}>
       <div className="px-3 py-4 flex items-center justify-between border-b border-emerald-100">
@@ -191,27 +239,65 @@ function ChatHistorySidebar({
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <svg className="w-4 h-4 text-emerald-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                      </svg>
-                      <p className="text-sm font-medium text-gray-800 truncate">
-                        {getTitleOrDefault(session)}
-                      </p>
+                      {editingSessionId === session.chatSessionId ? (
+                        <input
+                          type="text"
+                          value={editingTitle}
+                          onChange={(e) => setEditingTitle(e.target.value)}
+                          onBlur={() => handleSaveTitle(session.chatSessionId)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              handleSaveTitle(session.chatSessionId);
+                            } else if (e.key === 'Escape') {
+                              handleCancelEdit();
+                            }
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex-1 text-sm px-1 py-0 border border-emerald-300 rounded focus:outline-none focus:border-emerald-500"
+                          autoFocus
+                        />
+                      ) : (
+                        <p className="text-sm font-medium text-gray-800 truncate">
+                          {getTitleOrDefault(session)}
+                        </p>
+                      )}
                     </div>
                     <p className="text-xs text-gray-500 mt-1">
                       {formatDate(session.updatedAt)}
                     </p>
                   </div>
 
-                  <button
-                    onClick={(e) => handleDeleteSession(session.chatSessionId, e)}
-                    className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-red-100 transition-all"
-                    title="채팅 삭제"
-                  >
-                    <svg className="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                  </button>
+                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all">
+                    {!session.chatSessionTitle && (
+                      <button
+                        onClick={(e) => handleGenerateTitle(session.chatSessionId, e)}
+                        className="p-1 rounded hover:bg-blue-100 transition-all"
+                        title="제목 자동 생성"
+                      >
+                        <svg className="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                      </button>
+                    )}
+                    <button
+                      onClick={(e) => handleEditTitle(session.chatSessionId, getTitleOrDefault(session), e)}
+                      className="p-1 rounded hover:bg-gray-100 transition-all"
+                      title="제목 수정"
+                    >
+                      <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                      </svg>
+                    </button>
+                    <button
+                      onClick={(e) => handleDeleteSession(session.chatSessionId, e)}
+                      className="p-1 rounded hover:bg-red-100 transition-all"
+                      title="채팅 삭제"
+                    >
+                      <svg className="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               ))
             )}
