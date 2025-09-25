@@ -4,6 +4,7 @@ import com.ssafy.oq.chat.dto.ChatMessageRequestDto;
 import com.ssafy.oq.chat.dto.ChatMessageResponseDto;
 import com.ssafy.oq.chat.dto.ChatSessionResponseDto;
 import com.ssafy.oq.chat.dto.SaveRecommendationRequestDto;
+import com.ssafy.oq.chat.dto.UpdateRecommendationImagesRequestDto;
 import com.ssafy.oq.chat.entity.ChatMessage;
 import com.ssafy.oq.chat.service.ChatMessageService;
 import com.ssafy.oq.chat.service.ChatSessionService;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 
@@ -98,6 +100,29 @@ public class ChatMessageController {
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.notFound().build();
+        }
+    }
+
+    @PutMapping("/messages/{message-id}/recommendations/{set-number}/images")
+    public ResponseEntity<Void> updateRecommendationImages(
+            @PathVariable(name = "message-id") String messageId,
+            @PathVariable(name = "set-number") Integer setNumber,
+            @RequestBody UpdateRecommendationImagesRequestDto requestDto,
+            @AuthenticationPrincipal User user) {
+        try {
+            // String ID를 Integer로 변환 시도
+            Integer realMessageId;
+
+            try {
+                realMessageId = Integer.parseInt(messageId);
+            } catch (NumberFormatException e) {
+                return ResponseEntity.badRequest().build();
+            }
+
+            chatMessageService.updateRecommendationImages(realMessageId, setNumber, requestDto);
+            return ResponseEntity.ok().build();
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().build();
         }
     }
 }

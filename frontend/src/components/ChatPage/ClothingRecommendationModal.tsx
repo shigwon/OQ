@@ -186,15 +186,64 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
 
 
   const getItemImage = (category: string, item: string, imageBase64?: string) => {
+    console.log('getItemImage 호출:', { category, item, imageBase64: imageBase64 ? 'Base64 데이터 있음' : '없음' });
     if (imageBase64) {
-      return `data:image/jpeg;base64,${imageBase64}`;
+      const imageUrl = `data:image/jpeg;base64,${imageBase64}`;
+      console.log('Base64 이미지 URL 생성:', imageUrl.substring(0, 50) + '...');
+      return imageUrl;
     }
     const imageMap: { [key: string]: string } = {
       '상의': top1,
       '하의': bottom1,
       '스커트': bottom1
     };
-    return imageMap[category]
+    console.log('기본 이미지 사용:', imageMap[category]);
+    return imageMap[category];
+  };
+
+  const getClothingName = (filename: string) => {
+    if (!filename || !filename.includes('_')) {
+      return filename;
+    }
+
+    // 파일명 파싱: 01_sou_099466_497326_front_02top_02t-shirt_man.jpg
+    const parts = filename.split('_');
+    if (parts.length < 6) {
+      return filename;
+    }
+
+    const clothingType = parts[5]; // 02t-shirt, 01pants 등
+    const gender = parts[6]?.split('.')[0]; // man, woman
+
+    // 의류 타입 매핑
+    const typeMap: { [key: string]: string } = {
+      't-shirt': '티셔츠',
+      'shirt': '셔츠',
+      'sweater': '스웨터',
+      'knit': '니트',
+      'pants': '팬츠',
+      'slacks': '슬랙스',
+      'top': '상의',
+      'bottom': '하의'
+    };
+
+    // 성별 매핑
+    const genderMap: { [key: string]: string } = {
+      'man': '남성용',
+      'woman': '여성용'
+    };
+
+    // 의류 타입 추출 (02t-shirt에서 t-shirt 부분)
+    let cleanType = clothingType;
+    if (clothingType.includes('02')) cleanType = clothingType.replace('02', '');
+    if (clothingType.includes('01')) cleanType = clothingType.replace('01', '');
+    if (clothingType.includes('03')) cleanType = clothingType.replace('03', '');
+    if (clothingType.includes('04')) cleanType = clothingType.replace('04', '');
+
+    const typeName = typeMap[cleanType] || cleanType;
+    const genderName = genderMap[gender] || '';
+
+    return genderName ? `${genderName} ${typeName}` : typeName;
   };
 
   const getCategoryIcon = (category: string) => {
@@ -349,13 +398,13 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                   <div
                     style={{
                       display: "flex",
-                      alignItems: "center",
+                      alignItems: "flex-start",
                       justifyContent: "space-between",
                       marginBottom: "12px",
-                      gap: "8px",
+                      gap: "12px",
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flex: 1, minWidth: 0 }}>
                       <span
                         style={{
                           backgroundColor: "#ff6b35",
@@ -364,6 +413,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                           fontWeight: "bold",
                           padding: "4px 8px",
                           borderRadius: "20px",
+                          flexShrink: 0,
                         }}
                       >
                         {index + 1}
@@ -372,8 +422,12 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                         style={{
                           fontWeight: "600",
                           color: "#1f2937",
-                          fontSize: "16px",
+                          fontSize: "14px",
                           margin: 0,
+                          lineHeight: "1.3",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
                         }}
                       >
                         {recommendation.title}
@@ -381,7 +435,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                     </div>
 
                     {/* 버튼 그룹 */}
-                    <div style={{ display: "flex", gap: "8px" }}>
+                    <div style={{ display: "flex", gap: "6px", flexShrink: 0 }}>
                       <button
                         onClick={async () => {
                           const personFile = await fetchImageAsFile();
@@ -391,26 +445,28 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                         }}
                         disabled={loading}
                         style={{
-                          padding: "4px 8px",
+                          padding: "6px 10px",
                           backgroundColor: "#3b82f6",
                           color: "white",
                           border: "none",
                           borderRadius: "6px",
                           cursor: "pointer",
-                          fontSize: "12px",
+                          fontSize: "11px",
+                          whiteSpace: "nowrap",
                         }}
                       >
-                        {loading ? "합성 중..." : "미리보기"}
+                        {loading ? "합성중" : "미리보기"}
                       </button>
                       <button
                         style={{
-                          padding: "4px 8px",
+                          padding: "6px 10px",
                           backgroundColor: "#10b981",
                           color: "white",
                           border: "none",
                           borderRadius: "6px",
                           cursor: "pointer",
-                          fontSize: "12px",
+                          fontSize: "11px",
+                          whiteSpace: "nowrap",
                         }}
                       >
                         장바구니
@@ -492,7 +548,8 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                             style={{
                               width: "100%",
                               height: "100%",
-                              objectFit: "cover",
+                              objectFit: "contain",
+                              backgroundColor: "white",
                             }}
                           />
                         </div>
@@ -503,9 +560,10 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
                               fontSize: "14px",
                               color: "#1f2937",
                               marginBottom: "4px",
+                              lineHeight: "1.2",
                             }}
                           >
-                            {item.item}
+                            {getClothingName(item.item)}
                           </h4>
                           <span style={{ fontSize: "12px", color: "#6b7280" }}>
                             {item.color}
