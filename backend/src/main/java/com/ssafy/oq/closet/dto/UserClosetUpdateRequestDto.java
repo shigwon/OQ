@@ -26,6 +26,8 @@ public class UserClosetUpdateRequestDto {
 
     private String itemImageUrl;
 
+    private String tryOnImageUrl;
+
     private String notes;
 
     private Boolean isFavorite;
@@ -42,6 +44,7 @@ public class UserClosetUpdateRequestDto {
                 .material(this.material != null ? this.material : existingUserCloset.getMaterial())
                 .purchaseDate(existingUserCloset.getPurchaseDate())
                 .itemImageUrl(this.itemImageUrl != null ? this.itemImageUrl : existingUserCloset.getItemImageUrl())
+                .tryOnImageUrl(this.tryOnImageUrl != null ? this.tryOnImageUrl : existingUserCloset.getTryOnImageUrl())
                 .notes(this.notes != null ? this.notes : existingUserCloset.getNotes())
                 .isFavorite(this.isFavorite != null ? this.isFavorite : existingUserCloset.getIsFavorite())
                 .createdAt(existingUserCloset.getCreatedAt())

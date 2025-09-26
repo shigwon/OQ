@@ -33,6 +33,8 @@ public class UserClosetAddRequestDto {
 
     private String itemImageUrl;
 
+    private String tryOnImageUrl;
+
     private String notes;
 
     private Boolean isFavorite;
@@ -48,6 +50,7 @@ public class UserClosetAddRequestDto {
                 .material(this.material)
                 .purchaseDate(this.purchaseDate)
                 .itemImageUrl(this.itemImageUrl)
+                .tryOnImageUrl(this.tryOnImageUrl)
                 .notes(this.notes)
                 .isFavorite(this.isFavorite != null ? this.isFavorite : false)
                 .createdAt(LocalDateTime.now())

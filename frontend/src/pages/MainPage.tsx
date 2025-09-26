@@ -34,6 +34,7 @@ interface UserClosetItem {
   size: string;
   material: string;
   itemImageUrl: string;
+  tryOnImageUrl?: string;
   notes: string;
   isFavorite: boolean;
   closetCategory: Array<{
@@ -1705,7 +1706,160 @@ const MainPage = () => {
                 </div>
                 </button>
 
-               
+                {/* 입어본 사진이 있는 내 옷장 섹션 */}
+                {userClosetItems.filter(item => item.tryOnImageUrl).length > 0 && (
+                    <section style={{
+                        margin: '80px 0',
+                        padding: '0 20px'
+                    }}>
+                        <div style={{
+                            textAlign: 'center',
+                            marginBottom: '40px'
+                        }}>
+                            <h2 style={{
+                                fontSize: '32px',
+                                fontWeight: 'bold',
+                                color: '#1f2937',
+                                marginBottom: '8px'
+                            }}>
+                                👔 입어본 내 옷장
+                            </h2>
+                            <p style={{
+                                fontSize: '16px',
+                                color: '#6b7280'
+                            }}>
+                                AI 추천으로 입어본 사진이 저장된 아이템들
+                            </p>
+                        </div>
+
+                        <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+                            gap: '24px',
+                            maxWidth: '1200px',
+                            margin: '0 auto'
+                        }}>
+                            {userClosetItems
+                                .filter(item => item.tryOnImageUrl)
+                                .slice(0, 6) // 최대 6개만 표시
+                                .map((item) => (
+                                <div key={item.userClosetId} style={{
+                                    backgroundColor: 'white',
+                                    borderRadius: '16px',
+                                    overflow: 'hidden',
+                                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                                    border: '1px solid #e5e7eb',
+                                    transition: 'transform 0.2s, box-shadow 0.2s',
+                                    cursor: 'pointer'
+                                }}
+                                onMouseOver={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(-4px)';
+                                    e.currentTarget.style.boxShadow = '0 20px 25px -5px rgba(0, 0, 0, 0.1)';
+                                }}
+                                onMouseOut={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(0)';
+                                    e.currentTarget.style.boxShadow = '0 4px 6px -1px rgba(0, 0, 0, 0.1)';
+                                }}
+                                >
+                                    {/* 입어본 사진 */}
+                                    <div style={{
+                                        position: 'relative',
+                                        aspectRatio: '3/4',
+                                        backgroundColor: '#f3f4f6'
+                                    }}>
+                                        <img
+                                            src={item.tryOnImageUrl}
+                                            alt={`${item.itemName} 입어본 사진`}
+                                            style={{
+                                                width: '100%',
+                                                height: '100%',
+                                                objectFit: 'cover'
+                                            }}
+                                        />
+                                        <div style={{
+                                            position: 'absolute',
+                                            top: '8px',
+                                            left: '8px',
+                                            backgroundColor: '#10b981',
+                                            color: 'white',
+                                            padding: '4px 8px',
+                                            borderRadius: '12px',
+                                            fontSize: '12px',
+                                            fontWeight: '600'
+                                        }}>
+                                            입어본 사진
+                                        </div>
+                                    </div>
+
+                                    {/* 아이템 정보 */}
+                                    <div style={{
+                                        padding: '16px'
+                                    }}>
+                                        <h3 style={{
+                                            fontSize: '18px',
+                                            fontWeight: '600',
+                                            color: '#1f2937',
+                                            marginBottom: '8px',
+                                            overflow: 'hidden',
+                                            textOverflow: 'ellipsis',
+                                            whiteSpace: 'nowrap'
+                                        }}>
+                                            {item.itemName}
+                                        </h3>
+                                        <div style={{
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            marginBottom: '8px'
+                                        }}>
+                                            <span style={{
+                                                backgroundColor: '#f3f4f6',
+                                                color: '#374151',
+                                                padding: '4px 8px',
+                                                borderRadius: '6px',
+                                                fontSize: '12px',
+                                                fontWeight: '500'
+                                            }}>
+                                                {item.closetCategory[0]?.categoryName || '기타'}
+                                            </span>
+                                            <span style={{
+                                                color: '#6b7280',
+                                                fontSize: '12px'
+                                            }}>
+                                                {item.brand}
+                                            </span>
+                                        </div>
+                                        <div style={{
+                                            display: 'flex',
+                                            gap: '8px',
+                                            flexWrap: 'wrap'
+                                        }}>
+                                            <span style={{
+                                                backgroundColor: '#ddd6fe',
+                                                color: '#5b21b6',
+                                                padding: '2px 6px',
+                                                borderRadius: '4px',
+                                                fontSize: '11px'
+                                            }}>
+                                                {item.color}
+                                            </span>
+                                            <span style={{
+                                                backgroundColor: '#fed7d7',
+                                                color: '#c53030',
+                                                padding: '2px 6px',
+                                                borderRadius: '4px',
+                                                fontSize: '11px'
+                                            }}>
+                                                {item.size}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+                )}
+
             </main>
 
             
