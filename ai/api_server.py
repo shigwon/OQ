@@ -287,7 +287,7 @@ async def ai_request(request: dict):
         # 응답 정제
         cleaned_response = clean_text_for_encoding(response)
         parsed_response = parse_agent_response(cleaned_response)
-        parsed_response["flag"] = 0
+        # flag는 parse_agent_response에서 올바르게 설정되므로 덮어쓰지 않음
         parsed_response["message"] = message
 
         # JSON 응답 반환
@@ -647,12 +647,19 @@ def determine_response_flag(response: str) -> int:
     import re
 
     # 3가지 옷 추천 목록이 있으면 최종 추천으로 판단 (flag = 1)
-    if re.search(r'\*?\*?\d+\.\s*[가-힣a-zA-Z]', response):
+    numbered_items = re.findall(r'\*?\*?\d+\.\s*[가-힣a-zA-Z]', response)
+    if len(numbered_items) >= 2:  # 2개 이상의 번호 매겨진 항목이 있으면 추천으로 판단
         return 1
 
     # 상의/하의 구성이 있으면 최종 추천으로 판단
     if ("상의:" in response or "하의:" in response or
         "• 상의" in response or "• 하의" in response):
+        return 1
+
+    # 구성 아이템이나 옷 종류가 언급되면 최종 추천으로 판단
+    clothing_items = ["티셔츠", "셔츠", "바지", "청바지", "면바지", "후디", "맨투맨", "스웻팬츠", "원피스", "스커트"]
+    clothing_count = sum(1 for item in clothing_items if item in response)
+    if clothing_count >= 2:  # 2개 이상의 의류 아이템이 언급되면 추천으로 판단
         return 1
 
     # 최종 추천 키워드가 포함되어 있으면 flag = 1

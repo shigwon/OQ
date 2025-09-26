@@ -275,6 +275,15 @@ public class UserService {
             throw new DuplicateUserException("이미 사용중인 아이디입니다.");
         }
     }
+
+    /**
+     * 이메일 중복 검증
+     */
+    public void validateEmailDuplicate(String email) {
+        if (userRepository.existsByEmail(email)) {
+            throw new DuplicateUserException("이미 사용중인 이메일입니다.");
+        }
+    }
     
     /**
      * 로그인 ID로 사용자 조회

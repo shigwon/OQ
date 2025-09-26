@@ -348,10 +348,24 @@ const Signup = () => {
     setEmailError('');
     setError(null);
     setIsEmailSending(true);
-    console.log(`${BASE_URL}/api/users/email/send?email=${email}&type=SIGNUP`)
-    console.log(BASE_URL)
 
     try {
+      // 1. 먼저 이메일 중복 확인
+      const checkResponse = await fetch(`${BASE_URL}/api/users/check-email?email=${encodeURIComponent(email)}`, {
+        method: 'GET',
+      });
+
+      if (!checkResponse.ok) {
+        if (checkResponse.status === 409) {
+          setEmailError('이미 사용 중인 이메일입니다.');
+          return;
+        } else {
+          setEmailError('이메일 확인 중 오류가 발생했습니다.');
+          return;
+        }
+      }
+
+      // 2. 중복이 아니면 인증 메일 발송
       const response = await fetch(`${BASE_URL}/api/users/email/send?email=${email}&type=SIGNUP`, {
         method: 'POST',
       });

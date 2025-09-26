@@ -73,6 +73,7 @@ class ClothingRecommendationAgent:
         self.conversation_history = []
         self.chat_session_id = chat_session_id
         self.workflow = self._create_workflow()
+        self._cached_tpo = None  # TPO 정보 캐싱
 
         # TPO 테이블 초기화
         self.db.create_tpo_table()
@@ -92,12 +93,18 @@ class ClothingRecommendationAgent:
         if self.user_info and self.chat_session_id:
             user_id = self.user_info['user_id']
             self.db.save_tpo_info(self.chat_session_id, user_id, tpo_data)
+            self._cached_tpo = tpo_data.copy()  # 캐시 업데이트
 
     def load_tpo_from_db(self) -> dict:
-        """데이터베이스에서 TPO 정보 조회"""
+        """데이터베이스에서 TPO 정보 조회 (캐싱 적용)"""
+        if self._cached_tpo is not None:
+            return self._cached_tpo.copy()
+
         if self.user_info and self.chat_session_id:
             user_id = self.user_info['user_id']
-            return self.db.get_tpo_info(self.chat_session_id, user_id)
+            tpo_data = self.db.get_tpo_info(self.chat_session_id, user_id)
+            self._cached_tpo = tpo_data.copy() if tpo_data else {}
+            return self._cached_tpo.copy()
         return {}
 
     def clean_text_for_encoding(self, text: str) -> str:
@@ -585,7 +592,14 @@ class ClothingRecommendationAgent:
             "시간은", "시간을", "바꿔", "변경", "수정"
         ]
 
+        # 시간 정보 제공 키워드 (추가 확인)
+        time_info_keywords = [
+            "새벽", "아침", "오전", "점심", "낮", "오후", "저녁", "밤", "심야",
+            "새벽에", "아침에", "오전에", "점심에", "낮에", "오후에", "저녁에", "밤에"
+        ]
+
         has_time_change_keyword = any(keyword in user_message for keyword in time_change_keywords)
+        has_time_info_keyword = any(keyword in user_message for keyword in time_info_keywords)
 
         # 먼저 패션/의류 관련 질문인지 확인
         try:
@@ -608,7 +622,8 @@ class ClothingRecommendationAgent:
             **예시**: "내일 저녁에 공원 산책", "오늘 카페 가기", "주말에 쇼핑몰", "회사 미팅" 등은 모두 패션 관련으로 판단
 
             **중요**: 다음 키워드가 포함된 경우 무조건 패션 관련으로 판단:
-            {time_change_keywords}
+            시간 변경: {time_change_keywords}
+            시간 정보: {time_info_keywords}
 
             메시지: "{user_message}"
 
@@ -642,6 +657,11 @@ class ClothingRecommendationAgent:
             # 시간 변경 키워드가 있으면 강제로 패션 관련으로 처리
             if has_time_change_keyword:
                 print(f"DEBUG - 시간 변경 키워드 감지, 강제로 패션 관련 처리: {user_message}")
+                relevance_result["is_fashion_related"] = True
+
+            # 시간 정보 키워드가 있으면 강제로 패션 관련으로 처리
+            if has_time_info_keyword:
+                print(f"DEBUG - 시간 정보 키워드 감지, 강제로 패션 관련 처리: {user_message}")
                 relevance_result["is_fashion_related"] = True
 
             # 이미 TPO 정보가 누적되어 있으면 패션 상담 진행 중으로 간주
@@ -1066,6 +1086,8 @@ class ClothingRecommendationAgent:
                         accumulated_tpo[key] = new_value
                         print(f"🆕 check_ambiguity에서 새로운 {key} 정보 적용: {new_value}")
                     elif current_value and current_value != "정보없음":
+                        # 기존 값 명시적으로 유지
+                        accumulated_tpo[key] = current_value
                         print(f"🔒 check_ambiguity에서 기존 {key} 정보 보존: {current_value}")
 
             # 장소가 없으면 기본값 "집근처"로 설정
@@ -2866,6 +2888,9 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         send_stream("AI 워크플로우 시작...")
 
         # 기존 워크플로우 로직과 동일하지만 스트리밍 추가
+        # 데이터베이스에서 기존 TPO 정보 로드
+        existing_tpo = self.load_tpo_from_db()
+
         initial_state = {
             "messages": [HumanMessage(content=user_input)],
             "user_info": self.user_info,
@@ -2878,7 +2903,8 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
             "history_summary": conversation_context,
             "needs_clarification": False,
             "clarification_questions": [],
-            "tpo_analysis": {},
+            "tpo_analysis": existing_tpo.copy() if existing_tpo else {},
+            "accumulated_tpo": existing_tpo.copy() if existing_tpo else {},
             "weather_requirements": {},
             "body_info": {},
             "style_features": "",
@@ -2921,6 +2947,9 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         else:
             recent_history = []
 
+        # 데이터베이스에서 기존 TPO 정보 로드
+        existing_tpo = self.load_tpo_from_db()
+
         initial_state = {
             "messages": [HumanMessage(content=user_input)],
             "user_info": self.user_info,
@@ -2933,9 +2962,9 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
             "history_summary": conversation_context,
             "needs_clarification": False,
             "clarification_questions": [],
-            # TPO 관련 필드 초기화
-            "tpo_analysis": {},
-            "accumulated_tpo": {},  # 누적된 TPO 정보
+            # TPO 관련 필드 초기화 (기존 TPO 정보 로드)
+            "tpo_analysis": existing_tpo.copy() if existing_tpo else {},
+            "accumulated_tpo": existing_tpo.copy() if existing_tpo else {},  # 누적된 TPO 정보
             "weather_requirements": {},
             "body_info": {},
             "style_features": "",
