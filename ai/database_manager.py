@@ -60,6 +60,11 @@ class DatabaseManager:
     def execute_query(self, query: str, params: tuple = None) -> Optional[List]:
         """SQL 쿼리 실행 및 결과 반환"""
         try:
+            # 연결 상태 확인 및 재연결
+            if not self.connection or not self.connection.is_connected():
+                if not self.connect():
+                    return None
+
             cursor = self.connection.cursor(dictionary=True)
             if params:
                 cursor.execute(query, params)

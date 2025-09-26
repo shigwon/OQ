@@ -119,7 +119,7 @@ class AIKafkaConsumer:
 
             cleaned_response = clean_text_for_encoding(response)
             parsed_response = parse_agent_response(cleaned_response)
-            parsed_response["flag"] = 0
+            # flag는 parse_agent_response에서 올바르게 설정되므로 덮어쓰지 않음
             parsed_response["message"] = user_message
 
             response_data = {

@@ -144,6 +144,28 @@ public class UserController {
         }
     }
 
+    @GetMapping("/check-email")
+    @Operation(summary = "이메일 중복 검사", description = "이메일이 이미 사용 중인지 확인합니다.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "사용 가능한 이메일"),
+            @ApiResponse(responseCode = "409", description = "이미 사용 중인 이메일")
+    })
+    public ResponseEntity<Map<String, String>> checkEmail(@RequestParam String email) {
+        log.info("이메일 중복 검사 요청: {}", email);
+
+        try {
+            userService.validateEmailDuplicate(email);
+            Map<String, String> response = new HashMap<>();
+            response.put("message", "사용 가능한 이메일입니다.");
+            return ResponseEntity.ok(response);
+        } catch (DuplicateUserException e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("error", "DUPLICATE_EMAIL");
+            error.put("message", "이미 사용 중인 이메일입니다.");
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+        }
+    }
+
     @GetMapping("/me")
     @SecurityRequirement(name = "JWT")
     @Operation(summary = "내 정보 조회", description = "현재 로그인한 사용자의 정보를 조회합니다.")
