@@ -154,6 +154,14 @@ const MainPage = () => {
         initializeAuth();
     }, [accessToken, user, initializeFromToken]);
 
+    // userClosetItems가 변경될 때마다 추천 세트 업데이트
+    useEffect(() => {
+        if (userClosetItems.length > 0) {
+            console.log('👆 userClosetItems 변경됨, fetchRecommendedSets 호출');
+            fetchRecommendedSets();
+        }
+    }, [userClosetItems]);
+
     // 사용자 옷장 아이템 조회
     const fetchUserClosetItems = async (categoryId?: number) => {
         if (!accessToken) return;
@@ -175,8 +183,7 @@ const MainPage = () => {
                 const items = await response.json();
                 setUserClosetItems(items);
                 console.log('사용자 옷장 아이템 조회 성공:', items);
-                // 옷장 아이템이 로드된 후 추천 세트도 업데이트
-                setTimeout(() => fetchRecommendedSets(), 100);
+                // 옷장 아이템이 로드된 후 추천 세트는 useEffect에서 자동으로 업데이트됨
             } else {
                 console.error('사용자 옷장 아이템 조회 실패:', response.status, response.statusText);
                 setUserClosetItems([]);
@@ -261,7 +268,12 @@ const MainPage = () => {
 
     // 입어본 사진이 있는 옷장 아이템들을 RecommendedSet으로 변환
     const convertClosetItemsToRecommendedSets = (items: UserClosetItem[]): RecommendedSet[] => {
+        console.log('🔄 convertClosetItemsToRecommendedSets 실행');
+        console.log('전체 아이템:', items);
+
         const itemsWithTryOn = items.filter(item => item.tryOnImageUrl);
+        console.log('입어본 사진이 있는 아이템들:', itemsWithTryOn);
+
         const recommendedSets: RecommendedSet[] = [];
 
         // 상의/하의 페어링 로직 (간단하게 순서대로 페어링)
@@ -482,9 +494,16 @@ const MainPage = () => {
         // 입어본 사진이 있는 옷장 아이템들로 추천 세트 생성
         const setsFromCloset = convertClosetItemsToRecommendedSets(userClosetItems);
 
+        console.log('🔍 fetchRecommendedSets 실행');
+        console.log('userClosetItems 개수:', userClosetItems.length);
+        console.log('입어본 사진이 있는 아이템:', userClosetItems.filter(item => item.tryOnImageUrl).length);
+        console.log('생성된 추천 세트:', setsFromCloset);
+
         if (setsFromCloset.length > 0) {
+            console.log('✅ 옷장 아이템으로 추천 세트 설정');
             setRecommendedSets(setsFromCloset);
         } else {
+            console.log('⚠️ 입어본 사진이 없어서 mock 데이터 사용');
             // 입어본 사진이 없으면 기본 mock 데이터 표시
             setRecommendedSets(mockSets);
         }
