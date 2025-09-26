@@ -860,6 +860,8 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
           imageUrl={tryOnUrl}
           onClose={() => setShowTryOnModal(false)}
           onAddToCloset={() => handleAddToCloset()}
+          tryOnImageUrl={tryOnUrl}
+          recommendation={currentRecommendation}
         />
       )}
     </>

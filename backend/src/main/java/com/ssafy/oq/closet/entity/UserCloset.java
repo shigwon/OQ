@@ -65,10 +65,31 @@ public class UserCloset {
     @Column(name = "item_image_url")
     private String itemImageUrl;
 
+    @Column(name = "try_on_image_url")
+    private String tryOnImageUrl;
+
     private String notes;
 
     @Column(name = "is_favorite")
     private Boolean isFavorite;
+
+    @Column(name = "set_id")
+    private String setId;
+
+    @Column(name = "set_name")
+    private String setName;
+
+    public String getSetId() {
+        return setId;
+    }
+
+    public String getSetName() {
+        return setName;
+    }
+
+    public String getTryOnImageUrl() {
+        return tryOnImageUrl;
+    }
 
     @Column(name = "created_at", updatable = false)
     @Builder.Default
@@ -100,11 +121,20 @@ public class UserCloset {
         if (source.getItemImageUrl() != null) {
             this.itemImageUrl = source.getItemImageUrl();
         }
+        if (source.getTryOnImageUrl() != null) {
+            this.tryOnImageUrl = source.getTryOnImageUrl();
+        }
         if (source.getNotes() != null) {
             this.notes = source.getNotes();
         }
         if (source.getIsFavorite() != null) {
             this.isFavorite = source.getIsFavorite();
+        }
+        if (source.getSetId() != null) {
+            this.setId = source.getSetId();
+        }
+        if (source.getSetName() != null) {
+            this.setName = source.getSetName();
         }
         this.updatedAt = LocalDateTime.now();
     }

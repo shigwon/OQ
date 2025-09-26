@@ -34,8 +34,11 @@ interface UserClosetItem {
   size: string;
   material: string;
   itemImageUrl: string;
+  tryOnImageUrl?: string;
   notes: string;
   isFavorite: boolean;
+  setId?: string;
+  setName?: string;
   closetCategory: Array<{
     category_id: number;
     categoryName: string;
@@ -58,7 +61,7 @@ interface ClothingItem {
 }
 
 interface RecommendedSet {
-  id: number;
+  id: string | number;
   setName: string;
   top: ClothingItem;
   bottom: ClothingItem;
@@ -153,6 +156,14 @@ const MainPage = () => {
         initializeAuth();
     }, [accessToken, user, initializeFromToken]);
 
+    // userClosetItems가 변경될 때마다 추천 세트 업데이트
+    useEffect(() => {
+        if (userClosetItems.length > 0) {
+            console.log('👆 userClosetItems 변경됨, fetchRecommendedSets 호출');
+            fetchRecommendedSets();
+        }
+    }, [userClosetItems]);
+
     // 사용자 옷장 아이템 조회
     const fetchUserClosetItems = async (categoryId?: number) => {
         if (!accessToken) return;
@@ -174,6 +185,7 @@ const MainPage = () => {
                 const items = await response.json();
                 setUserClosetItems(items);
                 console.log('사용자 옷장 아이템 조회 성공:', items);
+                // 옷장 아이템이 로드된 후 추천 세트는 useEffect에서 자동으로 업데이트됨
             } else {
                 console.error('사용자 옷장 아이템 조회 실패:', response.status, response.statusText);
                 setUserClosetItems([]);
@@ -254,6 +266,151 @@ const MainPage = () => {
             console.error('스타일 카테고리 조회 중 오류:', error);
             setStyleCategories([]); // 빈 배열로 설정
         }
+    };
+
+    // 입어본 사진이 있는 옷장 아이템들을 RecommendedSet으로 변환
+    const convertClosetItemsToRecommendedSets = (items: UserClosetItem[]): RecommendedSet[] => {
+        console.log('🔄 convertClosetItemsToRecommendedSets 실행');
+        console.log('전체 아이템:', items);
+
+        const itemsWithTryOn = items.filter(item => item.tryOnImageUrl);
+        console.log('입어본 사진이 있는 아이템들:', itemsWithTryOn);
+
+        // 디버깅용: 모든 아이템의 tryOnImageUrl 상태 확인
+        if (items.length > 0) {
+            console.log('첫 번째 아이템 구조:', JSON.stringify(items[0], null, 2));
+
+            // 최근 4개 아이템의 tryOnImageUrl 상태 확인
+            const recentItems = items.slice(-4);
+            console.log('최근 4개 아이템의 tryOnImageUrl 상태:');
+            recentItems.forEach((item, index) => {
+                console.log(`${index + 1}. ${item.itemName} | setId: ${item.setId} | tryOnImageUrl: ${item.tryOnImageUrl ? '있음' : '없음'}`);
+            });
+        }
+
+        const recommendedSets: RecommendedSet[] = [];
+
+        // setId가 있는 경우 세트별로 그룹핑
+        const setsMap = new Map<string, UserClosetItem[]>();
+        const individualItems: UserClosetItem[] = [];
+
+        itemsWithTryOn.forEach(item => {
+            if (item.setId) {
+                if (!setsMap.has(item.setId)) {
+                    setsMap.set(item.setId, []);
+                }
+                setsMap.get(item.setId)!.push(item);
+            } else {
+                individualItems.push(item);
+            }
+        });
+
+        // 세트별로 RecommendedSet 생성
+        setsMap.forEach((setItems, setId) => {
+            const topItem = setItems.find(item =>
+                item.closetCategory.some(cat => cat.categoryName === '상의')
+            );
+            const bottomItem = setItems.find(item =>
+                item.closetCategory.some(cat => cat.categoryName === '하의' || cat.categoryName === '스커트')
+            );
+
+            if (topItem && bottomItem) {
+                recommendedSets.push({
+                    id: setId,
+                    setName: topItem.setName || `${topItem.itemName} × ${bottomItem.itemName}`,
+                    top: {
+                        id: topItem.userClosetId,
+                        name: topItem.itemName,
+                        imageUrl: topItem.itemImageUrl || top1,
+                        category: 'top',
+                    },
+                    bottom: {
+                        id: bottomItem.userClosetId,
+                        name: bottomItem.itemName,
+                        imageUrl: bottomItem.itemImageUrl || bot1,
+                        category: 'bottom',
+                    },
+                    style: topItem.brand === 'AI 추천' ? 'AI STYLE' : 'MY STYLE',
+                    fittedImageUrl: topItem.tryOnImageUrl!,
+                });
+            } else if (topItem) {
+                // 상의만 있는 세트
+                recommendedSets.push({
+                    id: setId,
+                    setName: topItem.setName || `${topItem.itemName} 스타일`,
+                    top: {
+                        id: topItem.userClosetId,
+                        name: topItem.itemName,
+                        imageUrl: topItem.itemImageUrl || top1,
+                        category: 'top',
+                    },
+                    bottom: {
+                        id: 0,
+                        name: '자유 매칭',
+                        imageUrl: bot1,
+                        category: 'bottom',
+                    },
+                    style: topItem.brand === 'AI 추천' ? 'AI STYLE' : 'MY STYLE',
+                    fittedImageUrl: topItem.tryOnImageUrl!,
+                });
+            } else if (bottomItem) {
+                // 하의만 있는 세트
+                recommendedSets.push({
+                    id: setId,
+                    setName: bottomItem.setName || `${bottomItem.itemName} 스타일`,
+                    top: {
+                        id: 0,
+                        name: '자유 매칭',
+                        imageUrl: top1,
+                        category: 'top',
+                    },
+                    bottom: {
+                        id: bottomItem.userClosetId,
+                        name: bottomItem.itemName,
+                        imageUrl: bottomItem.itemImageUrl || bot1,
+                        category: 'bottom',
+                    },
+                    style: bottomItem.brand === 'AI 추천' ? 'AI STYLE' : 'MY STYLE',
+                    fittedImageUrl: bottomItem.tryOnImageUrl!,
+                });
+            }
+        });
+
+        // 개별 아이템들도 처리 (기존 로직)
+        const tops = individualItems.filter(item =>
+            item.closetCategory.some(cat => cat.categoryName === '상의')
+        );
+        const bottoms = individualItems.filter(item =>
+            item.closetCategory.some(cat => cat.categoryName === '하의')
+        );
+
+        // 상의와 하의를 페어링하여 세트 생성
+        const maxPairs = Math.min(tops.length, bottoms.length);
+        for (let i = 0; i < maxPairs; i++) {
+            const top = tops[i];
+            const bottom = bottoms[i];
+
+            recommendedSets.push({
+                id: `individual_${top.userClosetId}_${bottom.userClosetId}`,
+                setName: `${top.itemName} × ${bottom.itemName}`,
+                top: {
+                    id: top.userClosetId,
+                    name: top.itemName,
+                    imageUrl: top.itemImageUrl || top1,
+                    category: 'top',
+                },
+                bottom: {
+                    id: bottom.userClosetId,
+                    name: bottom.itemName,
+                    imageUrl: bottom.itemImageUrl || bot1,
+                    category: 'bottom',
+                },
+                style: top.brand === 'AI 추천' ? 'AI STYLE' : 'MY STYLE',
+                fittedImageUrl: top.tryOnImageUrl || bottom.tryOnImageUrl!,
+            });
+        }
+
+        return recommendedSets;
     };
 
     const fetchRecommendedSets = async () => {
@@ -385,7 +542,22 @@ const MainPage = () => {
                 fittedImageUrl: result1, // 임시로 같은 이미지 사용
             }
         ];
-        setRecommendedSets(mockSets);
+        // 입어본 사진이 있는 옷장 아이템들로 추천 세트 생성
+        const setsFromCloset = convertClosetItemsToRecommendedSets(userClosetItems);
+
+        console.log('🔍 fetchRecommendedSets 실행');
+        console.log('userClosetItems 개수:', userClosetItems.length);
+        console.log('입어본 사진이 있는 아이템:', userClosetItems.filter(item => item.tryOnImageUrl).length);
+        console.log('생성된 추천 세트:', setsFromCloset);
+
+        if (setsFromCloset.length > 0) {
+            console.log('✅ 옷장 아이템으로 추천 세트 설정');
+            setRecommendedSets(setsFromCloset);
+        } else {
+            console.log('⚠️ 입어본 사진이 없어서 mock 데이터 사용');
+            // 입어본 사진이 없으면 기본 mock 데이터 표시
+            setRecommendedSets(mockSets);
+        }
     };
 
     const checkStylePreferenceStatus = async () => {
@@ -1187,24 +1359,57 @@ const MainPage = () => {
                                             gap: '12px',
                                             marginBottom: '16px'
                                         }}>
-                                            <div style={{
-                                                flex: 1,
-                                                textAlign: 'center'
-                                            }}>
+                                            {/* 상의 */}
+                                            <div
+                                                style={{
+                                                    flex: 1,
+                                                    textAlign: 'center',
+                                                    cursor: 'pointer'
+                                                }}
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    // 상의 아이템의 입어본 사진을 피팅룸에 표시
+                                                    const topImageSet = {
+                                                        ...set,
+                                                        id: `top_${set.id}`,
+                                                        setName: `${set.top.name} (상의)`,
+                                                        fittedImageUrl: set.fittedImageUrl
+                                                    };
+                                                    setSelectedSets([topImageSet]);
+                                                }}
+                                            >
                                                 <div style={{
                                                     width: '100%',
                                                     height: '220px',
                                                     borderRadius: '8px',
                                                     overflow: 'hidden',
                                                     marginBottom: '6px',
-                                                        border: '2px solid #fffbeb',
-                                                        backgroundColor: '#dcdcdc',
-                                                        opacity: '0.8',
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'center'
+                                                    border: '2px solid #fffbeb',
+                                                    backgroundColor: '#dcdcdc',
+                                                    position: 'relative'
+                                                }}>
+                                                    <img
+                                                        src={set.top.imageUrl}
+                                                        alt="상의 이미지"
+                                                        style={{
+                                                            width: '100%',
+                                                            height: '100%',
+                                                            objectFit: 'cover'
+                                                        }}
+                                                    />
+                                                    <div style={{
+                                                        position: 'absolute',
+                                                        top: '4px',
+                                                        left: '4px',
+                                                        backgroundColor: 'rgba(2, 53, 52, 0.8)',
+                                                        color: '#fffbeb',
+                                                        padding: '2px 6px',
+                                                        borderRadius: '4px',
+                                                        fontSize: '10px',
+                                                        fontWeight: '600'
                                                     }}>
-                                                        <span style={{ fontSize: '12px', color: '#023534' }}>상의 이미지</span>
+                                                        상의
+                                                    </div>
                                                 </div>
                                                 <p style={{
                                                     fontSize: '20px',
@@ -1221,24 +1426,57 @@ const MainPage = () => {
                                                 }}>{set.top.name}</p>
                                             </div>
 
-                                            <div style={{
-                                                flex: 1,
-                                                textAlign: 'center'
-                                            }}>
+                                            {/* 하의 */}
+                                            <div
+                                                style={{
+                                                    flex: 1,
+                                                    textAlign: 'center',
+                                                    cursor: 'pointer'
+                                                }}
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    // 하의 아이템의 입어본 사진을 피팅룸에 표시
+                                                    const bottomImageSet = {
+                                                        ...set,
+                                                        id: `bottom_${set.id}`,
+                                                        setName: `${set.bottom.name} (하의)`,
+                                                        fittedImageUrl: set.fittedImageUrl
+                                                    };
+                                                    setSelectedSets([bottomImageSet]);
+                                                }}
+                                            >
                                                 <div style={{
                                                     width: '100%',
                                                     height: '220px',
                                                     borderRadius: '8px',
                                                     overflow: 'hidden',
                                                     marginBottom: '6px',
-                                                        border: '2px solid #fffbeb',
-                                                        backgroundColor: '#023534',
-                                                        opacity: '0.8',
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'center'
+                                                    border: '2px solid #fffbeb',
+                                                    backgroundColor: '#023534',
+                                                    position: 'relative'
+                                                }}>
+                                                    <img
+                                                        src={set.bottom.imageUrl}
+                                                        alt="하의 이미지"
+                                                        style={{
+                                                            width: '100%',
+                                                            height: '100%',
+                                                            objectFit: 'cover'
+                                                        }}
+                                                    />
+                                                    <div style={{
+                                                        position: 'absolute',
+                                                        top: '4px',
+                                                        left: '4px',
+                                                        backgroundColor: 'rgba(255, 251, 235, 0.9)',
+                                                        color: '#023534',
+                                                        padding: '2px 6px',
+                                                        borderRadius: '4px',
+                                                        fontSize: '10px',
+                                                        fontWeight: '600'
                                                     }}>
-                                                        <span style={{ fontSize: '12px', color: '#fffbeb' }}>하의 이미지</span>
+                                                        하의
+                                                    </div>
                                                 </div>
                                                 <p style={{
                                                     fontSize: '20px',
@@ -1705,7 +1943,7 @@ const MainPage = () => {
                 </div>
                 </button>
 
-               
+
             </main>
 
             

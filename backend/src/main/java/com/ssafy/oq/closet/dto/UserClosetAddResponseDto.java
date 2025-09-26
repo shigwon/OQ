@@ -29,6 +29,8 @@ public class UserClosetAddResponseDto {
 
     private String itemImageUrl;
 
+    private String tryOnImageUrl;
+
     private String notes;
 
     private Boolean isFavorite;

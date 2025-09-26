@@ -34,9 +34,15 @@ public class UserClosetDto {
 
     private String itemImageUrl;
 
+    private String tryOnImageUrl;
+
     private String notes;
 
     private Boolean isFavorite;
+
+    private String setId;
+
+    private String setName;
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -54,6 +60,9 @@ public class UserClosetDto {
                 .size(userCloset.getSize())
                 .isFavorite(userCloset.getIsFavorite())
                 .itemImageUrl(userCloset.getItemImageUrl())
+                .tryOnImageUrl(userCloset.getTryOnImageUrl())
+                .setId(userCloset.getSetId())
+                .setName(userCloset.getSetName())
                 .updatedAt(userCloset.getUpdatedAt())
                 .material(userCloset.getMaterial())
                 .purchaseDate(userCloset.getPurchaseDate())

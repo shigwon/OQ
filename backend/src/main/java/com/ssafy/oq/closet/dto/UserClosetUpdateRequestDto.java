@@ -26,9 +26,15 @@ public class UserClosetUpdateRequestDto {
 
     private String itemImageUrl;
 
+    private String tryOnImageUrl;
+
     private String notes;
 
     private Boolean isFavorite;
+
+    private String setId;
+
+    private String setName;
 
     public UserCloset toEntity(UserCloset existingUserCloset) {
         return UserCloset.builder()
@@ -42,8 +48,11 @@ public class UserClosetUpdateRequestDto {
                 .material(this.material != null ? this.material : existingUserCloset.getMaterial())
                 .purchaseDate(existingUserCloset.getPurchaseDate())
                 .itemImageUrl(this.itemImageUrl != null ? this.itemImageUrl : existingUserCloset.getItemImageUrl())
+                .tryOnImageUrl(this.tryOnImageUrl != null ? this.tryOnImageUrl : existingUserCloset.getTryOnImageUrl())
                 .notes(this.notes != null ? this.notes : existingUserCloset.getNotes())
                 .isFavorite(this.isFavorite != null ? this.isFavorite : existingUserCloset.getIsFavorite())
+                .setId(this.setId != null ? this.setId : existingUserCloset.getSetId())
+                .setName(this.setName != null ? this.setName : existingUserCloset.getSetName())
                 .createdAt(existingUserCloset.getCreatedAt())
                 .updatedAt(LocalDateTime.now())
                 .build();

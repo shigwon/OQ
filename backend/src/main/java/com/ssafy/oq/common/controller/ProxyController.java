@@ -15,7 +15,9 @@ public class ProxyController {
     @GetMapping("/image")
     public ResponseEntity<byte[]> proxyImage(@RequestParam("url") String imageUrl) {
         try {
-            log.info("이미지 프록시 요청: {}", imageUrl);
+            // URL 디코딩 처리
+            String decodedUrl = java.net.URLDecoder.decode(imageUrl, java.nio.charset.StandardCharsets.UTF_8);
+            log.info("이미지 프록시 요청: {}", decodedUrl);
 
             // HttpHeaders 설정으로 User-Agent 추가
             HttpHeaders requestHeaders = new HttpHeaders();
@@ -24,7 +26,7 @@ public class ProxyController {
             HttpEntity<String> entity = new HttpEntity<>(requestHeaders);
 
             // S3 이미지 다운로드
-            ResponseEntity<byte[]> response = restTemplate.exchange(imageUrl, HttpMethod.GET, entity, byte[].class);
+            ResponseEntity<byte[]> response = restTemplate.exchange(decodedUrl, HttpMethod.GET, entity, byte[].class);
 
             if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
                 // Content-Type 설정
