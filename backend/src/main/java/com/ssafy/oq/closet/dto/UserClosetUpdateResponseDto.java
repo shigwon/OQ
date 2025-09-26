@@ -25,6 +25,8 @@ public class UserClosetUpdateResponseDto {
 
     private String itemImageUrl;
 
+    private String tryOnImageUrl;
+
     private String notes;
 
     private Boolean isFavorite;
@@ -38,6 +40,7 @@ public class UserClosetUpdateResponseDto {
                 .size(userCloset.getSize())
                 .material(userCloset.getMaterial())
                 .itemImageUrl(userCloset.getItemImageUrl())
+                .tryOnImageUrl(userCloset.getTryOnImageUrl())
                 .notes(userCloset.getNotes())
                 .isFavorite(userCloset.getIsFavorite())
                 .build();
