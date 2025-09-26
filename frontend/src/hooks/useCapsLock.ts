@@ -9,11 +9,13 @@ export const useCapsLock = () => {
 
   useEffect(() => {
     const handleKeyboardEvent = (event: KeyboardEvent) => {
-      // CapsLock 키가 직접 눌린 경우
-      if (event.getModifierState && event.getModifierState('CapsLock')) {
-        setCapsLockOn(true);
-      } else if (event.getModifierState) {
-        setCapsLockOn(false);
+      // CapsLock 키가 직접 눌린 경우 - getModifierState가 존재하는지 확인
+      if (typeof event.getModifierState === 'function') {
+        if (event.getModifierState('CapsLock')) {
+          setCapsLockOn(true);
+        } else {
+          setCapsLockOn(false);
+        }
       }
 
       // 대안: 입력된 문자로 캐스락 상태 추정
