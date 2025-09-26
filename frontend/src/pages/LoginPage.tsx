@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import OQ_Logo from '../assets/logos/OQ_Logo_white.png';
 import LoginImage from '../assets/source/로그인이미지.png';
 import useUserStore from '../stores/userStore';
+import { useCapsLock } from '../hooks/useCapsLock';
+import CapsLockWarning from '../components/common/CapsLockWarning';
 
 // CSS for responsive design
 const styles = `
@@ -79,6 +81,8 @@ const LogInPage = () => {
   const [rememberLoginId, setRememberLoginId] = useState(false);
   const [autoLogin, setAutoLogin] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [passwordFocused, setPasswordFocused] = useState(false);
+  const capsLockOn = useCapsLock();
   const setUser = useUserStore((state) => state.setUser);
   const BASE_URL = import.meta.env.VITE_API_BASE_URL;
   const navigate = useNavigate();
@@ -205,7 +209,7 @@ const LogInPage = () => {
       <div className="login-form-section">
         {/* 뒤로가기 버튼 */}
         <button
-          onClick={() => navigate(-1)}
+          onClick={() => navigate('/')}
           className="mobile-back-button"
           style={{
             position: 'absolute',
@@ -298,7 +302,7 @@ const LogInPage = () => {
             />
           </div>
 
-          <div>
+          <div style={{ position: 'relative' }}>
             <input
               id="pw"
               type="password"
@@ -319,14 +323,17 @@ const LogInPage = () => {
                 transition: 'border-color 0.2s, box-shadow 0.2s'
               }}
               onFocus={(e) => {
+                setPasswordFocused(true);
                 (e.target as HTMLElement).style.borderColor = '#10b981';
                 (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
               }}
               onBlur={(e) => {
+                setPasswordFocused(false);
                 (e.target as HTMLElement).style.borderColor = '#e5e7eb';
                 (e.target as HTMLElement).style.boxShadow = 'none';
               }}
             />
+            <CapsLockWarning show={passwordFocused && capsLockOn} position="bottom" />
           </div>
 
 

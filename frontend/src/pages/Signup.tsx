@@ -3,6 +3,8 @@ import useAuthStore from '../stores/authStore';
 import { useNavigate } from 'react-router-dom';
 import OQ_Logo from '../assets/logos/OQ_Logo_2.png';
 import LoginImage from '../assets/source/로그인이미지.png';
+import { useCapsLock } from '../hooks/useCapsLock';
+import CapsLockWarning from '../components/common/CapsLockWarning';
 
 // CSS for hiding scrollbar and responsive design
 const styles = `
@@ -148,6 +150,9 @@ const Signup = () => {
   const [isEmailSending, setIsEmailSending] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState(0);
+  const [passwordFocused, setPasswordFocused] = useState(false);
+  const [passwordConfirmFocused, setPasswordConfirmFocused] = useState(false);
+  const capsLockOn = useCapsLock();
   const navigate = useNavigate();
 
   const BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -794,41 +799,46 @@ const Signup = () => {
             </div>
           )}
 
-          <input
-            type="password"
-            placeholder="비밀번호"
-            value={password}
-            onChange={(e) => {
-              const value = e.target.value;
-              setPassword(value);
-              if (passwordError) setPasswordError(''); // 입력 시 에러 초기화
+          <div style={{ position: 'relative' }}>
+            <input
+              type="password"
+              placeholder="비밀번호"
+              value={password}
+              onChange={(e) => {
+                const value = e.target.value;
+                setPassword(value);
+                if (passwordError) setPasswordError(''); // 입력 시 에러 초기화
 
-              // 실시간 비밀번호 검증
-              if (value) {
-                const error = validatePassword(value);
-                setPasswordError(error);
-              }
-            }}
-            required
-            style={{
-              width: '100%',
-              padding: '12px 16px',
-              border: '2px solid #e5e7eb',
-              borderRadius: '10px',
-              fontSize: '14px',
-              backgroundColor: '#ffffff',
-              outline: 'none',
-              transition: 'border-color 0.2s, box-shadow 0.2s'
-            }}
-            onFocus={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#10b981';
-              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
-            }}
-            onBlur={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#e5e7eb';
-              (e.target as HTMLElement).style.boxShadow = 'none';
-            }}
-          />
+                // 실시간 비밀번호 검증
+                if (value) {
+                  const error = validatePassword(value);
+                  setPasswordError(error);
+                }
+              }}
+              required
+              style={{
+                width: '100%',
+                padding: '12px 16px',
+                border: '2px solid #e5e7eb',
+                borderRadius: '10px',
+                fontSize: '14px',
+                backgroundColor: '#ffffff',
+                outline: 'none',
+                transition: 'border-color 0.2s, box-shadow 0.2s'
+              }}
+              onFocus={(e) => {
+                setPasswordFocused(true);
+                (e.target as HTMLElement).style.borderColor = '#10b981';
+                (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
+              }}
+              onBlur={(e) => {
+                setPasswordFocused(false);
+                (e.target as HTMLElement).style.borderColor = '#e5e7eb';
+                (e.target as HTMLElement).style.boxShadow = 'none';
+              }}
+            />
+            <CapsLockWarning show={passwordFocused && capsLockOn} position="bottom" />
+          </div>
 
           {/* 비밀번호 요구사항 인디케이터 */}
           {password && (
@@ -904,31 +914,36 @@ const Signup = () => {
             </div>
           )}
 
-          <input
-            type="password"
-            placeholder="비밀번호 확인"
-            value={passwordConfirm}
-            onChange={(e) => setPasswordConfirm(e.target.value)}
-            required
-            style={{
-              width: '100%',
-              padding: '12px 16px',
-              border: '2px solid #e5e7eb',
-              borderRadius: '10px',
-              fontSize: '14px',
-              backgroundColor: '#ffffff',
-              outline: 'none',
-              transition: 'border-color 0.2s, box-shadow 0.2s'
-            }}
-            onFocus={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#10b981';
-              (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
-            }}
-            onBlur={(e) => {
-              (e.target as HTMLElement).style.borderColor = '#e5e7eb';
-              (e.target as HTMLElement).style.boxShadow = 'none';
-            }}
-          />
+          <div style={{ position: 'relative' }}>
+            <input
+              type="password"
+              placeholder="비밀번호 확인"
+              value={passwordConfirm}
+              onChange={(e) => setPasswordConfirm(e.target.value)}
+              required
+              style={{
+                width: '100%',
+                padding: '12px 16px',
+                border: '2px solid #e5e7eb',
+                borderRadius: '10px',
+                fontSize: '14px',
+                backgroundColor: '#ffffff',
+                outline: 'none',
+                transition: 'border-color 0.2s, box-shadow 0.2s'
+              }}
+              onFocus={(e) => {
+                setPasswordConfirmFocused(true);
+                (e.target as HTMLElement).style.borderColor = '#10b981';
+                (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
+              }}
+              onBlur={(e) => {
+                setPasswordConfirmFocused(false);
+                (e.target as HTMLElement).style.borderColor = '#e5e7eb';
+                (e.target as HTMLElement).style.boxShadow = 'none';
+              }}
+            />
+            <CapsLockWarning show={passwordConfirmFocused && capsLockOn} position="bottom" />
+          </div>
           
           <input
             type="text"
