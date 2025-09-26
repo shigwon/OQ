@@ -39,6 +39,10 @@ public class UserClosetAddRequestDto {
 
     private Boolean isFavorite;
 
+    private String setId;
+
+    private String setName;
+
     public UserCloset toEntity() {
         return UserCloset.builder()
                 .user(this.user)
@@ -53,6 +57,8 @@ public class UserClosetAddRequestDto {
                 .tryOnImageUrl(this.tryOnImageUrl)
                 .notes(this.notes)
                 .isFavorite(this.isFavorite != null ? this.isFavorite : false)
+                .setId(this.setId)
+                .setName(this.setName)
                 .createdAt(LocalDateTime.now())
                 .updatedAt(LocalDateTime.now())
                 .build();

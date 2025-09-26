@@ -73,6 +73,24 @@ public class UserCloset {
     @Column(name = "is_favorite")
     private Boolean isFavorite;
 
+    @Column(name = "set_id")
+    private String setId;
+
+    @Column(name = "set_name")
+    private String setName;
+
+    public String getSetId() {
+        return setId;
+    }
+
+    public String getSetName() {
+        return setName;
+    }
+
+    public String getTryOnImageUrl() {
+        return tryOnImageUrl;
+    }
+
     @Column(name = "created_at", updatable = false)
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();
@@ -111,6 +129,12 @@ public class UserCloset {
         }
         if (source.getIsFavorite() != null) {
             this.isFavorite = source.getIsFavorite();
+        }
+        if (source.getSetId() != null) {
+            this.setId = source.getSetId();
+        }
+        if (source.getSetName() != null) {
+            this.setName = source.getSetName();
         }
         this.updatedAt = LocalDateTime.now();
     }

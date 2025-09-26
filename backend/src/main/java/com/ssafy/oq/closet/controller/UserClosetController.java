@@ -59,6 +59,14 @@ public class UserClosetController {
         else{
             userClosetList = userClosetService.getUserClosetByUser(user);
         }
+
+        // 디버깅용 로그 추가
+        System.out.println("=== 옷장 아이템 조회 결과 ===");
+        System.out.println("총 " + userClosetList.size() + "개 아이템");
+        for (UserCloset item : userClosetList) {
+            System.out.println("- " + item.getItemName() + " | setId: " + item.getSetId() + " | tryOnImageUrl: " + (item.getTryOnImageUrl() != null ? "있음" : "없음"));
+        }
+
         return ResponseEntity.ok(userClosetList);
     }
 
@@ -90,6 +98,14 @@ public class UserClosetController {
     @PostMapping("/items")
     public ResponseEntity<UserClosetAddRequestDto> AddResponseDtoResponseEntity(
             @Parameter(description = "추가할 옷장 아이템 정보") @RequestBody UserClosetAddRequestDto AddCloset){
+
+        // 디버깅용: 받은 데이터 로그
+        System.out.println("=== 옷장 저장 요청 받음 ===");
+        System.out.println("setId: " + AddCloset.getSetId());
+        System.out.println("setName: " + AddCloset.getSetName());
+        System.out.println("tryOnImageUrl: " + AddCloset.getTryOnImageUrl());
+        System.out.println("itemName: " + AddCloset.getItemName());
+
         userClosetService.AddUserCloset(AddCloset);
         return ResponseEntity.ok(AddCloset);
     }
