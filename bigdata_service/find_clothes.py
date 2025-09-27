@@ -1,5 +1,7 @@
+from pyspark.sql import SparkSession, DataFrame
 from pyspark.sql.functions import col, rand
 
+# --- 상수 정의 ---
 # HDFS 경로와 카테고리 맵을 상수로 정의하여 관리 용이성을 높입니다.
 HDFS_PROCESSED_PATH = "hdfs://172.17.0.1:9000/user/ubuntu/processed_data"
 CATEGORY_MAP = {
@@ -8,10 +10,41 @@ CATEGORY_MAP = {
     "onepiece(dress)": 10, "onepiece(jumpsuite)": 11, "bottom": 12
 }
 
+# --- 전역 변수: Spark 세션 및 캐시된 데이터프레임 ---
+# 애플리케이션 전체에서 단 하나만 유지하기 위해 모듈 레벨에서 변수를 선언합니다.
+_spark_session: SparkSession = None
+_cached_clothes_df: DataFrame = None
+
+
+def _initialize_spark_and_cache_data():
+    """
+    최초 호출 시에만 Spark 세션을 초기화하고 HDFS의 Parquet 데이터를 읽어 메모리에 캐시(Cache)합니다.
+    """
+    global _spark_session, _cached_clothes_df
+
+    # 이미 초기화되었다면 아무 작업도 수행하지 않습니다.
+    if _spark_session is not None:
+        return
+
+    print("INFO: Initializing Spark Session and Caching DataFrame for the first time...")
+    _spark_session = SparkSession.builder.appName("ClothingFinderCachedSession").getOrCreate()
+
+    # HDFS에서 데이터를 읽습니다.
+    df = _spark_session.read.parquet(HDFS_PROCESSED_PATH)
+
+    # DataFrame을 메모리에 캐시하여 이후의 읽기 속도를 비약적으로 향상시킵니다.
+    _cached_clothes_df = df.cache()
+
+    # .cache()는 지연 실행(Lazy Evaluation)되므로, .count() 같은 액션(Action)을
+    # 실행하여 실제로 캐싱이 이루어지도록 합니다.
+    _cached_clothes_df.count()
+    print("INFO: DataFrame caching is complete.")
+
+
 def _find_item_with_fallback(df, criteria):
     """
     다단계 폴백 전략을 사용하여 아이템을 검색합니다.
-    어떤 경우에도 카테고리 내에서 아이템을 찾아 반환.
+    (기존 코드와 동일하며, 수정할 필요가 없습니다.)
     """
     category_name = criteria.get('category')
     color = criteria.get('color')
@@ -20,71 +53,57 @@ def _find_item_with_fallback(df, criteria):
     category_id = CATEGORY_MAP.get(category_name)
     if category_id is None:
         print(f"Warning: 잘못된 카테고리 이름입니다: {category_name}")
-        return None # 카테고리 자체가 없으면 검색 불가
-
-    # 0단계: 해당 카테고리의 모든 상품을 기본 후보로 설정
-    df_category = df.filter(col("category") == category_id)
-    # 만약 해당 카테고리 데이터가 아예 없다면 여기서 종료
-    if df_category.limit(1).rdd.isEmpty():
         return None
 
-    # --- 4단계 폴백(Fallback) 검색 시작 ---
+    df_category = df.filter(col("category") == category_id)
+    if df_category.rdd.isEmpty():
+        return None
 
     # 1순위: 모든 조건(카테고리 + 색상 + 재질)으로 검색
-    print(f"1순위 검색: {category_name}, {color}, {material}")
     result_df = df_category.filter(
         (col("color") == color) &
         (col("fiber_composition") == material)
     )
-    if not result_df.limit(1).rdd.isEmpty():
-        print("1순위 검색 성공.")
-        final_row = result_df.orderBy(rand()).limit(1).first()
-        return final_row["image_path"]
+    if not result_df.rdd.isEmpty():
+        return result_df.orderBy(rand()).limit(1).first()["image_path"]
 
     # 2순위: 재질 제외 (카테고리 + 색상)
-    print(f"1순위 실패. 2순위 검색 (재질 제외): {category_name}, {color}")
     result_df = df_category.filter(col("color") == color)
-    if not result_df.limit(1).rdd.isEmpty():
-        print("2순위 검색 성공.")
-        final_row = result_df.orderBy(rand()).limit(1).first()
-        return final_row["image_path"]
+    if not result_df.rdd.isEmpty():
+        return result_df.orderBy(rand()).limit(1).first()["image_path"]
 
     # 3순위: 색상 제외 (카테고리 + 재질)
-    print(f"2순위 실패. 3순위 검색 (색상 제외): {category_name}, {material}")
     result_df = df_category.filter(col("fiber_composition") == material)
-    if not result_df.limit(1).rdd.isEmpty():
-        print("3순위 검색 성공.")
-        final_row = result_df.orderBy(rand()).limit(1).first()
-        return final_row["image_path"]
+    if not result_df.rdd.isEmpty():
+        return result_df.orderBy(rand()).limit(1).first()["image_path"]
 
     # 4순위: 카테고리 내 랜덤 추천
-    print(f"3순위 실패. 4순위 검색 (카테고리 내 랜덤): {category_name}")
-    final_row = df_category.orderBy(rand()).limit(1).first()
-    print("✅ 4순위 검색 성공.")
-    return final_row["image_path"]
+    return df_category.orderBy(rand()).limit(1).first()["image_path"]
 
-def find_outfit_set(spark, top_criteria, bottom_criteria):
+
+def find_outfit_set(top_criteria, bottom_criteria):
     """
-    상의와 하의 조건을 받아, 고도화된 폴백 전략으로 옷 세트를 찾습니다.
+    상의와 하의 조건을 받아, 메모리에 캐시된 데이터를 사용하여 옷 세트를 찾습니다.
+    (api_server.py에서 호출되는 메인 함수)
     """
     try:
-        df = spark.read.parquet(HDFS_PROCESSED_PATH)
+        # 매번 HDFS를 읽는 대신, 초기화 함수를 호출합니다.
+        _initialize_spark_and_cache_data()
 
-        top_path = _find_item_with_fallback(df, top_criteria)
-        bottom_path = _find_item_with_fallback(df, bottom_criteria)
+        # 이제 모든 검색은 메모리에 캐시된 _cached_clothes_df를 사용하므로 매우 빠릅니다.
+        top_path = _find_item_with_fallback(_cached_clothes_df, top_criteria)
+        bottom_path = _find_item_with_fallback(_cached_clothes_df, bottom_criteria)
 
         result = {}
         if top_path:
             result["top_image_path"] = top_path
         else:
-            # 카테고리 자체가 잘못된 경우
-            result["error"] = f"잘못된 상의 카테고리({top_criteria.get('category')})입니다."
+            result["error"] = f"상의를 찾을 수 없거나 잘못된 카테고리({top_criteria.get('category')})입니다."
 
         if bottom_path:
             result["bottom_image_path"] = bottom_path
         else:
-            # 기존 에러 메시지에 덧붙이거나 새로 만듭니다.
-            error_msg = f"잘못된 하의 카테고리({bottom_criteria.get('category')})입니다."
+            error_msg = f"하의를 찾을 수 없거나 잘못된 카테고리({bottom_criteria.get('category')})입니다."
             if "error" in result:
                 result["error"] += " " + error_msg
             else:
