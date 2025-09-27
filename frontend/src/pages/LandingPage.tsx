@@ -235,9 +235,9 @@ export const LandingPage = () => {
   const heroParallaxStyle = useMemo(() => ({
     height: isMobile ? '140px' : '200px',
     width: '100vw',
-    position: 'relative',
-    display: 'flex',
-    alignItems: 'center',
+    position: 'relative' as const,
+    display: 'flex' as const,
+    alignItems: 'center' as const,
     marginBottom: isMobile ? '240px' : '600px'
   }), [isMobile]);
 
@@ -245,10 +245,10 @@ export const LandingPage = () => {
     fontSize: isMobile ? '4rem' : '14rem',
     lineHeight: isMobile ? '4.5rem' : '7rem',
     fontFamily: 'MapoFlowerIsland',
-    fontWeight: 'bold',
+    fontWeight: 'bold' as const,
     color: '#fffaf0',
     letterSpacing: isMobile ? '-0.08rem' : '-0.2rem',
-    textTransform: 'uppercase'
+    textTransform: 'uppercase' as const
   }), [isMobile]);
 
   const heroContainerClass = isMobile
@@ -277,7 +277,7 @@ export const LandingPage = () => {
 
   const firstInfoBoxStyle = useMemo(() => ({
     transform: isMobile ? 'translateY(0px)' : 'translateY(10px)',
-    position: 'relative',
+    position: 'relative' as const,
     marginLeft: isMobile ? '0px' : '250px',
     width: 'fit-content',
     padding: isMobile ? '8px 16px' : '10px 20px'
@@ -285,7 +285,7 @@ export const LandingPage = () => {
 
   const secondInfoBoxStyle = useMemo(() => ({
     transform: isMobile ? 'translateY(0px)' : 'translateY(-20px)',
-    position: 'relative',
+    position: 'relative' as const,
     marginLeft: isMobile ? '0px' : '550px',
     width: 'fit-content',
     padding: isMobile ? '8px 16px' : '10px 20px'
@@ -293,7 +293,7 @@ export const LandingPage = () => {
 
   const thirdInfoBoxStyle = useMemo(() => ({
     transform: isMobile ? 'translateY(0px)' : 'translateY(10px)',
-    position: 'relative',
+    position: 'relative' as const,
     marginLeft: isMobile ? '0px' : '250px',
     width: 'fit-content',
     padding: isMobile ? '8px 16px' : '10px 20px'
@@ -306,14 +306,14 @@ export const LandingPage = () => {
     fontWeight: '300',
     margin: 0,
     lineHeight: isMobile ? '1.5' : '1.6',
-    textAlign: isMobile ? 'center' : 'left'
+    textAlign: isMobile ? 'center' as const : 'left' as const
   }), [isMobile]);
 
   const testimonialHighlightStyle = useMemo(() => ({
     fontSize: isMobile ? '1.1rem' : '2.5rem',
     fontWeight: '300',
     lineHeight: isMobile ? '1.5' : '1.2',
-    textAlign: isMobile ? 'center' : 'left'
+    textAlign: isMobile ? 'center' as const : 'left' as const
   }), [isMobile]);
 
   const getSectionImageClass = (alignment: 'left' | 'right') => {
