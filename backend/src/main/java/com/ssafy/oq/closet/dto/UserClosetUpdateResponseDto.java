@@ -11,7 +11,7 @@ import java.util.List;
 @Builder
 public class UserClosetUpdateResponseDto {
 
-    private List<Category> closetCategory;
+    private String categoryName;
 
     private String itemName;
 
@@ -33,7 +33,7 @@ public class UserClosetUpdateResponseDto {
 
     public static UserClosetUpdateResponseDto fromEntity(UserCloset userCloset) {
         return UserClosetUpdateResponseDto.builder()
-                .closetCategory(userCloset.getClosetCategory())
+                .categoryName(userCloset.getCategoryName())
                 .itemName(userCloset.getItemName())
                 .brand(userCloset.getBrand())
                 .color(userCloset.getColor())

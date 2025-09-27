@@ -12,7 +12,7 @@ import java.util.List;
 @Builder
 public class UserClosetUpdateRequestDto {
 
-    private List<Category> closetCategory;
+    private String categoryName;
 
     private String itemName;
 
@@ -40,7 +40,7 @@ public class UserClosetUpdateRequestDto {
         return UserCloset.builder()
                 .userClosetId(existingUserCloset.getUserClosetId())
                 .user(existingUserCloset.getUser())
-                .closetCategory(this.closetCategory != null ? this.closetCategory : existingUserCloset.getClosetCategory())
+                .categoryName(this.categoryName != null ? this.categoryName : existingUserCloset.getCategoryName())
                 .itemName(this.itemName != null ? this.itemName : existingUserCloset.getItemName())
                 .brand(this.brand != null ? this.brand : existingUserCloset.getBrand())
                 .color(this.color != null ? this.color : existingUserCloset.getColor())

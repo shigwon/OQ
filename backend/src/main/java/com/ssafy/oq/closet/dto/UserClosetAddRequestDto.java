@@ -17,7 +17,7 @@ public class UserClosetAddRequestDto {
 
     public User user;
 
-    public List<Category> closetCategory;
+    public String categoryName;
 
     public String itemName;
 
@@ -46,7 +46,7 @@ public class UserClosetAddRequestDto {
     public UserCloset toEntity() {
         return UserCloset.builder()
                 .user(this.user)
-                .closetCategory(this.closetCategory)
+                .categoryName(this.categoryName)
                 .itemName(this.itemName)
                 .brand(this.brand)
                 .color(this.color)

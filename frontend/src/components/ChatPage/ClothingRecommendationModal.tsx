@@ -401,14 +401,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
         // UserCloset API 형식에 맞게 데이터 변환
         const closetItemData = {
           user: user, // 전체 user 객체 전달
-          closetCategory: [
-            {
-              category_id: item.category === '상의' ? 1 : 2, // 임시로 상의=1, 하의=2
-              categoryName: item.category,
-              parentCategory: null,
-              description: null
-            }
-          ],
+          categoryName: item.category,
           itemName: getClothingName(item.item), // 파싱된 이름 사용
           brand: "AI 추천",
           color: item.color || "기본색상",

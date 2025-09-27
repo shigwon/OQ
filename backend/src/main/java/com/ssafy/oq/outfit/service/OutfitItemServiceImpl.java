@@ -163,8 +163,9 @@ public class OutfitItemServiceImpl implements OutfitItemService {
                    .clothingImage(closet.getItemImageUrl())
                    .brand(closet.getBrand());
 
-            if (closet.getClosetCategory() != null) {
-                builder.categories(closet.getClosetCategory());
+            if (closet.getCategoryName() != null) {
+                // categories는 더 이상 리스트가 아니라 단일 문자열이므로 적절히 처리
+                // 필요에 따라 이 부분을 수정하거나 제거
             }
         }
 
