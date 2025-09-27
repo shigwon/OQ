@@ -37,6 +37,9 @@ public class SaveRecommendationRequestDto {
     @AllArgsConstructor
     public static class RecommendationItemRequestDto {
         private String clothingType;
+        private String categoryName;  // coat, jacket, t-shirt, bottom 등
+        private String color;         // Black, White, Gray, Red 등
+        private String material;      // Cotton, Wool, Polyester 등
         private String filename;
         private String imageBase64;
     }

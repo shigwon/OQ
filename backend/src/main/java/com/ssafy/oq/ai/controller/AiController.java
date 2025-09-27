@@ -33,6 +33,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 @Tag(name = "AI Service", description = "AI 추천 서비스 API")
 @RestController
@@ -332,6 +333,32 @@ public class AiController {
         map.put("weather", dto.getWeather());
         map.put("season", dto.getSeason());
 
+        // 대화 맥락을 위한 최근 대화 기록 포함 (최근 10개 메시지)
+        try {
+            List<ChatMessage> recentMessages = chatMessageService.getUserChatMessage(dto.getSessionId())
+                .stream()
+                .limit(10)
+                .collect(Collectors.toList());
+
+            List<Map<String, Object>> conversationHistory = recentMessages.stream()
+                .map(msg -> {
+                    Map<String, Object> msgMap = new HashMap<>();
+                    msgMap.put("sender", msg.getSenderType().toString().toLowerCase());
+                    msgMap.put("message", msg.getMessageContent());
+                    msgMap.put("timestamp", msg.getCreatedAt().toString());
+                    return msgMap;
+                })
+                .collect(Collectors.toList());
+
+            map.put("conversation_history", conversationHistory);
+            map.put("is_ongoing_conversation", !recentMessages.isEmpty());
+
+        } catch (Exception e) {
+            log.warn("대화 기록 조회 실패: {}", e.getMessage());
+            map.put("conversation_history", new ArrayList<>());
+            map.put("is_ongoing_conversation", false);
+        }
+
         if (dto.getAdditionalData() != null) {
             map.putAll(dto.getAdditionalData());
         }
@@ -408,6 +435,9 @@ public class AiController {
                     SaveRecommendationRequestDto.RecommendationItemRequestDto topItem =
                             SaveRecommendationRequestDto.RecommendationItemRequestDto.builder()
                                     .clothingType("상의")
+                                    .categoryName(categoryName)
+                                    .color(color)
+                                    .material(material)
                                     .filename(String.format("%s_%s_%s.jpg", categoryName, color, material))
                                     .imageBase64(compressedImage)
                                     .build();
@@ -426,6 +456,9 @@ public class AiController {
                     SaveRecommendationRequestDto.RecommendationItemRequestDto bottomItem =
                             SaveRecommendationRequestDto.RecommendationItemRequestDto.builder()
                                     .clothingType("하의")
+                                    .categoryName(categoryName)
+                                    .color(color)
+                                    .material(material)
                                     .filename(String.format("%s_%s_%s.jpg", categoryName, color, material))
                                     .imageBase64(compressedImage)
                                     .build();

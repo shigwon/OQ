@@ -14,6 +14,7 @@ public class ChatMessageResponseDto {
     private SenderType senderType;
     private String messageContent;
     private Boolean isRecommendation;
+    private Integer flag;
     private List<ClothingRecommendationDto> recommendations;
     private LocalDateTime createdAt;
 
@@ -23,6 +24,7 @@ public class ChatMessageResponseDto {
                 .senderType(chatMessage.getSenderType())
                 .messageContent(chatMessage.getMessageContent())
                 .isRecommendation(chatMessage.getIsRecommendation())
+                .flag(chatMessage.getFlag())
                 .createdAt(chatMessage.getCreatedAt())
                 .build();
     }
@@ -34,6 +36,7 @@ public class ChatMessageResponseDto {
                 .senderType(chatMessage.getSenderType())
                 .messageContent(chatMessage.getMessageContent())
                 .isRecommendation(chatMessage.getIsRecommendation())
+                .flag(chatMessage.getFlag())
                 .recommendations(recommendations)
                 .createdAt(chatMessage.getCreatedAt())
                 .build();

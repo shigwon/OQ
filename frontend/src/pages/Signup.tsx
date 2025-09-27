@@ -17,6 +17,18 @@ const styles = `
     overflow: hidden;
   }
 
+  .signup-container input {
+    color: #111827 !important;
+  }
+
+  .signup-container input::placeholder {
+    color: #6b7280 !important;
+  }
+
+  .signup-container select {
+    color: #111827 !important;
+  }
+
   .signup-form-section {
     width: 50%;
     display: flex;
@@ -651,6 +663,7 @@ const Signup = () => {
                 borderRadius: '10px',
                 fontSize: '14px',
                 backgroundColor: isEmailVerified ? '#f9fafb' : '#ffffff',
+                color: '#111827',
                 outline: 'none',
                 transition: 'border-color 0.2s, box-shadow 0.2s'
               }}
@@ -725,6 +738,7 @@ const Signup = () => {
                   borderRadius: '12px',
                   fontSize: '16px',
                   backgroundColor: '#ffffff',
+                  color: '#111827',
                   outline: 'none',
                   transition: 'border-color 0.2s, box-shadow 0.2s'
                 }}
@@ -788,6 +802,7 @@ const Signup = () => {
               borderRadius: '10px',
               fontSize: '14px',
               backgroundColor: '#ffffff',
+              color: '#111827',
               outline: 'none',
               transition: 'border-color 0.2s, box-shadow 0.2s'
             }}
@@ -975,6 +990,7 @@ const Signup = () => {
               borderRadius: '10px',
               fontSize: '14px',
               backgroundColor: '#ffffff',
+              color: '#111827',
               outline: 'none',
               transition: 'border-color 0.2s, box-shadow 0.2s'
             }}
@@ -1013,6 +1029,7 @@ const Signup = () => {
               borderRadius: '10px',
               fontSize: '14px',
               backgroundColor: '#ffffff',
+              color: '#111827',
               outline: 'none',
               transition: 'border-color 0.2s, box-shadow 0.2s'
             }}
@@ -1048,6 +1065,7 @@ const Signup = () => {
               borderRadius: '10px',
               fontSize: '14px',
               backgroundColor: '#ffffff',
+              color: '#111827',
               outline: 'none',
               transition: 'border-color 0.2s, box-shadow 0.2s'
             }}
@@ -1087,6 +1105,7 @@ const Signup = () => {
               borderRadius: '10px',
               fontSize: '14px',
               backgroundColor: '#ffffff',
+              color: '#111827',
               outline: 'none',
               transition: 'border-color 0.2s, box-shadow 0.2s'
             }}

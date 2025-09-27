@@ -37,6 +37,15 @@ public class RecommendationItem {
     @Column(name = "clothing_type")
     private String clothingType;
 
+    @Column(name = "category_name")
+    private String categoryName;  // coat, jacket, t-shirt, bottom 등
+
+    @Column(name = "color")
+    private String color;         // Black, White, Gray, Red 등
+
+    @Column(name = "material")
+    private String material;      // Cotton, Wool, Polyester 등
+
     @Column(name = "filename")
     private String filename;
 

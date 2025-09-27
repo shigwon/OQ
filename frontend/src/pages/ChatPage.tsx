@@ -54,6 +54,7 @@ function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isImageLoading, setIsImageLoading] = useState(false);
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [recommendations, setRecommendations] = useState<ClothingRecommendation[]>([]);
@@ -263,59 +264,45 @@ function ChatPage() {
   };
 
   const isClothingRecommendation = (message: string): boolean => {
-    // 인사말이나 일반 대화는 제외
-    const greetingKeywords = [
-      '반가워',
-      '안녕',
-      '도와드릴게요',
-      '물어보세요',
-      '편하게',
-      '준비하시나요',
-      '찾으세요'
+    // AI 기본 인사 응답 패턴 감지 (절대 추천이 아님)
+    const aiGreetingPatterns = [
+      '반가워요! 스타일링 전문가가',
+      '반가워요! 패션 컨설턴트예요',
+      '안녕하세요! 개인 맞춤 스타일리스트입니다',
+      '안녕하세요! 패션 코디 전문 매장에 오신 걸 환영해요',
+      '스타일링 전문가가 도와드릴게요',
+      'TPO에 맞는 완벽한 코디부터',
+      '개인 취향 맞춤 스타일까지',
+      '뭐든 말씀하시면 최고의 추천',
+      '특별한 날 준비하시나요',
+      '평소 입을 옷을 찾으세요',
+      '언제든 편하게 물어보세요',
+      '오늘 어떤 도움이 필요하신가요',
+      '오늘 어떤 코디를 도와드릴까요',
+      '어떤 상황의 옷차림이든 편하게 말씀해주세요'
     ];
 
-    const isGreeting = greetingKeywords.some(keyword => message.includes(keyword)) &&
-                     message.length < 200; // 짧은 메시지는 인사말로 판단
+    // AI 기본 인사 응답이면 무조건 false
+    const isAiGreeting = aiGreetingPatterns.some(pattern => message.includes(pattern));
+    if (isAiGreeting) return false;
 
-    if (isGreeting) return false;
-
-    // 실제 추천 메시지의 특징적인 구조
-    const recommendationStructure = [
-      '구성 아이템',
-      '스타일링 팁',
-      '상의',
-      '하의'
+    // 실제 옷 추천의 명확한 패턴들
+    const definiteRecommendationPatterns = [
+      /추천 코디:\s*\n/,
+      /\d+\.\s*첫 번째 코디:/,
+      /\d+\.\s*두 번째 코디:/,
+      /\d+\.\s*세 번째 코디:/,
+      /스타일링 팁:\s*\n/,
+      /TPO 적합성:\s*\n/,
+      /---\s*\n/
     ];
 
-    // 추천 타입 키워드 (더 구체적으로)
-    const specificRecommendationKeywords = [
-      '🎯 추천 코디',
-      '📋 구성 아이템',
-      '✨ 스타일링 팁',
-      'TPO 기반 맞춤 추천',
-      '피드백 반영 맞춤 추천'
-    ];
+    // 명확한 추천 패턴이 있으면 true
+    const hasDefinitePattern = definiteRecommendationPatterns.some(pattern => pattern.test(message));
+    if (hasDefinitePattern) return true;
 
-    const hasSpecificKeywords = specificRecommendationKeywords.some(keyword => message.includes(keyword));
-    const hasRecommendationStructure = recommendationStructure.filter(keyword => message.includes(keyword)).length >= 3;
-
-    const excludeKeywords = [
-      '죄송해요, 그 분야는 저희 전문이 아니네요',
-      '저희는 패션 코디 컨설팅 전문이라',
-      '패션 관련 어떤 고민이라도 말씀해주세요',
-      '옷차림 가이드',
-      '패션 관련',
-      '코디를 제안해드릴게요'
-    ];
-
-    // 전문이 아니라는 거부 응답이면 false 반환
-    const hasExcludeKeyword = excludeKeywords.some(keyword => message.includes(keyword));
-    if (hasExcludeKeyword) {
-      return false;
-    }
-
-    // 추천 메시지에 있어야 할 핵심 키워드들
-    const coreRecommendationKeywords = [
+    // 추천 구조 키워드들
+    const recommendationKeywords = [
       '추천 코디',
       '스타일링 팁',
       'TPO 적합성',
@@ -324,15 +311,10 @@ function ChatPage() {
       '세 번째 코디'
     ];
 
-    const hasCoreKeywords = coreRecommendationKeywords.some(keyword => message.includes(keyword));
+    const keywordCount = recommendationKeywords.filter(keyword => message.includes(keyword)).length;
 
-    // Extract and validate recommendation data
-    if (hasSpecificKeywords || hasRecommendationStructure || hasCoreKeywords) {
-      const extracted = parseRecommendations(message);
-      return extracted.length > 0 || hasCoreKeywords; // 추천 키워드가 있으면 true
-    }
-
-    return false;
+    // 추천 키워드가 2개 이상이면 true
+    return keywordCount >= 2;
   };
 
   const handleRecommendationClick = async (message: string, messageId?: string) => {
@@ -577,6 +559,7 @@ function ChatPage() {
                 if (isRecommendation && isClothingRecommendation(finalMessage) && realChatMessageId) {
                   setTimeout(async () => {
                     try {
+                      setIsImageLoading(true);
                       console.log('AI 답변 완료 후 자동으로 옷 이미지 가져오기 시작:', realChatMessageId);
                       const response = await api.get(`/api/chat/messages/${realChatMessageId}/recommendations`);
 
@@ -594,12 +577,12 @@ function ChatPage() {
                           return {
                             'set-index': index + 1,
                             top: {
-                              category: topItem?.category || "t-shirt",
+                              category: topItem?.categoryName || "t-shirt",
                               color: topItem?.color || "White",
                               material: topItem?.material || "Cotton"
                             },
                             bottom: {
-                              category: bottomItem?.category || "bottom",
+                              category: bottomItem?.categoryName || "bottom",
                               color: bottomItem?.color || "Blue",
                               material: bottomItem?.material || "Cotton"
                             }
@@ -633,8 +616,14 @@ function ChatPage() {
                                 });
                                 console.log(`추천 ${rec.setNumber}의 이미지 DB 저장 완료`);
                                 console.log('저장된 데이터:', {
-                                  topImage: { filename: outfitResult.top.filename, imageBase64: outfitResult.top.image_base64.substring(0, 50) + '...' },
-                                  bottomImage: { filename: outfitResult.bottom.filename, imageBase64: outfitResult.bottom.image_base64.substring(0, 50) + '...' }
+                                  topImage: {
+                                    filename: outfitResult.top.filename,
+                                    imageBase64: outfitResult.top.image_base64 ? outfitResult.top.image_base64.substring(0, 50) + '...' : 'undefined'
+                                  },
+                                  bottomImage: {
+                                    filename: outfitResult.bottom.filename,
+                                    imageBase64: outfitResult.bottom.image_base64 ? outfitResult.bottom.image_base64.substring(0, 50) + '...' : 'undefined'
+                                  }
                                 });
                               } catch (saveError) {
                                 console.error(`추천 ${rec.setNumber}의 이미지 DB 저장 실패:`, saveError);
@@ -648,10 +637,13 @@ function ChatPage() {
                         } catch (outfitApiError) {
                           console.warn('백그라운드 옷 이미지 API 호출 실패:', outfitApiError);
                           console.warn('API 호출 실패로 인해 실제 이미지가 DB에 저장되지 않았습니다.');
+                        } finally {
+                          setIsImageLoading(false);
                         }
                       }
                     } catch (error) {
                       console.error('백그라운드 추천 데이터 로드 실패:', error);
+                      setIsImageLoading(false);
                     }
                   }, 1000); // 1초 후 백그라운드에서 실행
                 }
@@ -905,17 +897,30 @@ function ChatPage() {
                             }}
                           />
 
-                          {message.sender === 'ai' && (message.flag === 1 || message.isRecommendation || isClothingRecommendation(message.message || '')) && (
+                          {message.sender === 'ai' && isClothingRecommendation(message.message || '') && (
                             <div className="mt-4 pt-3 border-t border-white/10">
                               <button
                                 onClick={() => handleRecommendationClick(message.message || '', message.id)}
-                                className="bg-gradient-to-br from-emerald-400 to-teal-500 hover:from-emerald-500 hover:to-teal-600 text-white border-none rounded-xl px-4 py-2.5 text-sm font-semibold cursor-pointer flex items-center gap-2 transition-all hover:shadow-lg hover:scale-105"
+                                disabled={isImageLoading}
+                                className={`bg-gradient-to-br from-emerald-400 to-teal-500 hover:from-emerald-500 hover:to-teal-600 text-white border-none rounded-xl px-4 py-2.5 text-sm font-semibold cursor-pointer flex items-center gap-2 transition-all hover:shadow-lg hover:scale-105 ${isImageLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
                               >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                </svg>
-                                옷 추천 보기
+                                {isImageLoading ? (
+                                  <>
+                                    <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                      <path className="opacity-75" fill="currentColor" d="m4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
+                                    이미지 생성 중...
+                                  </>
+                                ) : (
+                                  <>
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                    옷 추천 보기
+                                  </>
+                                )}
                               </button>
                             </div>
                           )}

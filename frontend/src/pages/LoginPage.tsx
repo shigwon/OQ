@@ -16,6 +16,14 @@ const styles = `
     overflow: hidden;
   }
 
+  .login-container input {
+    color: #111827 !important;
+  }
+
+  .login-container input::placeholder {
+    color: #6b7280 !important;
+  }
+
   .login-form-section {
     width: 50%;
     display: flex;
@@ -288,6 +296,7 @@ const LogInPage = () => {
                 borderRadius: '5px',
                 fontSize: '15px',
                 backgroundColor: '#ffffff',
+                color: '#111827',
                 outline: 'none',
                 transition: 'border-color 0.2s, box-shadow 0.2s'
               }}
@@ -319,6 +328,7 @@ const LogInPage = () => {
                 borderRadius: '5px',
                 fontSize: '15px',
                 backgroundColor: '#ffffff',
+                color: '#111827',
                 outline: 'none',
                 transition: 'border-color 0.2s, box-shadow 0.2s'
               }}
