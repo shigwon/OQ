@@ -170,11 +170,11 @@ const UserStylePreferences = ({ userId }: UserStylePreferencesProps) => {
               {category.styleImages && category.styleImages.length > 0 ? (
                 <div className="h-32 w-full">
                   <img
-                    src={category.styleImages[0].imageUrl}
+                    src={typeof category.styleImages[0] === 'string' ? category.styleImages[0] : category.styleImages[0].imageUrl}
                     alt={category.displayName}
                     className="w-full h-full object-cover"
                     onError={(e) => {
-                      console.log('이미지 로드 실패:', category.styleImages?.[0]?.imageUrl);
+                      console.log('이미지 로드 실패:', typeof category.styleImages?.[0] === 'string' ? category.styleImages?.[0] : category.styleImages?.[0]?.imageUrl);
                       e.currentTarget.style.display = 'none';
                     }}
                   />

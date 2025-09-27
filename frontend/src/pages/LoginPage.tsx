@@ -97,6 +97,7 @@ const LogInPage = () => {
   const [autoLogin, setAutoLogin] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [passwordFocused, setPasswordFocused] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const capsLockOn = useCapsLock();
   const setUser = useUserStore((state) => state.setUser);
   const BASE_URL = import.meta.env.VITE_API_BASE_URL;
