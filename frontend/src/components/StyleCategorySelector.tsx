@@ -1,6 +1,108 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { StyleCategory, StylePreferenceRequest, StylePreferenceResponse } from '../types/api';
+
+const categoryImageImports = import.meta.glob(
+  '../assets/cartegory/*/*.{png,jpg,jpeg,webp,PNG,JPG,JPEG,WEBP}',
+  { eager: true }
+) as Record<string, { default: string } | string>;
+
+const categoryLocalImages = Object.entries(categoryImageImports).reduce<Record<string, string[]>>(
+  (acc, [path, module]) => {
+    const match = path.match(/\.\.\/assets\/cartegory\/([^/]+)\//);
+    if (!match) return acc;
+    const folderName = decodeURIComponent(match[1]);
+    const imageSrc = typeof module === 'string' ? module : module.default;
+    if (!acc[folderName]) {
+      acc[folderName] = [];
+    }
+    acc[folderName].push(imageSrc);
+    return acc;
+  },
+  {}
+);
+
+const displayNameToFolderMap: Record<string, string> = {
+  '캐주얼': '캐주얼',
+};
+
+const useAutoLoop = (speed: number = 40) => {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const frameRef = useRef<number | null>(null);
+  const offsetRef = useRef(0);
+
+  const animate = useCallback(() => {
+    if (!trackRef.current) return;
+
+    offsetRef.current += speed * 0.016;
+    const trackWidth = trackRef.current.scrollWidth / 2;
+    if (offsetRef.current >= trackWidth) {
+      offsetRef.current = 0;
+    }
+    trackRef.current.style.transform = `translate3d(-${offsetRef.current}px, 0, 0)`;
+    frameRef.current = requestAnimationFrame(animate);
+  }, [speed]);
+
+  useEffect(() => {
+    frameRef.current = requestAnimationFrame(animate);
+    return () => {
+      if (frameRef.current) {
+        cancelAnimationFrame(frameRef.current);
+      }
+    };
+  }, [animate]);
+
+  return { trackRef };
+};
+
+const AutoLoopImageStrip = ({ images }: { images: string[] }) => {
+  const { trackRef } = useAutoLoop();
+
+  if (images.length === 0) return null;
+
+  const doubledImages = [...images, ...images];
+
+  return (
+    <div
+      style={{
+        overflow: 'hidden',
+        position: 'relative',
+        width: '100%',
+        paddingBottom: '8px',
+      }}
+    >
+      <div
+        ref={trackRef}
+        style={{
+          display: 'flex',
+          width: 'max-content',
+          gap: '12px',
+          willChange: 'transform',
+        }}
+      >
+        {doubledImages.map((src, idx) => (
+          <div
+            key={`${src}-${idx}`}
+            style={{
+              flexShrink: 0,
+              width: '100px',
+              height: '100px',
+              borderRadius: '8px',
+              overflow: 'hidden',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+            }}
+          >
+            <img
+              src={src}
+              alt={`style-${idx}`}
+              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 interface StyleCategorySelectorProps {
   onComplete: (selectedCategories: number[]) => void;
@@ -66,37 +168,28 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
       const categories: StyleCategory[] = await response.json();
       console.log('받아온 카테고리 데이터:', categories);
 
-      // 각 카테고리에 대해 개별적으로 이미지 데이터를 가져오기 (관리자 페이지와 동일한 방식)
-      const categoriesWithImages = await Promise.all(
-        categories.map(async (category) => {
-          try {
-            const imageResponse = await fetch(`/api/styles/categories/${category.styleCategoryId}/images`, {
-              method: 'GET',
-              headers: {
-                'Content-Type': 'application/json',
-                ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
-              },
-            });
+      const categoriesWithoutImages = categories.map((category) => {
+        const normalizedDisplayName = category.displayName.trim();
+        const folderKey = displayNameToFolderMap[normalizedDisplayName] || normalizedDisplayName;
+        const localImages = categoryLocalImages[folderKey] || [];
+        const apiImages = Array.isArray(category.styleImages)
+          ? category.styleImages.map((img) =>
+              typeof img === 'string' ? img : img.imageUrl
+            )
+          : [];
+        const combined = localImages.length > 0 ? localImages : apiImages;
+        return {
+          ...category,
+          styleImages: combined,
+        };
+      });
 
-            if (imageResponse.ok) {
-              const images = await imageResponse.json();
-              console.log(`${category.displayName} 이미지 데이터:`, images);
-              return {
-                ...category,
-                styleImages: images
-              };
-            } else {
-              console.warn(`${category.displayName} 이미지 로드 실패:`, imageResponse.status);
-              return category;
-            }
-          } catch (error) {
-            console.warn(`${category.displayName} 이미지 로드 중 오류:`, error);
-            return category;
-          }
-        })
+      const excludedCategoryIds = [3, 7];
+      const filteredCategories = categoriesWithoutImages.filter(
+        (category) => !excludedCategoryIds.includes(category.styleCategoryId)
       );
 
-      setStyleCategories(categoriesWithImages);
+      setStyleCategories(filteredCategories);
     } catch (err) {
       console.error('스타일 카테고리 조회 오류:', err);
       setError(err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다');
@@ -196,35 +289,21 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
   }
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      backgroundColor: '#ffffff',
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-    }}>
-      {/* 헤더 */}
-      <header style={{
-        backgroundColor: '#ffffff',
-        borderBottom: '1px solid #e5e7eb',
-        padding: '16px 24px',
-        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
-      }}>
+    <div
+      className="min-h-screen p-5"
+      style={{ backgroundColor: '#023534' }}
+    >
         <div style={{
-          maxWidth: '1200px',
-          margin: '0 auto',
-          display: 'flex',
+          minHeight: '100vh',
+          backgroundColor: '#023534',
+          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          border: '2px solid #fffbeb ',
+          borderRadius: '16px',
+          width: '83%',
+          justifyContent: 'center',
           alignItems: 'center',
-          justifyContent: 'center'
+          margin: '0 auto'
         }}>
-          <h1 style={{
-            fontSize: '20px',
-            fontWeight: 'bold',
-            color: '#111827',
-            margin: 0
-          }}>
-            {isEditMode ? '스타일 선호도 변경' : '선호하는 스타일을 선택해주세요'}
-          </h1>
-        </div>
-      </header>
 
       {/* 메인 콘텐츠 */}
       <main style={{
@@ -237,13 +316,15 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
           marginBottom: '32px'
         }}>
           <p style={{
-            fontSize: '16px',
-            color: '#6b7280',
-            margin: 0
+            fontSize: '24px',
+            color: '#fffbeb',
+            margin: 0,
+            fontFamily: 'ReperipointOblique',
+            fontWeight: '400'
           }}>
             {isEditMode
               ? '변경하고 싶은 스타일을 선택하고 저장해주세요.'
-              : '여러 개의 스타일을 선택할 수 있습니다.'
+              : '스타일을 선택해주세요! (중복가능)'
             }
           </p>
         </div>
@@ -257,7 +338,7 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
             borderRadius: '12px'
           }}>
             <p style={{
-              color: '#dc2626',
+              color: '#fffbeb',
               fontSize: '14px',
               margin: 0
             }}>{error}</p>
@@ -279,10 +360,10 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
                 borderRadius: '12px',
                 border: selectedCategories.includes(category.styleCategoryId)
                   ? '2px solid #2563eb'
-                  : '2px solid #d1d5db',
+                  : '2px solid #fffbeb',
                 backgroundColor: selectedCategories.includes(category.styleCategoryId)
                   ? '#eff6ff'
-                  : '#ffffff',
+                  : '#023534',
                 boxShadow: selectedCategories.includes(category.styleCategoryId)
                   ? '0 10px 25px rgba(37, 99, 235, 0.15)'
                   : '0 1px 3px rgba(0, 0, 0, 0.1)',
@@ -291,7 +372,7 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
               onClick={() => handleCategoryToggle(category.styleCategoryId)}
               onMouseOver={(e) => {
                 if (!selectedCategories.includes(category.styleCategoryId)) {
-                  e.currentTarget.style.borderColor = '#9ca3af';
+                  e.currentTarget.style.borderColor = '#fffbeb ';
                   e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.1)';
                 }
               }}
@@ -334,109 +415,7 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
 
                 {category.styleImages && category.styleImages.length > 0 ? (
                   <div style={{ marginBottom: '16px' }}>
-                    <div style={{ position: 'relative' }}>
-                      <div
-                        className="horizontal-scroll"
-                        style={{
-                          display: 'flex',
-                          gap: '12px',
-                          overflowX: 'auto',
-                          scrollbarWidth: 'none',
-                          msOverflowStyle: 'none',
-                          paddingBottom: '8px'
-                        }}
-                      >
-                        {category.styleImages.map((image, index) => {
-                          // HTML 엔티티를 디코딩
-                          const decodedUrl = image.imageUrl
-                            .replace(/&amp;/g, '&')
-                            .replace(/&lt;/g, '<')
-                            .replace(/&gt;/g, '>')
-                            .replace(/&quot;/g, '"')
-                            .replace(/&#039;/g, "'");
-
-                          // 무한 루프 방지를 위한 플래그
-                          let errorHandled = false;
-
-                          const handleImageError = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
-                            if (errorHandled) return; // 이미 처리된 경우 무시
-                            errorHandled = true;
-
-                            const target = e.currentTarget as HTMLImageElement;
-                            console.log('이미지 로드 실패:', decodedUrl);
-
-                            // 기본 이미지로 대체 (무한 루프 방지)
-                            target.src = `https://images.unsplash.com/photo-1525507119028-ed4c629a60a3?w=400&h=400&fit=crop`;
-                            target.onerror = null; // 에러 핸들러 제거
-                          };
-
-                          const handleImageLoad = () => {
-                            console.log('이미지 로딩 성공:', decodedUrl);
-                          };
-
-                          return (
-                            <div key={image.styleImageId} style={{
-                              flexShrink: 0,
-                              minWidth: '100px'
-                            }}>
-                              <div
-                                style={{
-                                  width: '100px',
-                                  height: '100px',
-                                  borderRadius: '8px',
-                                  overflow: 'hidden',
-                                  boxShadow: selectedCategories.includes(category.styleCategoryId)
-                                    ? '0 4px 12px rgba(37, 99, 235, 0.3), 0 0 0 2px #3b82f6'
-                                    : '0 2px 8px rgba(0, 0, 0, 0.1)',
-                                  transition: 'all 0.3s',
-                                  filter: selectedCategories.includes(category.styleCategoryId)
-                                    ? 'brightness(1.1)'
-                                    : 'brightness(1)',
-                                  transform: 'scale(1)'
-                                }}
-                                onMouseOver={(e) => {
-                                  if (!selectedCategories.includes(category.styleCategoryId)) {
-                                    e.currentTarget.style.transform = 'scale(1.05)';
-                                  }
-                                }}
-                                onMouseOut={(e) => {
-                                  e.currentTarget.style.transform = 'scale(1)';
-                                }}
-                              >
-                                <img
-                                  src={decodedUrl}
-                                  alt={`${category.displayName} ${index + 1}`}
-                                  style={{
-                                    width: '100%',
-                                    height: '100%',
-                                    objectFit: 'cover'
-                                  }}
-                                  onError={handleImageError}
-                                  onLoad={handleImageLoad}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {/* 스와이프 힌트 */}
-                      {category.styleImages.length > 1 && (
-                        <div style={{
-                          textAlign: 'center',
-                          marginTop: '8px',
-                          fontSize: '10px',
-                          color: '#9ca3af',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '4px'
-                        }}>
-                          <span>{category.styleImages.length}개 스타일</span>
-                          <span style={{ fontSize: '12px' }}>←→</span>
-                        </div>
-                      )}
-                    </div>
+                    <AutoLoopImageStrip images={category.styleImages as string[]} />
                   </div>
                 ) : (
                   <div style={{ marginBottom: '16px' }}>
@@ -472,7 +451,9 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
                   textAlign: 'center',
                   color: selectedCategories.includes(category.styleCategoryId)
                     ? '#1d4ed8'
-                    : '#1f2937'
+                    : '#fffbeb',
+                    fontFamily: 'ReperipointOblique',
+                    
                 }}>
                   {category.displayName}
                 </h3>
@@ -484,10 +465,13 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
                     marginBottom: '12px',
                     color: selectedCategories.includes(category.styleCategoryId)
                       ? '#2563eb'
-                      : '#6b7280',
+                      : '#fffbeb',
+                      opacity: '0.8',
                     fontWeight: selectedCategories.includes(category.styleCategoryId)
                       ? '500'
-                      : '400'
+                      : '400',
+                      fontFamily: 'ReperipointOblique',
+                      
                   }}>
                     {category.description}
                   </p>
@@ -522,12 +506,12 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
         }}>
           <div style={{ marginBottom: '24px' }}>
             <p style={{
-              fontSize: '14px',
-              color: '#6b7280'
+              fontSize: '20px',
+              color: '#fffbeb'
             }}>
               선택된 스타일: <span style={{
                 fontWeight: '600',
-                color: '#2563eb'
+                color: '#fffbeb',
               }}>{selectedCategories.length}개</span>
             </p>
           </div>
@@ -549,19 +533,22 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
                 fontSize: '16px',
                 border: 'none',
                 cursor: selectedCategories.length === 0 || submitting ? 'not-allowed' : 'pointer',
-                backgroundColor: selectedCategories.length === 0 || submitting ? '#d1d5db' : '#2563eb',
-                color: selectedCategories.length === 0 || submitting ? '#9ca3af' : 'white',
+                backgroundColor: '#fffbeb' ,
+                color: '#023534' ,
                 transition: 'background-color 0.2s'
               }}
               onMouseOver={(e) => {
-                if (selectedCategories.length > 0 && !submitting) {
-                  (e.target as HTMLElement).style.backgroundColor = '#1d4ed8';
-                }
+              
+                  (e.target as HTMLElement).style.backgroundColor = '#023534';
+                  (e.target as HTMLElement).style.color = '#fffbeb';
+                  (e.target as HTMLElement).style.border = '2px solid #fffbeb';
+                
               }}
               onMouseOut={(e) => {
-                if (selectedCategories.length > 0 && !submitting) {
-                  (e.target as HTMLElement).style.backgroundColor = '#2563eb';
-                }
+               
+                  (e.target as HTMLElement).style.backgroundColor = '#fffbeb';
+                  (e.target as HTMLElement).style.color = '#023534';
+                
               }}
             >
               {submitting ? (
@@ -593,8 +580,8 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
                 style={{
                   width: '100%',
                   padding: '16px',
-                  color: '#6b7280',
-                  border: '1px solid #d1d5db',
+                  color: '#fffbeb',
+                  border: '2px solid #fffbeb',
                   borderRadius: '8px',
                   backgroundColor: 'transparent',
                   fontSize: '14px',
@@ -602,10 +589,13 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
                   transition: 'background-color 0.2s'
                 }}
                 onMouseOver={(e) => {
-                  (e.target as HTMLElement).style.backgroundColor = '#f9fafb';
+                  (e.target as HTMLElement).style.backgroundColor = '#fffbeb';
+                  (e.target as HTMLElement).style.color = '#023534';
+                  
                 }}
                 onMouseOut={(e) => {
                   (e.target as HTMLElement).style.backgroundColor = 'transparent';
+                  (e.target as HTMLElement).style.color = '#fffbeb';
                 }}
               >
                 나중에 설정하기
@@ -632,8 +622,9 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
           }
         }
       `}</style>
+      </div>
     </div>
   );
 };
 
-export default StyleCategorySelector;
+export default StyleCategorySelector;1

@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useState, useMemo} from 'react';
 import { useNavigate } from 'react-router-dom';
 import OQ_Logo from '../assets/logos/OQ_Logo_white.png';
 import LoginImage from '../assets/source/로그인이미지.png';
@@ -49,27 +49,30 @@ const styles = `
     .login-container {
       flex-direction: column;
       background-color: #023534;
+      min-height: 100vh;
     }
 
     .login-form-section {
       width: 100%;
       order: 2;
-      padding: 120px 20px 40px;
+      padding: 100px 20px 36px;
       height: auto;
-      min-height: calc(100vh - 250px);
+      min-height: calc(100vh - 50vh);
     }
 
     .login-image-section {
       width: 100%;
-      height: 250px;
+      height: 50vh;
+      min-height: 280px;
       order: 1;
       margin: 0;
+      background-position: top center;
     }
 
     .mobile-back-button {
       position: absolute;
-      top: 20px;
-      left: 20px;
+      top: 16px;
+      left: 16px;
       z-index: 10;
     }
   }
@@ -77,10 +80,14 @@ const styles = `
 
 // Add styles to document head
 if (typeof document !== 'undefined') {
-  const styleSheet = document.createElement("style");
-  styleSheet.type = "text/css";
-  styleSheet.innerText = styles;
-  document.head.appendChild(styleSheet);
+  const existing = document.getElementById('login-responsive-styles');
+  if (!existing) {
+    const styleSheet = document.createElement("style");
+    styleSheet.type = "text/css";
+    styleSheet.id = 'login-responsive-styles';
+    styleSheet.innerText = styles;
+    document.head.appendChild(styleSheet);
+  }
 }
 
 const LogInPage = () => {
@@ -95,6 +102,16 @@ const LogInPage = () => {
   const BASE_URL = import.meta.env.VITE_API_BASE_URL;
   const navigate = useNavigate();
 
+  useEffect(() => {
+    const handleResize = () => {
+      if (typeof window !== 'undefined') {
+        setIsMobile(window.innerWidth <= 768);
+      }
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize, { passive: true });
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   useEffect(() => {
     const savedLoginId = localStorage.getItem('rememberedLoginId');
@@ -211,6 +228,155 @@ const LogInPage = () => {
     }
   };
 
+  const backButtonStyle = useMemo(() => ({
+    position: 'absolute' as const,
+    top: isMobile ? '20px' : '30px',
+    left: isMobile ? '20px' : '30px',
+    width: isMobile ? '36px' : '40px',
+    height: isMobile ? '36px' : '40px',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    border: '1px solid rgba(255, 255, 255, 0.2)',
+    borderRadius: '8px',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    transition: 'all 0.2s',
+    color: '#ffffff',
+    fontSize: isMobile ? '18px' : '20px'
+  }), [isMobile]);
+
+  const logoWrapperStyle = useMemo(() => ({
+    width: isMobile ? '200px' : '280px',
+    height: isMobile ? '80px' : '100px',
+    margin: isMobile ? '0 auto 28px' : '0 auto 35px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: '20px',
+    backdropFilter: 'blur(10px)',
+    boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)'
+  }), [isMobile]);
+
+  const logoImageStyle = useMemo(() => ({
+    width: isMobile ? '200px' : '300px',
+    height: 'auto'
+  }), [isMobile]);
+
+  const taglineStyle = useMemo(() => ({
+    color: 'rgba(255, 255, 255, 0.7)',
+    fontSize: isMobile ? '12px' : '16px',
+    margin: 0,
+    fontWeight: '400',
+    letterSpacing: '0.3px'
+  }), [isMobile]);
+
+  const formWrapperStyle = useMemo(() => ({
+    display: 'flex',
+    flexDirection: 'column' as const,
+    gap: isMobile ? '8px' : '20px',
+    width: '100%',
+    maxWidth: isMobile ? '230px' : '360px'
+  }), [isMobile]);
+
+  const inputStyle = useMemo(() => ({
+    width: '100%',
+    padding: isMobile ? '8px 10px' : '14px 18px',
+    border: '2px solid #e5e7eb',
+    borderRadius: '6px',
+    fontSize: isMobile ? '10px' : '15px',
+    backgroundColor: '#ffffff',
+    outline: 'none',
+    transition: 'border-color 0.2s, box-shadow 0.2s'
+  }), [isMobile]);
+
+  const errorBoxStyle = useMemo(() => ({
+    padding: isMobile ? '8px' : '12px',
+    backgroundColor: '#fef2f2',
+    border: '1px solid #fecaca',
+    borderRadius: '8px',
+    color: '#dc2626',
+    fontSize: isMobile ? '10px' : '14px',
+    textAlign: 'center' as const
+  }), [isMobile]);
+
+  const submitButtonStyle = useMemo(() => ({
+    width: '100%',
+    padding: isMobile ? '8px' : '16px',
+    backgroundColor: 'rgba(16, 185, 129, 0.5)',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: '8px',
+    fontSize: isMobile ? '10px' : '16px',
+    fontWeight: '600',
+    cursor: 'pointer',
+    transition: 'background-color 0.2s, transform 0.2s, box-shadow 0.2s',
+    boxShadow: '0 4px 14px rgba(16, 185, 129, 0.3)',
+    backdropFilter: 'blur(10px)'
+  }), [isMobile]);
+
+  const checkboxLabelStyle = useMemo(() => ({
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    cursor: 'pointer',
+    fontSize: isMobile ? '10px' : '14px'
+  }), [isMobile]);
+
+  const checkboxStyle = useMemo(() => ({
+    width: isMobile ? '14px' : '20px',
+    height: isMobile ? '14px' : '20px',
+    borderRadius: '3px',
+    cursor: 'pointer',
+    appearance: 'none' as const,
+    border: '2px solid #ffffff'
+  }), [isMobile]);
+
+  const bottomLinksContainerStyle = useMemo(() => ({
+    marginTop: isMobile ? '25px' : '60px',
+    marginRight: isMobile ? '10px' : '40px',
+    textAlign: 'center' as const,
+    display: 'flex',
+    flexDirection: 'column' as const,
+    gap: isMobile ? '6px' : '16px',
+    width: '100%',
+    maxWidth: isMobile ? '320px' : '400px'
+  }), [isMobile]);
+
+  const bottomLinkRowStyle = useMemo(() => ({
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    
+    gap: isMobile ? '20px' : '24px',
+    fontSize: isMobile ? '10px' : '14px'
+  }), [isMobile]);
+
+  const bottomLinkStyle = useMemo(() => ({
+    color: '#d1d5db',
+    backgroundColor: 'transparent',
+    border: 'none',
+    cursor: 'pointer',
+    transition: 'color 0.2s',
+    fontSize: isMobile ? '12px' : '14px'
+  }), [isMobile]);
+
+  const signUpTextStyle = useMemo(() => ({
+    color: '#d1d5db',
+    fontSize: isMobile ? '12px' : '14px'
+  }), [isMobile]);
+
+  const signUpButtonStyle = useMemo(() => ({
+    color: '#10b981',
+    fontWeight: '600',
+    backgroundColor: 'transparent',
+    border: 'none',
+    cursor: 'pointer',
+    textDecoration: 'none',
+    transition: 'text-decoration 0.2s',
+    fontSize: isMobile ? '12px' : '14px'
+  }), [isMobile]);
+
   return (
     <div className="login-container">
       {/* 왼쪽 로그인 섹션 */}
@@ -219,23 +385,7 @@ const LogInPage = () => {
         <button
           onClick={() => navigate('/')}
           className="mobile-back-button"
-          style={{
-            position: 'absolute',
-            top: '30px',
-            left: '30px',
-            width: '40px',
-            height: '40px',
-            backgroundColor: 'rgba(255, 255, 255, 0.1)',
-            border: '1px solid rgba(255, 255, 255, 0.2)',
-            borderRadius: '8px',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            transition: 'all 0.2s',
-            color: '#ffffff',
-            fontSize: '20px'
-          }}
+          style={backButtonStyle}
           onMouseOver={(e) => {
             (e.target as HTMLElement).style.backgroundColor = 'rgba(255, 255, 255, 0.2)';
             (e.target as HTMLElement).style.borderColor = 'rgba(255, 255, 255, 0.3)';
@@ -249,36 +399,18 @@ const LogInPage = () => {
         </button>
 
         {/* 로고 영역 */}
-        <div style={{ textAlign: 'center', marginBottom: '50px' }}>
-          <div style={{
-            width: '280px',
-            height: '100px',
-            margin: '0 auto 35px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-//             background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%)',
-            borderRadius: '20px',
-//             border: '1px solid rgba(255, 255, 255, 0.1)',
-            backdropFilter: 'blur(10px)',
-            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)'
-          }}>
-            <img src={OQ_Logo} alt="OQ Logo" style={{ width: '300px', height: 'auto' }} />
+        <div style={{ textAlign: 'center', marginBottom: isMobile ? '36px' : '50px' }}>
+          <div style={logoWrapperStyle}>
+            <img src={OQ_Logo} alt="OQ Logo" style={logoImageStyle} />
           </div>
 
-          <p style={{
-            color: 'rgba(255, 255, 255, 0.7)',
-            fontSize: '16px',
-            margin: 0,
-            fontWeight: '400',
-            letterSpacing: '0.3px'
-          }}>
+          <p style={taglineStyle}>
             오늘의 큐레이션을 만나보세요
           </p>
         </div>
 
         {/* 로그인 폼 */}
-        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', maxWidth: '360px' }}>
+        <form onSubmit={handleLogin} style={formWrapperStyle}>
           <div>
             <input
               id="id"
@@ -350,35 +482,14 @@ const LogInPage = () => {
 
           {/* 로그인 에러 메시지 */}
           {loginError && (
-            <div style={{
-              padding: '12px',
-              backgroundColor: '#fef2f2',
-              border: '1px solid #fecaca',
-              borderRadius: '8px',
-              color: '#dc2626',
-              fontSize: '14px',
-              textAlign: 'center'
-            }}>
+            <div style={errorBoxStyle}>
               {loginError}
             </div>
           )}
 
           <button
             type="submit"
-            style={{
-              width: '100%',
-              padding: '16px',
-              backgroundColor: 'rgba(16, 185, 129, 0.5)',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '8px',
-              fontSize: '16px',
-              fontWeight: '600',
-              cursor: 'pointer',
-              transition: 'background-color 0.2s, transform 0.2s, box-shadow 0.2s',
-              boxShadow: '0 4px 14px rgba(16, 185, 129, 0.3)',
-              backdropFilter: 'blur(10px)'
-            }}
+            style={submitButtonStyle}
             onMouseOver={(e) => {
               (e.target as HTMLElement).style.backgroundColor = 'rgba(5, 150, 105, 0.5)';
               (e.target as HTMLElement).style.transform = 'translateY(-2px)';
@@ -398,80 +509,39 @@ const LogInPage = () => {
               justifyContent: 'space-between',
               alignItems: 'center'
             }}>
-              <label style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                cursor: 'pointer'
-              }}>
+              <label style={checkboxLabelStyle}>
                 <input
                   type="checkbox"
                   checked={rememberLoginId}
                   onChange={(e) => setRememberLoginId(e.target.checked)}
                   style={{
-                    width: '20px',
-                    height: '20px',
-                    borderRadius: '4px',
-                    cursor: 'pointer',
-                    appearance: 'none',
-                    border: '2px solid #ffffff',
+                    ...checkboxStyle,
                     backgroundColor: rememberLoginId ? '#ffffff' : '#023534'
                   }}
                 />
-                <span style={{ fontSize: '14px', color: '#ffffff' }}>아이디 저장</span>
+                <span style={{ fontSize: isMobile ? '13px' : '14px', color: '#ffffff' }}>아이디 저장</span>
               </label>
-              <label style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                cursor: 'pointer'
-              }}>
+              <label style={checkboxLabelStyle}>
                 <input
                   type="checkbox"
                   checked={autoLogin}
                   onChange={(e) => setAutoLogin(e.target.checked)}
                   style={{
-                    width: '20px',
-                    height: '20px',
-                    borderRadius: '4px',
-                    cursor: 'pointer',
-                    appearance: 'none',
-                    border: '2px solid #ffffff',
+                    ...checkboxStyle,
                     backgroundColor: autoLogin ? '#ffffff' : '#023534'
                   }}
                 />
-                <span style={{ fontSize: '14px', color: '#ffffff' }}>자동 로그인</span>
+                <span style={{ fontSize: isMobile ? '13px' : '14px', color: '#ffffff' }}>자동 로그인</span>
               </label>
             </div>
         </form>
 
         {/* 하단 링크들 */}
-        <div style={{
-          marginTop: '60px',
-          textAlign: 'center',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-          width: '100%',
-          maxWidth: '400px'
-        }}>
-          <div style={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            gap: '24px',
-            fontSize: '14px'
-          }}>
+        <div style={bottomLinksContainerStyle}>
+          <div style={bottomLinkRowStyle}>
             <button
               onClick={() => navigate('/reset-password')}
-              style={{
-                color: '#d1d5db',
-                backgroundColor: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                transition: 'color 0.2s',
-                fontSize: '14px'
-              }}
+              style={bottomLinkStyle}
               onMouseOver={(e) => (e.target as HTMLElement).style.color = '#10b981'}
               onMouseOut={(e) => (e.target as HTMLElement).style.color = '#d1d5db'}
             >
@@ -480,14 +550,7 @@ const LogInPage = () => {
             <span style={{ color: '#d1d5db' }}>|</span>
             <button
               onClick={() => navigate('/find-id')}
-              style={{
-                color: '#d1d5db',
-                backgroundColor: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                transition: 'color 0.2s',
-                fontSize: '14px'
-              }}
+              style={bottomLinkStyle}
               onMouseOver={(e) => (e.target as HTMLElement).style.color = '#10b981'}
               onMouseOut={(e) => (e.target as HTMLElement).style.color = '#d1d5db'}
             >
@@ -495,21 +558,12 @@ const LogInPage = () => {
             </button>
           </div>
           <div>
-            <span style={{ color: '#d1d5db', fontSize: '14px' }}>
+            <span style={signUpTextStyle}>
               Don't you have an account?{' '}
             </span>
             <button
               onClick={() => navigate('/signup')}
-              style={{
-                color: '#10b981',
-                fontWeight: '600',
-                backgroundColor: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                textDecoration: 'none',
-                transition: 'text-decoration 0.2s',
-                fontSize: '14px'
-              }}
+              style={signUpButtonStyle}
               onMouseOver={(e) => (e.target as HTMLElement).style.textDecoration = 'underline'}
               onMouseOut={(e) => (e.target as HTMLElement).style.textDecoration = 'none'}
             >

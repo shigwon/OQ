@@ -44,7 +44,7 @@ export interface StyleCategory {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
-  styleImages?: StyleImage[];
+  styleImages?: StyleImage[] | string[];
 }
 
 export interface UserStylePreference {
