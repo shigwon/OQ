@@ -4,34 +4,16 @@ import base64
 import findspark
 import json
 
-# 2. Spark를 사용하기 전에 초기화합니다.
 findspark.init()
 
-# 💡 jsonify 대신 Response 객체를 직접 사용합니다.
 from flask import Flask, request, Response
-from pyspark.sql import SparkSession
 from find_clothes import find_outfit_set
 
 # 3. Flask 애플리케이션을 초기화합니다.
 app = Flask(__name__)
 
-# 4. Spark 세션을 담을 전역 변수와 이미지 기본 경로를 설정합니다.
-spark_session = None
+# 4. 이미지 기본 경로를 설정합니다.
 IMAGE_DIR = "/home/ubuntu/dataset/image"
-
-def get_spark_session():
-    """
-    Spark 세션을 가져오는 함수 (지연 초기화).
-    """
-    global spark_session
-    if spark_session is None:
-        print("Initializing Spark Session for the first time...")
-        spark_session = SparkSession.builder \
-            .appName("ClothingAPI_SparkSession_Gunicorn") \
-            .config("driver.memory", "512m") \
-            .getOrCreate()
-        print("Spark Session Initialized.")
-    return spark_session
 
 def encode_image_to_base64(criteria, hdfs_path):
     """
@@ -63,8 +45,7 @@ def encode_image_to_base64(criteria, hdfs_path):
 @app.route('/find-outfits', methods=['POST'])
 def find_outfits_api():
     """
-    JSON 요청을 받아 여러 옷 세트를 검색하고,
-    각 세트의 파일명과 base64 인코딩된 이미지를 JSON으로 반환합니다.
+    JSON 요청을 받아 여러 옷 세트를 검색하고, 각 세트의 파일명과 base64 인코딩된 이미지를 JSON으로 반환합니다.
     """
     try:
         request_data = request.get_json()
@@ -79,8 +60,6 @@ def find_outfits_api():
     outfit_sets_requests = request_data['outfit-sets']
 
     try:
-        spark = get_spark_session()
-
         for outfit_set in outfit_sets_requests:
             set_index = outfit_set.get('set-index')
             top_criteria = outfit_set.get('top')
@@ -90,7 +69,6 @@ def find_outfits_api():
                 continue
 
             found_paths = find_outfit_set(
-                spark=spark,
                 top_criteria=top_criteria,
                 bottom_criteria=bottom_criteria
             )
@@ -117,17 +95,10 @@ def find_outfits_api():
                 "top": top_data,
                 "bottom": bottom_data
             }
-
-            if "error" in found_paths and "상의" in found_paths.get("error", "") and "하의" in found_paths.get("error", ""):
-                ordered_set_result = {"set-index": set_index, "error": found_paths["error"]}
-
             results.append(ordered_set_result)
 
-        # jsonify 대신 Response와 json.dumps를 사용합니다.
         final_payload = {"outfit-sets-results": results}
-        # sort_keys=False를 명시하여 딕셔너리 생성 순서를 보장합니다.
-        json_string = json.dumps(final_payload, ensure_ascii=False, indent=None)
-
+        json_string = json.dumps(final_payload, ensure_ascii=False, indent=2)
         return Response(json_string, mimetype='application/json')
 
     except Exception as e:
@@ -136,4 +107,4 @@ def find_outfits_api():
         return Response(error_payload, status=500, mimetype='application/json')
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True, use_reloader=False)
+    app.run(host='0.0.0.0', port=5000)
