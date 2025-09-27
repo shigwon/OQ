@@ -12,6 +12,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
@@ -43,10 +45,8 @@ public class UserCloset {
     @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private User user;
 
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    @JoinColumn(name = "category_id")
-    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
-    private List<Category> closetCategory;
+    @Column(name = "category_name")
+    private String categoryName;
 
     @Column(name = "item_name")
     private String itemName;
@@ -100,8 +100,8 @@ public class UserCloset {
     private LocalDateTime updatedAt = LocalDateTime.now();
 
     public void updateFrom(UserClosetUpdateRequestDto source) {
-        if (source.getClosetCategory() != null) {
-            this.closetCategory = source.getClosetCategory();
+        if (source.getCategoryName() != null) {
+            this.categoryName = source.getCategoryName();
         }
         if (source.getItemName() != null) {
             this.itemName = source.getItemName();

@@ -158,11 +158,22 @@ const MainPage = () => {
 
     // userClosetItems가 변경될 때마다 추천 세트 업데이트
     useEffect(() => {
-        if (userClosetItems.length > 0) {
+        if (userClosetItems.length >= 0) { // >= 0으로 변경하여 빈 배열도 처리
             console.log('👆 userClosetItems 변경됨, fetchRecommendedSets 호출');
             fetchRecommendedSets();
         }
     }, [userClosetItems]);
+
+    // 페이지가 다시 포커스될 때 데이터 새로고침
+    useEffect(() => {
+        const handleFocus = () => {
+            console.log('🔄 페이지 포커스, 옷장 데이터 새로고침');
+            fetchUserClosetItems();
+        };
+
+        window.addEventListener('focus', handleFocus);
+        return () => window.removeEventListener('focus', handleFocus);
+    }, []);
 
     // 사용자 옷장 아이템 조회
     const fetchUserClosetItems = async (categoryId?: number) => {
@@ -307,14 +318,43 @@ const MainPage = () => {
 
         // 세트별로 RecommendedSet 생성
         setsMap.forEach((setItems, setId) => {
-            const topItem = setItems.find(item =>
-                item.closetCategory.some(cat => cat.categoryName === '상의')
-            );
-            const bottomItem = setItems.find(item =>
-                item.closetCategory.some(cat => cat.categoryName === '하의' || cat.categoryName === '스커트')
-            );
+            // 카테고리가 비어있는 경우 notes나 itemName으로 판단
+            const topItem = setItems.find(item => {
+                // 1차: closetCategory로 판단
+                if (item.closetCategory && item.closetCategory.length > 0) {
+                    return item.closetCategory.some(cat => cat.categoryName === '상의');
+                }
+                // 2차: notes에서 "상의" 키워드 찾기
+                if (item.notes && item.notes.includes('상의')) {
+                    return true;
+                }
+                // 3차: itemName에서 "top", "shirt" 등 키워드 찾기
+                if (item.itemName && (item.itemName.includes('top') || item.itemName.includes('shirt'))) {
+                    return true;
+                }
+                return false;
+            });
+
+            const bottomItem = setItems.find(item => {
+                // 1차: closetCategory로 판단
+                if (item.closetCategory && item.closetCategory.length > 0) {
+                    return item.closetCategory.some(cat => cat.categoryName === '하의' || cat.categoryName === '스커트');
+                }
+                // 2차: notes에서 "하의" 키워드 찾기
+                if (item.notes && item.notes.includes('하의')) {
+                    return true;
+                }
+                // 3차: itemName에서 "bottom", "pants" 등 키워드 찾기
+                if (item.itemName && (item.itemName.includes('bottom') || item.itemName.includes('pants'))) {
+                    return true;
+                }
+                return false;
+            });
 
             if (topItem && bottomItem) {
+                console.log(`하의 아이템 확인: ${bottomItem.itemName}`);
+                console.log(`하의 이미지 URL: ${bottomItem.itemImageUrl}`);
+
                 recommendedSets.push({
                     id: setId,
                     setName: topItem.setName || `${topItem.itemName} × ${bottomItem.itemName}`,
@@ -377,12 +417,37 @@ const MainPage = () => {
         });
 
         // 개별 아이템들도 처리 (기존 로직)
-        const tops = individualItems.filter(item =>
-            item.closetCategory.some(cat => cat.categoryName === '상의')
-        );
-        const bottoms = individualItems.filter(item =>
-            item.closetCategory.some(cat => cat.categoryName === '하의')
-        );
+        const tops = individualItems.filter(item => {
+            // 1차: closetCategory로 판단
+            if (item.closetCategory && item.closetCategory.length > 0) {
+                return item.closetCategory.some(cat => cat.categoryName === '상의');
+            }
+            // 2차: notes에서 "상의" 키워드 찾기
+            if (item.notes && item.notes.includes('상의')) {
+                return true;
+            }
+            // 3차: itemName에서 "top", "shirt" 등 키워드 찾기
+            if (item.itemName && (item.itemName.includes('top') || item.itemName.includes('shirt'))) {
+                return true;
+            }
+            return false;
+        });
+
+        const bottoms = individualItems.filter(item => {
+            // 1차: closetCategory로 판단
+            if (item.closetCategory && item.closetCategory.length > 0) {
+                return item.closetCategory.some(cat => cat.categoryName === '하의' || cat.categoryName === '스커트');
+            }
+            // 2차: notes에서 "하의" 키워드 찾기
+            if (item.notes && item.notes.includes('하의')) {
+                return true;
+            }
+            // 3차: itemName에서 "bottom", "pants" 등 키워드 찾기
+            if (item.itemName && (item.itemName.includes('bottom') || item.itemName.includes('pants'))) {
+                return true;
+            }
+            return false;
+        });
 
         // 상의와 하의를 페어링하여 세트 생성
         const maxPairs = Math.min(tops.length, bottoms.length);
@@ -414,134 +479,6 @@ const MainPage = () => {
     };
 
     const fetchRecommendedSets = async () => {
-        const mockSets: RecommendedSet[] = [
-            {
-                id: 1,
-                setName: '캐주얼 데일리 룩',
-                top: {
-                    id: 1,
-                    name: '카라 맨투맨',
-                    imageUrl: top1,
-                    category: 'top',
-                },
-                bottom: {
-                    id: 2,
-                    name: '네이비 와이드 진',
-                    imageUrl: bot1,
-                    category: 'bottom',
-                },
-                style: 'CASUAL',
-                fittedImageUrl: result1,
-            },
-            {
-                id: 2,
-                setName: '모던 오피스 룩',
-                top: {
-                    id: 3,
-                    name: '블랙 블레이저',
-                    imageUrl: top1, // 임시로 같은 이미지 사용
-                    category: 'top',
-                },
-                bottom: {
-                    id: 4,
-                    name: '차콜 슬랙스',
-                    imageUrl: bot1, // 임시로 같은 이미지 사용
-                    category: 'bottom',
-                },
-                style: 'FORMAL',
-                fittedImageUrl: result1, // 임시로 같은 이미지 사용
-            },
-            {
-                id: 3,
-                setName: '스트릿 패션 룩',
-                top: {
-                    id: 5,
-                    name: '오버사이즈 후디',
-                    imageUrl: top1, // 임시로 같은 이미지 사용
-                    category: 'top',
-                },
-                bottom: {
-                    id: 6,
-                    name: '카고 팬츠',
-                    imageUrl: bot1, // 임시로 같은 이미지 사용
-                    category: 'bottom',
-                },
-                style: 'STREET',
-                fittedImageUrl: result1, // 임시로 같은 이미지 사용
-            },
-            {
-                id: 4,
-                setName: '로맨틱 데이트 룩',
-                top: {
-                    id: 7,
-                    name: '화이트 블라우스',
-                    imageUrl: top1, // 임시로 같은 이미지 사용
-                    category: 'top',
-                },
-                bottom: {
-                    id: 8,
-                    name: '미디 스커트',
-                    imageUrl: bot1, // 임시로 같은 이미지 사용
-                    category: 'bottom',
-                },
-                style: 'ROMANTIC',
-                fittedImageUrl: result1, // 임시로 같은 이미지 사용
-            },
-            {
-                id: 5,
-                setName: '스포티 캐주얼 룩',
-                top: {
-                    id: 9,
-                    name: '트랙 재킷',
-                    imageUrl: top1, // 임시로 같은 이미지 사용
-                    category: 'top',
-                },
-                bottom: {
-                    id: 10,
-                    name: '조거 팬츠',
-                    imageUrl: bot1, // 임시로 같은 이미지 사용
-                    category: 'bottom',
-                },
-                style: 'SPORTY',
-                fittedImageUrl: result1, // 임시로 같은 이미지 사용
-            },
-            {
-                id: 6,
-                setName: '빈티지 레트로 룩',
-                top: {
-                    id: 11,
-                    name: '데님 셔츠',
-                    imageUrl: top1, // 임시로 같은 이미지 사용
-                    category: 'top',
-                },
-                bottom: {
-                    id: 12,
-                    name: '하이웨이스트 진',
-                    imageUrl: bot1, // 임시로 같은 이미지 사용
-                    category: 'bottom',
-                },
-                style: 'VINTAGE',
-                fittedImageUrl: result1, // 임시로 같은 이미지 사용
-            },
-            {
-                id: 7,
-                setName: '미니멀 모던 룩',
-                top: {
-                    id: 13,
-                    name: '베이직 티셔츠',
-                    imageUrl: top1, // 임시로 같은 이미지 사용
-                    category: 'top',
-                },
-                bottom: {
-                    id: 14,
-                    name: '스트레이트 팬츠',
-                    imageUrl: bot1, // 임시로 같은 이미지 사용
-                    category: 'bottom',
-                },
-                style: 'MINIMAL',
-                fittedImageUrl: result1, // 임시로 같은 이미지 사용
-            }
-        ];
         // 입어본 사진이 있는 옷장 아이템들로 추천 세트 생성
         const setsFromCloset = convertClosetItemsToRecommendedSets(userClosetItems);
 
@@ -550,14 +487,32 @@ const MainPage = () => {
         console.log('입어본 사진이 있는 아이템:', userClosetItems.filter(item => item.tryOnImageUrl).length);
         console.log('생성된 추천 세트:', setsFromCloset);
 
-        if (setsFromCloset.length > 0) {
-            console.log('✅ 옷장 아이템으로 추천 세트 설정');
-            setRecommendedSets(setsFromCloset);
-        } else {
-            console.log('⚠️ 입어본 사진이 없어서 mock 데이터 사용');
-            // 입어본 사진이 없으면 기본 mock 데이터 표시
-            setRecommendedSets(mockSets);
-        }
+        // 생성된 세트의 상세 정보 로그 및 이미지 접근 테스트
+        setsFromCloset.forEach(async (set, index) => {
+            console.log(`=== 세트 ${index + 1}: ${set.setName} ===`);
+            console.log('상의 이미지:', set.top.imageUrl);
+            console.log('하의 이미지:', set.bottom.imageUrl);
+            console.log('입어본 사진:', set.fittedImageUrl);
+
+            // S3 이미지 접근 테스트
+            try {
+                const testResponse = await fetch(set.top.imageUrl, { method: 'HEAD' });
+                console.log(`상의 이미지 접근 테스트 (${set.top.imageUrl}):`, testResponse.status);
+            } catch (error) {
+                console.error(`상의 이미지 접근 실패:`, error);
+            }
+
+            try {
+                const testResponse = await fetch(set.bottom.imageUrl, { method: 'HEAD' });
+                console.log(`하의 이미지 접근 테스트 (${set.bottom.imageUrl}):`, testResponse.status);
+            } catch (error) {
+                console.error(`하의 이미지 접근 실패:`, error);
+            }
+        });
+
+        // 항상 실제 옷장 아이템만 표시
+        console.log('✅ 실제 옷장 아이템으로 추천 세트 설정');
+        setRecommendedSets(setsFromCloset);
     };
 
     const checkStylePreferenceStatus = async () => {
@@ -1283,7 +1238,7 @@ const MainPage = () => {
                                 grabCursor={true}
                                 centeredSlides={true}
                                 slidesPerView={2}
-                                loop={true}
+                                loop={recommendedSets.length > 1}
                                 coverflowEffect={{
                                     rotate: 50,
                                     stretch: -60,
@@ -1293,7 +1248,7 @@ const MainPage = () => {
                                 }}
                                 pagination={{
                                     clickable: true,
-                                    
+
                                 }}
                                 navigation={false}
                                 modules={[EffectCoverflow, Pagination]}
@@ -1303,7 +1258,75 @@ const MainPage = () => {
                                     width: '100%'
                                 }}
                             >
-                                {recommendedSets.map((set) => (
+                                {recommendedSets.length === 0 ? (
+                                    // 옷장이 비어있을 때 + 버튼 슬라이드
+                                    <SwiperSlide key="add-clothes">
+                                        <div
+                                            style={{
+                                                width: '100%',
+                                                backgroundColor: '#023534',
+                                                borderRadius: '12px',
+                                                padding: '16px',
+                                                border: '2px dashed #fffbeb',
+                                                transition: 'all 0.3s',
+                                                cursor: 'pointer',
+                                                boxShadow: '16px 16px 16px rgba(0, 0, 0, 0.1)',
+                                                height: '100%',
+                                                minHeight: '380px',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                textAlign: 'center'
+                                            }}
+                                            onClick={() => navigate('/chat')}
+                                            onMouseOver={(e) => {
+                                                e.currentTarget.style.backgroundColor = '#1a5f5f';
+                                                e.currentTarget.style.borderColor = '#fbbf24';
+                                                e.currentTarget.style.transform = 'scale(1.02)';
+                                            }}
+                                            onMouseOut={(e) => {
+                                                e.currentTarget.style.backgroundColor = '#023534';
+                                                e.currentTarget.style.borderColor = '#fffbeb';
+                                                e.currentTarget.style.transform = 'scale(1)';
+                                            }}
+                                        >
+                                            <div style={{
+                                                width: '80px',
+                                                height: '80px',
+                                                backgroundColor: '#fffbeb',
+                                                borderRadius: '50%',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                marginBottom: '20px',
+                                                fontSize: '40px',
+                                                color: '#023534',
+                                                fontWeight: 'bold',
+                                                boxShadow: '0 4px 12px rgba(255, 251, 235, 0.3)'
+                                            }}>
+                                                +
+                                            </div>
+                                            <h4 style={{
+                                                fontSize: '16px',
+                                                fontWeight: '600',
+                                                color: '#fffbeb',
+                                                margin: '0 0 8px 0'
+                                            }}>새로운 스타일 추가</h4>
+                                            <p style={{
+                                                fontSize: '14px',
+                                                color: '#fffbeb',
+                                                opacity: '0.7',
+                                                margin: 0,
+                                                lineHeight: '1.5'
+                                            }}>
+                                                AI와 대화하며<br />
+                                                옷장을 채워보세요
+                                            </p>
+                                        </div>
+                                    </SwiperSlide>
+                                ) : (
+                                    recommendedSets.map((set) => (
                                     <SwiperSlide key={`style-${set.id} `}>
                                         <div
                                         style={{
@@ -1353,7 +1376,7 @@ const MainPage = () => {
                                             }}>{set.style}</span>
                                         </div>
 
-                                        {/* 상의/하의 이미지 */}
+                                        {/* 상의/하의 이미지 - 좌우 배치 */}
                                         <div style={{
                                             display: 'flex',
                                             gap: '12px',
@@ -1380,10 +1403,9 @@ const MainPage = () => {
                                             >
                                                 <div style={{
                                                     width: '100%',
-                                                    height: '220px',
+                                                    height: '180px',
                                                     borderRadius: '8px',
                                                     overflow: 'hidden',
-                                                    marginBottom: '6px',
                                                     border: '2px solid #fffbeb',
                                                     backgroundColor: '#dcdcdc',
                                                     position: 'relative'
@@ -1391,10 +1413,35 @@ const MainPage = () => {
                                                     <img
                                                         src={set.top.imageUrl}
                                                         alt="상의 이미지"
+                                                        crossOrigin="anonymous"
                                                         style={{
                                                             width: '100%',
                                                             height: '100%',
                                                             objectFit: 'cover'
+                                                        }}
+                                                        onLoad={() => {
+                                                            console.log('상의 이미지 로드 성공:', set.top.imageUrl);
+                                                        }}
+                                                        onError={(e) => {
+                                                            console.error('상의 이미지 로드 실패:', set.top.imageUrl);
+                                                            console.error('에러 상세:', e);
+                                                            // 에러 표시 div로 교체
+                                                            const errorDiv = document.createElement('div');
+                                                            errorDiv.style.width = '100%';
+                                                            errorDiv.style.height = '100%';
+                                                            errorDiv.style.backgroundColor = '#f8f9fa';
+                                                            errorDiv.style.border = '2px dashed #dee2e6';
+                                                            errorDiv.style.display = 'flex';
+                                                            errorDiv.style.alignItems = 'center';
+                                                            errorDiv.style.justifyContent = 'center';
+                                                            errorDiv.style.color = '#6c757d';
+                                                            errorDiv.style.fontSize = '12px';
+                                                            errorDiv.textContent = '이미지 로드 실패';
+
+                                                            const parent = (e.target as HTMLImageElement).parentNode;
+                                                            if (parent) {
+                                                                parent.replaceChild(errorDiv, e.target as HTMLImageElement);
+                                                            }
                                                         }}
                                                     />
                                                     <div style={{
@@ -1411,19 +1458,6 @@ const MainPage = () => {
                                                         상의
                                                     </div>
                                                 </div>
-                                                <p style={{
-                                                    fontSize: '20px',
-                                                    color: '#fffbeb',
-                                                    margin: '0 0 4px 0',
-                                                    fontWeight: '500'
-                                                }}>상의</p>
-                                                <p style={{
-                                                    fontSize: '16px',
-                                                    color: '#fffbeb',
-                                                    opacity: '0.7',
-                                                    margin: 0,
-                                                    fontWeight: '400'
-                                                }}>{set.top.name}</p>
                                             </div>
 
                                             {/* 하의 */}
@@ -1447,10 +1481,9 @@ const MainPage = () => {
                                             >
                                                 <div style={{
                                                     width: '100%',
-                                                    height: '220px',
+                                                    height: '180px',
                                                     borderRadius: '8px',
                                                     overflow: 'hidden',
-                                                    marginBottom: '6px',
                                                     border: '2px solid #fffbeb',
                                                     backgroundColor: '#023534',
                                                     position: 'relative'
@@ -1458,10 +1491,35 @@ const MainPage = () => {
                                                     <img
                                                         src={set.bottom.imageUrl}
                                                         alt="하의 이미지"
+                                                        crossOrigin="anonymous"
                                                         style={{
                                                             width: '100%',
                                                             height: '100%',
                                                             objectFit: 'cover'
+                                                        }}
+                                                        onLoad={() => {
+                                                            console.log('하의 이미지 로드 성공:', set.bottom.imageUrl);
+                                                        }}
+                                                        onError={(e) => {
+                                                            console.error('하의 이미지 로드 실패:', set.bottom.imageUrl);
+                                                            console.error('에러 상세:', e);
+                                                            // 에러 표시 div로 교체
+                                                            const errorDiv = document.createElement('div');
+                                                            errorDiv.style.width = '100%';
+                                                            errorDiv.style.height = '100%';
+                                                            errorDiv.style.backgroundColor = '#f8f9fa';
+                                                            errorDiv.style.border = '2px dashed #dee2e6';
+                                                            errorDiv.style.display = 'flex';
+                                                            errorDiv.style.alignItems = 'center';
+                                                            errorDiv.style.justifyContent = 'center';
+                                                            errorDiv.style.color = '#6c757d';
+                                                            errorDiv.style.fontSize = '12px';
+                                                            errorDiv.textContent = '이미지 로드 실패';
+
+                                                            const parent = (e.target as HTMLImageElement).parentNode;
+                                                            if (parent) {
+                                                                parent.replaceChild(errorDiv, e.target as HTMLImageElement);
+                                                            }
                                                         }}
                                                     />
                                                     <div style={{
@@ -1478,19 +1536,6 @@ const MainPage = () => {
                                                         하의
                                                     </div>
                                                 </div>
-                                                <p style={{
-                                                    fontSize: '20px',
-                                                    color: '#fffbeb',
-                                                    margin: '0 0 4px 0',
-                                                    fontWeight: '500'
-                                                }}>하의</p>
-                                                <p style={{
-                                                    fontSize: '16px',
-                                                    color: '#fffbeb',
-                                                    opacity: '0.7',
-                                                    margin: 0,
-                                                    fontWeight: '400'
-                                                }}>{set.bottom.name}</p>
                                             </div>
                                         </div>
 
@@ -1498,7 +1543,8 @@ const MainPage = () => {
                                        
                                     </div>
                                 </SwiperSlide>
-                                ))}
+                                    ))
+                                )}
                             </Swiper>
                         </div>
                     </div>
@@ -1671,42 +1717,108 @@ const MainPage = () => {
                             
                         }}>
                             {selectedSets.length === 0 ? (
-                                /* 선택된 스타일이 없을 때 안내 */
-                <div style={{
-                                    width: '368px',
-                                    height: '650px',
-                                    backgroundColor: '#023534',
-                                    borderRadius: '16px',
-                                    border: '2px dashed #fffbeb',
-                    display: 'flex',
-                                    alignItems: 'center',
-                    justifyContent: 'center',
-                                    textAlign: 'center',
-                                    color: '#9ca3af',
-                                    transition: 'all 0.5s ease-in-out',
-                                    transform: 'scale(1)',
-                                    opacity: 1
-                                }}>
-                                    <div>
-                                        
-                                        <h3 style={{
-                                            fontSize: '18px',
-                                            fontWeight: '600',
-                                            margin: '0 0 8px 0',
-                                            color: '#fffbeb'
-                                        }}>스타일을 선택하세요</h3>
-                                        <p style={{
-                                            fontSize: '14px',
-                                            margin: 0,
-                                            lineHeight: '1.5',
-                                            color: '#fffbeb',
-                                            opacity: '0.7'
-                                        }}>
-                                            위에서 스타일을 선택하면<br />
-                                            피팅 결과를 확인할 수 있습니다
-                                        </p>
+                                /* 옷장이 비어있을 때 + 버튼 표시 */
+                                userClosetItems.length === 0 ? (
+                                    <div style={{
+                                        width: '368px',
+                                        height: '650px',
+                                        backgroundColor: '#023534',
+                                        borderRadius: '16px',
+                                        border: '2px dashed #fffbeb',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        textAlign: 'center',
+                                        color: '#9ca3af',
+                                        transition: 'all 0.5s ease-in-out',
+                                        transform: 'scale(1)',
+                                        opacity: 1,
+                                        cursor: 'pointer'
+                                    }}
+                                    onClick={() => navigate('/chat')}
+                                    onMouseOver={(e) => {
+                                        e.currentTarget.style.backgroundColor = '#1a5f5f';
+                                        e.currentTarget.style.borderColor = '#fbbf24';
+                                        e.currentTarget.style.transform = 'scale(1.02)';
+                                    }}
+                                    onMouseOut={(e) => {
+                                        e.currentTarget.style.backgroundColor = '#023534';
+                                        e.currentTarget.style.borderColor = '#fffbeb';
+                                        e.currentTarget.style.transform = 'scale(1)';
+                                    }}
+                                    >
+                                        <div>
+                                            <div style={{
+                                                width: '80px',
+                                                height: '80px',
+                                                backgroundColor: '#fffbeb',
+                                                borderRadius: '50%',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                margin: '0 auto 16px auto',
+                                                fontSize: '40px',
+                                                color: '#023534',
+                                                fontWeight: 'bold',
+                                                boxShadow: '0 4px 12px rgba(255, 251, 235, 0.3)'
+                                            }}>
+                                                +
+                                            </div>
+                                            <h3 style={{
+                                                fontSize: '18px',
+                                                fontWeight: '600',
+                                                margin: '0 0 8px 0',
+                                                color: '#fffbeb'
+                                            }}>옷장에 옷을 추가해보세요</h3>
+                                            <p style={{
+                                                fontSize: '14px',
+                                                margin: 0,
+                                                lineHeight: '1.5',
+                                                color: '#fffbeb',
+                                                opacity: '0.7'
+                                            }}>
+                                                AI와 대화하며<br />
+                                                새로운 스타일을 발견해보세요
+                                            </p>
+                                        </div>
                                     </div>
-                                </div>
+                                ) : (
+                                    /* 옷이 있지만 선택된 스타일이 없을 때 안내 */
+                                    <div style={{
+                                        width: '368px',
+                                        height: '650px',
+                                        backgroundColor: '#023534',
+                                        borderRadius: '16px',
+                                        border: '2px dashed #fffbeb',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        textAlign: 'center',
+                                        color: '#9ca3af',
+                                        transition: 'all 0.5s ease-in-out',
+                                        transform: 'scale(1)',
+                                        opacity: 1
+                                    }}>
+                                        <div>
+                                            <h3 style={{
+                                                fontSize: '18px',
+                                                fontWeight: '600',
+                                                margin: '0 0 8px 0',
+                                                color: '#fffbeb'
+                                            }}>스타일을 선택하세요</h3>
+                                            <p style={{
+                                                fontSize: '14px',
+                                                margin: 0,
+                                                lineHeight: '1.5',
+                                                color: '#fffbeb',
+                                                opacity: '0.7'
+                                            }}>
+                                                위에서 스타일을 선택하면<br />
+                                                피팅 결과를 확인할 수 있습니다
+                                            </p>
+                                        </div>
+                                    </div>
+                                )
                             ) : (
                                 /* 피팅 결과 Swiper */
                                 <div style={{

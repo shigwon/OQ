@@ -18,7 +18,7 @@ public class UserClosetDto {
 
     public User user;
 
-    public List<Category> closetCategory;
+    public String categoryName;
 
     public String itemName;
 
@@ -53,7 +53,7 @@ public class UserClosetDto {
                 .userClosetId(userCloset.userClosetId)
                 .user(userCloset.getUser())
                 .brand(userCloset.getBrand())
-                .closetCategory(userCloset.getClosetCategory())
+                .categoryName(userCloset.getCategoryName())
                 .color(userCloset.getColor())
                 .createdAt(userCloset.getCreatedAt())
                 .notes(userCloset.getNotes())

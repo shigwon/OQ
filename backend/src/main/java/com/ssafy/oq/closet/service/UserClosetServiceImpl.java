@@ -47,10 +47,10 @@ public class UserClosetServiceImpl implements UserClosetService{
         List<UserCloset> resultList = new ArrayList<>();
 
         for(UserCloset userCloset : userClosetList){
-            // categories list중에서 category가 들어가 있는지 확인하기 위한 로직!
-            List<String> categories = userCloset.getClosetCategory().stream().map(Category::getCategoryName).toList();
+            // 카테고리 이름이 매개변수와 일치하는지 확인
+            String userCategory = userCloset.getCategoryName();
 
-            if(categories.contains(category)){
+            if(userCategory != null && userCategory.equals(category)){
                 resultList.add(userCloset);
             }
         }
@@ -70,27 +70,7 @@ public class UserClosetServiceImpl implements UserClosetService{
     public void AddUserCloset(UserClosetAddRequestDto userCloset) {
         UserCloset closet = userCloset.toEntity();
 
-        // Category 엔티티가 detached 상태인 경우 데이터베이스에서 다시 로드
-        if (closet.getClosetCategory() != null && !closet.getClosetCategory().isEmpty()) {
-            List<Category> managedCategories = closet.getClosetCategory().stream()
-                    .map(category -> categoryRepository.getReferenceById(category.getCategory_id()))
-                    .collect(java.util.stream.Collectors.toList());
-            closet = UserCloset.builder()
-                    .user(closet.getUser())
-                    .closetCategory(managedCategories)
-                    .itemName(closet.getItemName())
-                    .brand(closet.getBrand())
-                    .color(closet.getColor())
-                    .size(closet.getSize())
-                    .material(closet.getMaterial())
-                    .purchaseDate(closet.getPurchaseDate())
-                    .itemImageUrl(closet.getItemImageUrl())
-                    .notes(closet.getNotes())
-                    .isFavorite(closet.getIsFavorite())
-                    .createdAt(closet.getCreatedAt())
-                    .updatedAt(closet.getUpdatedAt())
-                    .build();
-        }
+        // 카테고리는 무시하고 단순하게 저장
 
         userClosetRepository.save(closet);
     }

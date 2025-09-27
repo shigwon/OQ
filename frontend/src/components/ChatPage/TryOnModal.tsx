@@ -79,21 +79,80 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
       const setId = `set_${Date.now()}`;
 
       // AI 추천의 각 옷을 개별적으로 옷장에 저장하되, setId로 연결
-      const savePromises = recommendation.items.map(async (item) => {
+      // 순차적으로 처리하여 서버 부하 방지
+      const itemImageUrls = [];
+
+      for (const item of recommendation.items) {
         // Base64 이미지를 S3에 업로드하여 URL 받기
         let itemImageUrl = null;
         if (item.imageBase64) {
           try {
-            const byteCharacters = atob(item.imageBase64);
-            const byteNumbers = new Array(byteCharacters.length);
-            for (let i = 0; i < byteCharacters.length; i++) {
-              byteNumbers[i] = byteCharacters.charCodeAt(i);
+            // Base64를 Blob으로 변환 및 압축
+            const base64Data = item.imageBase64.replace(/^data:image\/[a-z]+;base64,/, '');
+
+            // 이미지 크기 확인 및 압축
+            console.log(`${item.category} 원본 Base64 길이:`, base64Data.length);
+
+            let finalBlob;
+
+            // Base64 크기가 100KB 이상이면 압축
+            if (base64Data.length > 100000) {
+              console.log(`${item.category} 이미지가 너무 큽니다. 압축을 시도합니다.`);
+
+              // Canvas를 사용하여 이미지 압축
+              const img = new Image();
+              const canvas = document.createElement('canvas');
+              const ctx = canvas.getContext('2d');
+
+              const compressedBlob = await new Promise<Blob>((resolve) => {
+                img.onload = () => {
+                  // 최대 크기 제한 (500x500)
+                  const maxSize = 500;
+                  let { width, height } = img;
+
+                  if (width > maxSize || height > maxSize) {
+                    const ratio = Math.min(maxSize / width, maxSize / height);
+                    width *= ratio;
+                    height *= ratio;
+                  }
+
+                  canvas.width = width;
+                  canvas.height = height;
+
+                  ctx?.drawImage(img, 0, 0, width, height);
+
+                  // 압축 품질 0.6으로 설정
+                  canvas.toBlob((blob) => {
+                    resolve(blob!);
+                  }, 'image/jpeg', 0.6);
+                };
+                img.src = `data:image/jpeg;base64,${base64Data}`;
+              });
+
+              finalBlob = compressedBlob;
+              console.log(`${item.category} 압축된 Blob 크기:`, finalBlob.size);
+            } else {
+              // 압축 불필요, 기존 방식 사용
+              const byteCharacters = atob(base64Data);
+              const byteNumbers = new Array(byteCharacters.length);
+              for (let i = 0; i < byteCharacters.length; i++) {
+                byteNumbers[i] = byteCharacters.charCodeAt(i);
+              }
+              const byteArray = new Uint8Array(byteNumbers);
+              finalBlob = new Blob([byteArray], { type: 'image/jpeg' });
             }
-            const byteArray = new Uint8Array(byteNumbers);
-            const blob = new Blob([byteArray], { type: 'image/jpeg' });
+
+            const blob = finalBlob;
 
             const formData = new FormData();
-            formData.append('image', blob, `ai_recommendation_${Date.now()}.jpg`);
+            // 고유한 파일명 생성 (카테고리와 타임스탬프 포함)
+            const fileName = `ai_${item.category}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}.jpg`;
+            formData.append('image', blob, fileName);
+
+            console.log(`${item.category} 이미지 업로드 시도...`);
+            console.log(`${item.category} Base64 길이:`, item.imageBase64?.length);
+            console.log(`${item.category} Blob 크기:`, blob.size);
+            console.log(`${item.category} Blob 타입:`, blob.type);
 
             const uploadResponse = await api.post('/api/closets/items/temp/image', formData, {
               headers: {
@@ -102,29 +161,47 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
             });
 
             itemImageUrl = uploadResponse.data;
+            console.log(`${item.category} 이미지 업로드 성공:`, itemImageUrl);
+
+            // 서버 부하 방지를 위해 잠시 대기
+            await new Promise(resolve => setTimeout(resolve, 500));
           } catch (uploadError) {
-            console.warn('아이템 이미지 업로드 실패:', uploadError);
+            console.warn(`${item.category} 이미지 업로드 실패:`, uploadError);
+            // 업로드 실패해도 계속 진행 (itemImageUrl은 null로 유지)
+          }
+        }
+        itemImageUrls.push({ category: item.category, url: itemImageUrl });
+      }
+
+      // 이제 각 아이템을 순차적으로 저장
+      const savePromises = recommendation.items.map(async (item, index) => {
+        const itemImageUrl = itemImageUrls[index]?.url;
+
+        // 이미지 업로드 실패 시 처리
+        let finalImageUrl = itemImageUrl;
+        if (!itemImageUrl && item.imageBase64) {
+          // Base64 크기가 너무 크면 null로 저장 (DB 에러 방지)
+          const base64Data = item.imageBase64.replace(/^data:image\/[a-z]+;base64,/, '');
+          if (base64Data.length > 200000) { // 200KB 제한
+            console.warn(`${item.category} Base64 데이터가 너무 큽니다 (${base64Data.length}). null로 저장합니다.`);
+            finalImageUrl = null;
+          } else {
+            finalImageUrl = `data:image/jpeg;base64,${item.imageBase64}`;
+            console.log(`${item.category} 이미지 업로드 실패, Base64 Data URL 사용`);
           }
         }
 
         // UserCloset API 형식에 맞게 데이터 변환 (세트 정보 및 입어본 사진 포함)
         const closetItemData = {
           user: user,
-          closetCategory: [
-            {
-              category_id: item.category === '상의' ? 1 : 2,
-              categoryName: item.category,
-              parentCategory: null,
-              description: null
-            }
-          ],
+          categoryName: item.category,
           itemName: getClothingName(item.item),
           brand: "AI 추천",
           color: item.color || "기본색상",
           size: "FREE",
           material: item.material || "기본소재",
           purchaseDate: new Date(),
-          itemImageUrl: itemImageUrl,
+          itemImageUrl: finalImageUrl,
           tryOnImageUrl: uploadedTryOnImageUrl, // 모든 아이템에 동일한 입어본 사진 저장
           notes: `${setName} - ${item.category}`, // 세트 정보와 카테고리 정보 포함
           isFavorite: false,
@@ -133,19 +210,40 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
         };
 
         // 디버깅용: 전송할 데이터 로그
-        console.log('=== 옷장 저장 요청 데이터 ===');
+        console.log(`=== ${item.category} 옷장 저장 요청 데이터 ===`);
         console.log('setId:', setId);
         console.log('setName:', setName);
         console.log('tryOnImageUrl:', uploadedTryOnImageUrl);
+        console.log('itemImageUrl:', itemImageUrl);
         console.log('전체 데이터:', JSON.stringify(closetItemData, null, 2));
 
-        const response = await api.post('/api/closets/items', closetItemData);
-        return response.data;
+        try {
+          const response = await api.post('/api/closets/items', closetItemData);
+          console.log(`${item.category} 옷장 저장 성공:`, response.data);
+          return response.data;
+        } catch (saveError) {
+          console.error(`${item.category} 옷장 저장 실패:`, saveError);
+          throw saveError; // 에러를 다시 던져서 Promise.all에서 감지하도록 함
+        }
       });
 
-      await Promise.all(savePromises);
+      // Promise.allSettled를 사용하여 일부 실패해도 성공한 것들은 저장되도록 함
+      const results = await Promise.allSettled(savePromises);
 
-      alert(`${setName}이 입어본 사진과 함께 내 옷장에 저장되었습니다!`);
+      const successfulSaves = results.filter(result => result.status === 'fulfilled').length;
+      const failedSaves = results.filter(result => result.status === 'rejected').length;
+
+      if (successfulSaves > 0) {
+        if (failedSaves > 0) {
+          alert(`${setName} 중 ${successfulSaves}개 아이템이 성공적으로 저장되었습니다. (${failedSaves}개 실패)`);
+        } else {
+          alert(`${setName}이 입어본 사진과 함께 내 옷장에 저장되었습니다!`);
+        }
+      } else {
+        alert('옷장 저장에 실패했습니다. 다시 시도해주세요.');
+        return;
+      }
+
       onClose();
 
     } catch (error: any) {
