@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
+import React, { useState, useEffect, useRef, useLayoutEffect, useMemo } from "react";
 import { useNavigate } from 'react-router-dom';
 import { useInView } from 'react-intersection-observer';
 import Header from '../components/layout/Header';
@@ -199,6 +199,19 @@ const ScrollVelocity: React.FC<ScrollVelocityProps> = ({
 export const LandingPage = () => {
   const navigate = useNavigate();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (typeof window !== 'undefined') {
+        setIsMobile(window.innerWidth <= 768);
+      }
+    };
+
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   // Intersection Observer Hooks for sections (testimonial과 OQ Real 섹션용)
   const [testimonialRef, testimonialInView] = useInView({ threshold: 0.3, triggerOnce: true });
@@ -219,6 +232,168 @@ export const LandingPage = () => {
   const scaleIn = "transition-transform ease-in duration-1000 scale-100";
   const scaleOut = "scale-95";
 
+  const heroParallaxStyle = useMemo(() => ({
+    height: isMobile ? '140px' : '200px',
+    width: '100vw',
+    position: 'relative',
+    display: 'flex',
+    alignItems: 'center',
+    marginBottom: isMobile ? '240px' : '600px'
+  }), [isMobile]);
+
+  const heroScrollerStyle = useMemo(() => ({
+    fontSize: isMobile ? '4rem' : '14rem',
+    lineHeight: isMobile ? '4.5rem' : '7rem',
+    fontFamily: 'MapoFlowerIsland',
+    fontWeight: 'bold',
+    color: '#fffaf0',
+    letterSpacing: isMobile ? '-0.08rem' : '-0.2rem',
+    textTransform: 'uppercase'
+  }), [isMobile]);
+
+  const heroContainerClass = isMobile
+    ? 'relative w-full h-[520px] overflow-hidden'
+    : 'relative w-full h-[800px] overflow-hidden';
+
+  const heroOverlayClass = isMobile
+    ? 'absolute top-12 left-0 w-full h-full flex items-center justify-center pointer-events-none z-10 px-4'
+    : 'absolute top-20 left-0 w-full h-full flex items-center justify-center pointer-events-none z-10';
+
+  const heroRibbonClass = isMobile
+    ? 'absolute bottom-12 right-[-200px] -translate-x-1/2 flex justify-center px-4'
+    : 'absolute top-[calc(50%-20px)] right-[-360px] -translate-x-1/2 flex justify-center';
+
+  const heroRibbonInnerClass = isMobile
+    ? 'bg-[#023534]  px-6 py-3 shadow-xl pointer-events-auto flex items-center justify-center '
+    : 'bg-[#023534]  h-30 px-12 py-4 shadow-xl pointer-events-auto flex items-center justify-center';
+
+  const sectionContainerClass = isMobile
+    ? 'pt-[160px] pb-[80px] px-4 relative self-stretch w-full flex-[0_0_auto] overflow-hidden'
+    : 'pt-[300px] pb-[120px] px-[10px] relative self-stretch w-full flex-[0_0_auto] overflow-hidden';
+
+  const sectionTextWrapperStyle = useMemo(() => ({
+    transform: isMobile ? 'translateY(0px)' : 'translateY(20px)'
+  }), [isMobile]);
+
+  const firstInfoBoxStyle = useMemo(() => ({
+    transform: isMobile ? 'translateY(0px)' : 'translateY(10px)',
+    position: 'relative',
+    marginLeft: isMobile ? '0px' : '250px',
+    width: 'fit-content',
+    padding: isMobile ? '8px 16px' : '10px 20px'
+  }), [isMobile]);
+
+  const secondInfoBoxStyle = useMemo(() => ({
+    transform: isMobile ? 'translateY(0px)' : 'translateY(-20px)',
+    position: 'relative',
+    marginLeft: isMobile ? '0px' : '550px',
+    width: 'fit-content',
+    padding: isMobile ? '8px 16px' : '10px 20px'
+  }), [isMobile]);
+
+  const thirdInfoBoxStyle = useMemo(() => ({
+    transform: isMobile ? 'translateY(0px)' : 'translateY(10px)',
+    position: 'relative',
+    marginLeft: isMobile ? '0px' : '250px',
+    width: 'fit-content',
+    padding: isMobile ? '8px 16px' : '10px 20px'
+  }), [isMobile]);
+
+  const infoParagraphStyle = useMemo(() => ({
+    fontFamily: 'Escoredream',
+    color: '#023534',
+    fontSize: isMobile ? '1.4rem' : '1.8rem',
+    fontWeight: '300',
+    margin: 0,
+    lineHeight: isMobile ? '1.5' : '1.6',
+    textAlign: isMobile ? 'center' : 'left'
+  }), [isMobile]);
+
+  const testimonialHighlightStyle = useMemo(() => ({
+    fontSize: isMobile ? '1.1rem' : '2.5rem',
+    fontWeight: '300',
+    lineHeight: isMobile ? '1.5' : '1.2',
+    textAlign: isMobile ? 'center' : 'left'
+  }), [isMobile]);
+
+  const getSectionImageClass = (alignment: 'left' | 'right') => {
+    if (isMobile) {
+      return 'relative mx-auto mb-8 w-[80vw] max-w-[360px]';
+    }
+    return alignment === 'left'
+      ? 'absolute top-2/3 left-[10px] transform -translate-y-1/2 w-[400px] h-[320px]'
+      : 'absolute top-2/3 right-[10px] transform -translate-y-1/2 w-[400px] h-[320px]';
+  };
+
+  const scrollStyles = useMemo(() => ({
+    parallaxPrimary: {
+      height: isMobile ? '60px' : '120px',
+      width: '100vw',
+      position: 'relative' as const,
+      left: isMobile ? '0px' : '-10px'
+    },
+    parallaxSecondary: {
+      height: isMobile ? '55px' : '100px',
+      width: '100vw',
+      position: 'relative' as const,
+      left: isMobile ? '0px' : '-10px',
+      top: isMobile ? '0px' : '2px'
+    },
+    parallaxSecondaryAlt: {
+      height: isMobile ? '60px' : '100px',
+      width: '100vw',
+      position: 'relative' as const,
+      left: isMobile ? '0px' : '-10px',
+      top: isMobile ? '0px' : '2px'
+    },
+    scrollerPrimary: {
+      fontSize: isMobile ? '3rem' : '7.5rem',
+      lineHeight: isMobile ? '3.2rem' : '7rem',
+      fontFamily: 'YeogiOttaeJalnanGothic',
+      fontWeight: 'normal' as const,
+      color: '#fffbeb',
+      opacity: 0.8,
+      marginRight: '0px'
+    },
+    scrollerSecondary: (marginRight: string) => ({
+      fontSize: isMobile ? '2.7rem' : '6.5rem',
+      lineHeight: isMobile ? '2.8rem' : '5.5rem',
+      fontFamily: 'YeogiOttaeJalnanGothic',
+      fontWeight: 'bold' as const,
+      color: '#fffbeb',
+      opacity: 0.5,
+      marginRight
+    })
+  }), [isMobile]);
+
+  const oqSectionClass = useMemo(
+    () => (isMobile
+      ? 'relative w-full h-[600px] bg-green  px-4 flex items-center justify-center'
+      : 'relative w-[1280px] h-[821px] bg-green mt-[900px]'),
+    [isMobile]
+  );
+
+  const oqHeadlineClass = useMemo(
+    () => (isMobile
+      ? 'absolute top-[140px] left-1/2 -translate-x-1/2 text-5xl leading-[64px] w-full text-center'
+      : 'absolute top-[151px] left-1/2 -translate-x-1/2 text-8xl leading-[135.6px]'),
+    [isMobile]
+  );
+
+  const oqButtonClass = useMemo(
+    () => (isMobile
+      ? 'absolute top-[100px] left-[calc(50%-10px)] -translate-x-1/2 w-full max-w-[320px] h-[70px] flex bg-amber-50 rounded-[999px] overflow-hidden hover:shadow-lg cursor-pointer group'
+      : 'absolute top-[586px] left-[calc(50.00%_-_562px)] w-[1124px] h-[187px] flex bg-amber-50 rounded-[999px] overflow-hidden hover:shadow-lg cursor-pointer group'),
+    [isMobile]
+  );
+
+  const oqButtonTextClass = useMemo(
+    () => (isMobile
+      ? "flex items-center justify-center w-full h-full px-6 [font-family:'Inter-Medium',Helvetica] font-medium text-green-950 group-hover:text-amber-100 text-sm tracking-[-0.05px] leading-[1.6] text-center transition-colors duration-500 delay-200"
+      : "flex items-center justify-center w-full h-full [font-family:'Inter-Medium',Helvetica] font-medium text-green-950 group-hover:text-amber-100 text-4xl tracking-[-0.18px] leading-[52.2px] whitespace-nowrap transition-colors duration-500 delay-200"),
+    [isMobile]
+  );
+
     return (
     <div className="flex flex-col min-h-screen items-center relative overflow-hidden" style={{ backgroundColor: '#023534' }}>
       {/* Header Component */}
@@ -236,7 +411,7 @@ export const LandingPage = () => {
       />
       
       {/* Hero Image */}
-      <div className="relative w-full h-[800px] overflow-hidden">
+      <div className={heroContainerClass}>
         <img
           className="w-full h-full object-cover"
           alt="Hero"
@@ -247,84 +422,58 @@ export const LandingPage = () => {
         <div className="absolute inset-0 bg-black bg-opacity-20 opacity-30"></div>
         
         {/* Hero 텍스트 오버레이 */}
-        <div className="absolute top-20 left-0 w-full  h-full flex items-center justify-center pointer-events-none z-10">
+        <div className={heroOverlayClass}>
           <div className="w-full overflow-hidden">
             <ScrollVelocity
               texts={["Curation Service For us OQ"]}
-              velocity={50}
-                className="text-orange-50"
-              numCopies={4}
-              parallaxStyle={{ 
-                height: '200px', 
-                width: '100vw', 
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                marginBottom: '600px'
-              }}
-              scrollerStyle={{ 
-                fontSize: '14rem', 
-                lineHeight: '7rem',
-                fontFamily: 'MapoFlowerIsland',
-                fontWeight: 'bold',
-                color: '#fffaf0',
-                letterSpacing: '-0.2rem',
-                textTransform: 'uppercase',
-                
-              }}
+              velocity={isMobile ? 50 : 50}
+              className="text-amber-50"
+              numCopies={isMobile ? 6 : 4}
+              parallaxStyle={heroParallaxStyle}
+              scrollerStyle={heroScrollerStyle}
             />
           </div>
         </div>
+        <div className={heroRibbonClass}>
+          <div className={heroRibbonInnerClass}>
+            <p className={`${isMobile ? 'text-lg' : 'text-4xl'} font-semibold tracking-[0.3em] uppercase text-amber-50 text-center`}>
+              Service For Only You
+            </p>
+          </div>
+        </div>
+        
             </div>
 
       <div className="flex-[0_0_auto] flex flex-col items-center justify-center relative self-stretch w-full">
         {/* 첫 번째 섹션 */}
-        <div className="pt-[300px] pb-[120px] px-[10px] relative self-stretch w-full flex-[0_0_auto] overflow-hidden">
+        <div className={sectionContainerClass}>
           {/* 이미지를 절대 위치로 배치 */}
-          <div className="absolute top-2/3 right-[10px] transform -translate-y-1/2 w-[400px] h-[320px]  flex-shrink-0 z-10">
+          <div className={`${getSectionImageClass('right')} flex-shrink-0 z-10 ${isMobile ? '' : 'h-[320px]'}`}>
             <img
-              className="w-full h-full object-cover rounded-3xl shadow-lg"
+              className={`${isMobile ? 'w-full h-auto' : 'w-full h-full'} object-cover rounded-3xl shadow-lg`}
               alt="고민"
               src={고민}
             />
         </div>
 
            {/* 전체 화면 너비를 사용하는 텍스트 */}
-           <div className="flex flex-col justify-center gap-0 relative w-full" style={{
-             transform: 'translateY(20px)'
-           }}>
+           <div className="flex flex-col justify-center gap-0 relative w-full" style={sectionTextWrapperStyle}>
              {/* 무한 흐르는 텍스트 - 전체 너비 */}
               <ScrollVelocity 
                texts={["Step1. 당신의 스타일을 알려주세요!"]}
-               velocity={20}
+               velocity={100}
                className=""
                numCopies={5}
-               parallaxStyle={{ height: '120px', width: '100vw', position: 'relative', left: '-10px' }}
-                 scrollerStyle={{ 
-                   fontSize: '7.5rem', 
-                   lineHeight: '7rem',
-                   fontFamily: 'YeogiOttaeJalnanGothic',
-                   fontWeight: 'normal',
-                   color: '#fffbeb',
-                   opacity: 0.8,
-                   marginRight: '0px'
-                 }}
+              parallaxStyle={scrollStyles.parallaxPrimary}
+                scrollerStyle={scrollStyles.scrollerPrimary}
              />
              <ScrollVelocity
                texts={["Step1. 당신의 스타일을 알려주세요!"]}
-               velocity={-25}
+               velocity={-100}
                className=""
                numCopies={5}
-               parallaxStyle={{ height: '100px', width: '100vw', position: 'relative', left: '-10px', top: '2px' }}
-                 scrollerStyle={{ 
-                   fontSize: '6.5rem', 
-                   lineHeight: '5.5rem',
-                   fontFamily: 'YeogiOttaeJalnanGothic',
-                   fontWeight: 'bold',
-                   color: '#fffbeb',
-                   opacity: 0.5,
-                   marginRight: '50px'
-                 }}
+              parallaxStyle={scrollStyles.parallaxSecondary}
+                scrollerStyle={scrollStyles.scrollerSecondary(isMobile ? '20px' : '50px')}
              />
              {/* <ScrollVelocity
                texts={["Step1. 당신의 스타일을 알려주세요!"]}
@@ -343,21 +492,8 @@ export const LandingPage = () => {
                  }}
              /> */}
               {/* 사각형 박스 안에 텍스트 */}
-              <div className="flex bg-lime-200 rounded-[10px]  shadow-lg" style={{
-                transform: 'translateY(10px)',
-          position: 'relative',
-                marginLeft: '250px',
-                width: 'fit-content',
-                padding: '10px 20px'
-              }}>
-                <p className="text-lg" style={{
-                  fontFamily: 'Escoredream',
-                  color: '#023534',
-                  fontSize: '1.8rem',
-                  fontWeight: '300',
-                  margin: 0,
-                  lineHeight: '1.6'
-                }}>
+              <div className="flex bg-lime-200 rounded-[10px] shadow-lg mx-auto md:mx-0" style={firstInfoBoxStyle}>
+                <p className="text-lg" style={infoParagraphStyle}>
                   텍스트 프롬프트, 이미지, 혹은 음성으로<br />
                     당신이 원하는 스타일을 자유롭게 입력해 주세요.
                 </p>
@@ -366,52 +502,34 @@ export const LandingPage = () => {
             </div>
 
         {/* 두 번째 섹션 */}
-        <div className="pt-[300px] pb-[120px] px-[10px] relative self-stretch w-full flex-[0_0_auto] overflow-hidden">
+        <div className={sectionContainerClass}>
           {/* 이미지를 절대 위치로 배치 (좌측) */}
-          <div className="absolute top-2/3 left-[10px] transform -translate-y-1/2 w-[400px] h-[320px] flex-shrink-0 z-10">
+          <div className={`${getSectionImageClass('left')} flex-shrink-0 z-10 ${isMobile ? '' : 'h-[320px]'}`}>
             <img
-              className="w-full h-full object-cover rounded-3xl shadow-lg"
+              className={`${isMobile ? 'w-full h-auto' : 'w-full h-full'} object-cover rounded-3xl shadow-lg`}
               alt="선택하는중"
               src={선택하는중}
             />
           </div>
 
           {/* 전체 화면 너비를 사용하는 텍스트 */}
-          <div className="flex flex-col justify-center gap-0 relative w-full" style={{
-            transform: 'translateY(20px)'
-          }}>
+          <div className="flex flex-col justify-center gap-0 relative w-full" style={sectionTextWrapperStyle}>
             {/* 무한 흐르는 텍스트 - 전체 너비 */}
               <ScrollVelocity 
                texts={["Step 2. AI가 의도를 분석합니다."]}
-               velocity={20}
+               velocity={100}
                className=""
                numCopies={5}
-               parallaxStyle={{ height: '120px', width: '100vw', position: 'relative', left: '-10px' }}
-                 scrollerStyle={{ 
-                   fontSize: '7.5rem', 
-                   lineHeight: '7rem',
-                   fontFamily: 'YeogiOttaeJalnanGothic',
-                   fontWeight: 'normal',
-                   color: '#fffbeb',
-                   opacity: 0.8,
-                   marginRight: '0px'
-                 }}
+              parallaxStyle={scrollStyles.parallaxPrimary}
+                scrollerStyle={scrollStyles.scrollerPrimary}
              />
              <ScrollVelocity
                texts={["Step 2. AI가 의도를 분석합니다."]}
-               velocity={-25}
+               velocity={-100}
                className=""
                numCopies={5}
-               parallaxStyle={{ height: '100px', width: '100vw', position: 'relative', left: '-10px', top: '2px' }}
-                 scrollerStyle={{ 
-                   fontSize: '6.5rem', 
-                   lineHeight: '5.5rem',
-                   fontFamily: 'YeogiOttaeJalnanGothic',
-                    fontWeight: 'bold',
-                   color: '#fffbeb',
-                   opacity: 0.5,
-                   marginRight: '50px'
-                 }}
+              parallaxStyle={scrollStyles.parallaxSecondary}
+                scrollerStyle={scrollStyles.scrollerSecondary(isMobile ? '20px' : '50px')}
              />
              {/* <ScrollVelocity
                texts={["Step 2. AI가 의도를 분석합니다."]}
@@ -430,21 +548,8 @@ export const LandingPage = () => {
                  }}
              /> */}
               {/* 사각형 박스 안에 텍스트 */}
-              <div className="flex bg-lime-200 rounded-[10px]  shadow-lg" style={{
-                transform: 'translateY(-20px)',
-                position: 'relative',
-                marginLeft: '550px',
-                width: 'fit-content',
-                padding: '10px 20px'
-              }}>
-                <p className="text-lg" style={{
-                  fontFamily: 'Escoredream',
-                  color: '#023534',
-                  fontSize: '1.8rem',
-                  fontWeight: '300',
-                    margin: 0,
-                  lineHeight: '1.6'
-                  }}>
+              <div className="flex bg-lime-200 rounded-[10px] shadow-lg mx-auto md:mx-0" style={secondInfoBoxStyle}>
+                <p className="text-lg" style={infoParagraphStyle}>
                   AI 에이전트가 TPO, 날씨, 스타일, 컬러 등 다양한 요소를<br />
                   종합적으로 분석하여 당신의 의도를 정확히 파악합니다.
                   </p>
@@ -455,52 +560,34 @@ export const LandingPage = () => {
 
       <div className="flex-1 flex flex-col items-center justify-center relative self-stretch w-full">
         {/* 세 번째 섹션 */}
-        <div className="pt-[300px] pb-[120px] px-[10px] relative self-stretch w-full flex-[0_0_auto] overflow-hidden">
+        <div className={sectionContainerClass}>
           {/* 이미지를 절대 위치로 배치 (우측) */}
-          <div className="absolute top-2/3 right-[10px] transform -translate-y-1/2 w-[400px] h-[320px] flex-shrink-0 z-10">
+          <div className={`${getSectionImageClass('right')} flex-shrink-0 z-10 ${isMobile ? '' : 'h-[320px]'}`}>
             <img
-              className="w-full h-full object-cover rounded-3xl shadow-lg"
+              className={`${isMobile ? 'w-full h-auto' : 'w-full h-full'} object-cover rounded-3xl shadow-lg`}
               alt="추천받아행복"
               src={추천받아행복}
             />
             </div>
 
           {/* 전체 화면 너비를 사용하는 텍스트 */}
-          <div className="flex flex-col justify-center gap-0 relative w-full" style={{
-            transform: 'translateY(20px)'
-          }}>
+          <div className="flex flex-col justify-center gap-0 relative w-full" style={sectionTextWrapperStyle}>
             {/* 무한 흐르는 텍스트 - 전체 너비 */}
               <ScrollVelocity 
                texts={["Step 3. 최적의 코디를 추천합니다."]}
-               velocity={20}
+               velocity={100}
                className=""
                numCopies={5}
-               parallaxStyle={{ height: '120px', width: '100vw', position: 'relative', left: '-10px' }}
-                 scrollerStyle={{ 
-                   fontSize: '7.5rem', 
-                   lineHeight: '7rem',
-                   fontFamily: 'YeogiOttaeJalnanGothic',
-                   fontWeight: 'normal',
-                   color: '#fffbeb',
-                   opacity: 0.8,
-                   marginRight: '0px'
-                 }}
+               parallaxStyle={scrollStyles.parallaxPrimary}
+                scrollerStyle={scrollStyles.scrollerPrimary}
              />
              <ScrollVelocity
                texts={["Step 3. 최적의 코디를 추천합니다."]}
-               velocity={-25}
+               velocity={-100}
                className=""
                numCopies={5}
-               parallaxStyle={{ height: '100px', width: '100vw', position: 'relative', left: '-10px', top: '2px' }}
-                 scrollerStyle={{ 
-                   fontSize: '6.5rem', 
-                   lineHeight: '5.5rem',
-                   fontFamily: 'YeogiOttaeJalnanGothic',
-                   fontWeight: 'bold',
-                   color: '#fffbeb',
-                   opacity: 0.5,
-                   marginRight: '50px'
-                 }}
+               parallaxStyle={scrollStyles.parallaxSecondaryAlt}
+                scrollerStyle={scrollStyles.scrollerSecondary(isMobile ? '24px' : '50px')}
              />
              {/* <ScrollVelocity
                texts={["Step 3. 최적의 코디를 추천합니다."]}
@@ -519,21 +606,8 @@ export const LandingPage = () => {
                  }}
              /> */}
               {/* 사각형 박스 안에 텍스트 */}
-              <div className="flex bg-lime-200 rounded-[10px]  shadow-lg" style={{
-                transform: 'translateY(10px)',
-                position: 'relative',
-                marginLeft: '250px',
-                width: 'fit-content',
-                padding: '10px 20px'
-              }}>
-                <p className="text-lg" style={{
-                  fontFamily: 'Escoredream',
-                  color: '#023534',
-                  fontSize: '1.8rem',
-                  fontWeight: '300',
-                  margin: 0,
-                  lineHeight: '1.6'
-                }}>
+              <div className="flex bg-lime-200 rounded-[10px] shadow-lg mx-auto md:mx-0" style={thirdInfoBoxStyle}>
+                <p className="text-lg" style={infoParagraphStyle}>
                   분석된 정보를 바탕으로 당신에게 가장 잘 어울리는<br />
                   코디를 즉시 생성하고 제안해 드립니다.
                 </p>
@@ -544,127 +618,135 @@ export const LandingPage = () => {
         {/* Testimonial Section */}
         <div
           ref={testimonialRef}
-          className={`flex flex-col w-[1280px] h-[584px] items-start gap-12 px-16 py-12 relative
+          className={`flex flex-col ${isMobile ? 'w-full px-4' : 'w-[1680px] px-16'} ${isMobile ? 'items-center' : 'items-start'} gap-12 py-12 relative
             ${testimonialInView ? fadeIn : fadeOut}
           `}
+          style={{ marginBottom: '100px' }}
         >
-          <header className="flex flex-col items-start gap-4 relative self-stretch w-full flex-[0_0_auto] bg-transparent">
-            <div className="mt-[-1.00px] [font-family:'Inter-Bold',Helvetica] font-bold text-amber-50 opacity-90 text-5xl tracking-[-0.96px] leading-[57.6px] relative flex items-center justify-center self-stretch">
+          <header className={`flex flex-col ${isMobile ? 'items-center text-center' : 'items-start'} gap-8 mt-[50px] mb-[50px] relative self-stretch w-full flex-[0_0_auto] bg-transparent`}>
+            <div className={`mt-[-1.00px] [font-family:'Inter-Bold',Helvetica] font-bold text-amber-50 opacity-90 ${isMobile ? 'text-3xl leading-[38px]' : 'text-5xl leading-[57.6px]'} tracking-[-0.96px] relative flex items-center justify-center self-stretch`}>
               당신의 Style에 도움을 줄 수 있는
             </div>
 
-            <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-[#daa520] text-xl tracking-[-0.10px] leading-[29.0px] relative flex items-center justify-center self-stretch">
+            <div className={`[font-family:'Inter-Medium',Helvetica] font-medium text-[#daa520] ${isMobile ? 'text-lg leading-[26px]' : 'text-xl leading-[29px]'} tracking-[-0.10px] relative flex items-center justify-center self-stretch`}>
               저희만의 장점 3가지를 알려드릴게요!
           </div>
           </header>
 
-          <div className="flex items-center justify-center gap-8 pl-8 pr-0 py-0 relative self-stretch w-full flex-[0_0_auto]">
-            {/* Card 1 */}
-            <div
-              ref={card1Ref}
-              className={`flex flex-col max-w-[388px] w-[336px] h-[280px] items-start justify-between p-8 relative bg-amber-50 rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300
-                ${card1InView ? `${fadeIn} ${scaleIn}` : `${fadeOut} ${scaleOut}`}
-              `}
-            >
-              <p className="relative self-stretch mt-[-1.00px] [font-family:'Inter-Medium',Helvetica] font-medium text-black text-lg tracking-[-0.09px] leading-[26.1px]">
-                In the garden of life, some things are just very sweet. This is
-                one of them.
-              </p>
+          <div className={`flex flex-col ${isMobile ? 'items-center gap-12 px-0' : 'items-start gap-30 px-8'} py-0 relative self-stretch w-full flex-[0_0_auto]`}>
+            <div className={`flex ${isMobile ? 'flex-col items-center gap-6' : 'flex-row items-start gap-12'} w-full`}>
+              {/* Card 1 */}
+              <div
+                ref={card1Ref}
+                className={`flex flex-col ${isMobile ? 'w-full max-w-[320px] h-[260px] p-6' : 'max-w-[388px] w-[336px] h-[280px] p-8'} items-center justify-between relative bg-amber-50 rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300
+                  ${card1InView ? `${fadeIn} ${scaleIn}` : `${fadeOut} ${scaleOut}`}
+                `}
+              >
+                <div className={`flex items-center ${isMobile ? 'gap-3' : 'gap-4'}`}>
+                  <img
+                    className={`${isMobile ? 'w-32 h-24' : 'w-40 h-32'} aspect-[1] object-cover transition-transform duration-500 hover:rotate-3
+                      ${card1InView ? 'rotate-0' : 'rotate-12'}
+                    `}
+                    alt="Image"
+                    src={image3}
+                  />
 
-              <div className="flex items-center gap-4 relative self-stretch w-full flex-[0_0_auto]">
-                <img
-                  className={`relative w-12 h-12 aspect-[1] object-cover transition-transform duration-500 hover:rotate-3
-                    ${card1InView ? 'rotate-0' : 'rotate-12'}
-                  `}
-                  alt="Image"
-                  src={image3}
-                />
-
-                <div className="flex flex-col items-start gap-0.5 relative flex-1 grow">
-                  <div className="mt-[-1.00px] [font-family:'Inter-SemiBold',Helvetica] font-semibold text-black leading-6 relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
-                    Andi Antennae
-                  </div>
-
-                  <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-[#0000008c] leading-[22.4px] relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
-                    Transport at Suite Nectar
-                  </div>
+                  
                 </div>
+                <p className={`text-center [font-family:'Inter-Medium',Helvetica] font-medium text-black opacity-80 ${isMobile ? 'text-xl' : 'text-2xl'} tracking-[-0.09px] leading-[1.4]`}>
+                  사용자
+                  <br />맞춤형 추천
+                </p>
+
+                
               </div>
+              <p
+                className={`text-lime-200 opacity-90 ${isMobile ? 'text-center mt-3' : 'justify-center items-center ml-[50px] mt-[60px]'}`}
+                style={testimonialHighlightStyle}
+              >
+                단순 필터링을 넘어,
+                <br />고객의 스타일 취향과 신체 정보를 종합 분석해
+                <br />가장 적합한 코디를 찾아 제시합니다.
+              </p>
             </div>
 
             {/* Card 2 */}
-            <div
-              ref={card2Ref}
-              className={`flex flex-col max-w-[388px] w-[336px] h-[280px] items-start justify-between p-8 relative bg-amber-50 rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300
-                ${card2InView ? `${fadeIn} ${scaleIn}` : `${fadeOut} ${scaleOut}`}
-              `}
-            >
-              <p className="relative flex items-center justify-center w-[272px] mt-[-1.00px] [font-family:'Inter-Medium',Helvetica] font-medium text-black text-lg tracking-[-0.09px] leading-[26.1px]">
-                Your expectations will fly sky high. I felt like I was soaring.
-              </p>
+            <div className={`flex ${isMobile ? 'flex-col items-center gap-6' : 'flex-row items-start gap-12'} w-full`}>
+              <div
+                ref={card2Ref}
+                className={`flex flex-col ${isMobile ? 'w-full max-w-[320px] h-[260px] p-6' : 'max-w-[388px] w-[336px] h-[280px] p-8'} items-center justify-between relative bg-amber-50 rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300
+                  ${card2InView ? `${fadeIn} ${scaleIn}` : `${fadeOut} ${scaleOut}`}
+                `}
+              >
+                <div className={`flex items-center ${isMobile ? 'gap-3' : 'gap-6'}`}>
+                  <img
+                    className={`${isMobile ? 'w-32 h-24' : 'w-40 h-32'} aspect-[1] object-cover transition-transform duration-500 hover:rotate-3
+                      ${card2InView ? 'rotate-0' : 'rotate-12'}
+                    `}
+                    alt="Image"
+                    src={image4}
+                  />
 
-              <div className="flex items-center gap-4 relative self-stretch w-full flex-[0_0_auto]">
-                <img
-                  className={`relative w-12 h-12 aspect-[1] object-cover transition-transform duration-500 hover:rotate-3
-                    ${card2InView ? 'rotate-0' : 'rotate-12'}
-                  `}
-                  alt="Image"
-                  src={image4}
-                />
-
-                <div className="flex flex-col items-start gap-0.5 relative flex-1 grow">
-                  <div className="mt-[-1.00px] [font-family:'Inter-SemiBold',Helvetica] font-semibold text-black leading-6 relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
-                    Wanda Wingleton
-                  </div>
-
-                  <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-[#0000008c] leading-[22.4px] relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
-                    Lepidopterist at Butterflai
-                  </div>
+                  
                 </div>
+                <p className={`text-center [font-family:'Inter-Medium',Helvetica] font-medium text-black opacity-80 ${isMobile ? 'text-xl' : 'text-2xl'} tracking-[-0.09px] leading-[1.4]`}>
+                  Agent를 통한 대화
+                  <br />다중 컨텍스트 분석
+                </p>
+              </div>
+              <p
+                className={`text-lime-200 opacity-90 ${isMobile ? 'text-center mt-6' : 'justify-center items-center ml-[50px] mt-[60px]'}`}
+                style={testimonialHighlightStyle}
+              >
+                챗봇이 아닌 전문 Agent와 대화하며  
+                <br />복잡한 취향, 상황 등 다중 맥락을 파악하여
+                <br />인간적인 추천을 받습니다.
+              </p>
             </div>
-          </div>
 
             {/* Card 3 */}
-            <div
-              ref={card3Ref}
-              className={`flex flex-col max-w-[388px] w-[336px] h-[280px] items-start justify-between p-8 relative bg-amber-50 rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300
-                ${card3InView ? `${fadeIn} ${scaleIn}` : `${fadeOut} ${scaleOut}`}
-              `}
-            >
-              <p className="relative flex items-center justify-center w-[272px] mt-[-1.00px] [font-family:'Inter-Medium',Helvetica] font-medium text-black text-lg tracking-[-0.09px] leading-[26.1px]">
-                Using this felt like it transformed me completely.
-              </p>
+            <div className={`flex ${isMobile ? 'flex-col items-center gap-6' : 'flex-row items-start gap-12'} w-full`}>
+              <div
+                ref={card3Ref}
+                className={`flex flex-col ${isMobile ? 'w-full max-w-[320px] h-[260px] p-6' : 'max-w-[388px] w-[336px] h-[280px] p-8'} items-center justify-between relative bg-amber-50 rounded-2xl overflow-hidden border border-solid border-[#0000001a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300
+                  ${card3InView ? `${fadeIn} ${scaleIn}` : `${fadeOut} ${scaleOut}`}
+                `}
+              >
+                <div className={`flex items-center ${isMobile ? 'gap-3' : 'gap-6'}`}>
+                  <img
+                    className={`${isMobile ? 'w-32 h-24' : 'w-40 h-32'} aspect-[1] object-cover transition-transform duration-500 hover:rotate-3
+                      ${card3InView ? 'rotate-0' : 'rotate-12'}
+                    `}
+                    alt="Image"
+                    src={image}
+                  />
 
-              <div className="flex items-center gap-4 relative self-stretch w-full flex-[0_0_auto]">
-                <img
-                  className={`relative w-12 h-12 aspect-[1] object-cover transition-transform duration-500 hover:rotate-3
-                    ${card3InView ? 'rotate-0' : 'rotate-12'}
-                  `}
-                  alt="Image"
-                  src={image}
-                />
-
-                <div className="flex flex-col items-start gap-0.5 relative flex-1 grow">
-                  <div className="mt-[-1.00px] [font-family:'Inter-SemiBold',Helvetica] font-semibold text-black leading-6 relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
-                    Carl Caterpillar
-                  </div>
-
-                  <p className="[font-family:'Inter-Medium',Helvetica] font-medium text-[#0000008c] leading-[22.4px] relative flex items-center justify-center self-stretch text-base tracking-[-0.08px]">
-                    Growth at Cocoon &amp; Co.
-                  </p>
+                  
                 </div>
+                <p className={`text-center [font-family:'Inter-Medium',Helvetica] font-medium text-black opacity-80 ${isMobile ? 'text-xl' : 'text-2xl'} tracking-[-0.09px] leading-[1.4]`}>
+                  온라인에서의
+                  <br />피팅 경험
+                </p>
               </div>
+              <p
+                className={`text-lime-200 opacity-90 ${isMobile ? 'text-center mt-6' : 'justify-center items-center ml-[50px] mt-[60px]'}`}
+                style={testimonialHighlightStyle}
+              >
+                AI 피팅 기술로 실제 옷을 입어보고 
+                <br />체형에 맞는 핏을 가상으로 확인하며
+                <br />이전에 없는 피팅을 경험하세요.
+              </p>
             </div>
           </div>
             </div>
           </div>
 
       {/* OQ is Real Section */}
-      <div className="relative w-[1280px] h-[821px] bg-green">
+      <div className={oqSectionClass}>
         <div
           ref={oqRealRef}
-          className={`absolute top-[151px]  mt-[80px] left-[calc(50.00%_-_253px)] h-[186px] flex items-center justify-center text-amber-50 text-8xl tracking-[-0.64px] leading-[135.6px] text-center transition-all duration-1000
-            ${oqRealInView ? 'opacity-100 transform scale-100' : 'opacity-0 transform scale-95'}
+          className={`h-[186px] flex items-center justify-center text-amber-50 text-center transition-all duration-1000 ${oqHeadlineClass}
+            ${oqRealInView ? 'opacity-100 transform scale-100 text-center' : 'opacity-0 transform scale-95'}
           `}
               style={{
             fontFamily: 'ReperipointOblique',
@@ -678,12 +760,9 @@ export const LandingPage = () => {
         </div>
 
             <button
-            onClick={() => navigate('/login')}
-            className="absolute top-[586px] left-[calc(50.00%_-_562px)] w-[1124px] h-[187px] flex bg-amber-50 rounded-[999px] overflow-hidden hover:shadow-lg cursor-pointer group"
-              style={{
-              position: 'relative',
-              isolation: 'isolate'
-            }}
+          onClick={() => navigate('/login')}
+          className={oqButtonClass}
+          style={{ position: 'relative', isolation: 'isolate' }}
           >
             {/* 물이 차오르는 효과를 위한 배경 레이어 */}
             <div 
@@ -708,11 +787,8 @@ export const LandingPage = () => {
             `}</style>
           
           <p 
-            className="flex items-center justify-center mt-[67.5px] w-[634px] h-[52px] ml-[245px] [font-family:'Inter-Medium',Helvetica] font-medium text-green-950 group-hover:text-amber-100 text-4xl tracking-[-0.18px] leading-[52.2px] whitespace-nowrap transition-colors duration-500 delay-200"
-            style={{
-              position: 'relative',
-              zIndex: 2
-            }}
+            className={oqButtonTextClass}
+            style={{ position: 'relative', zIndex: 2 }}
           >
             궁금하지 않나요? OQ 이후 당신의 모습이?
           </p>

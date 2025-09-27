@@ -19,7 +19,7 @@ const SelectModel = () => {
 
   // 재사용 가능한 스타일 클래스
   const cardHoverEffect = "hover:shadow-2xl hover:-translate-y-3 hover:scale-105 transition-all duration-300";
-  const buttonHoverEffect = "hover:bg-amber-950 hover:text-white hover:border-amber-950 hover:scale-105 transition-all duration-1000 cursor-pointer";
+  const buttonHoverEffect = "hover:bg-amber-50 hover:text-green-950  hover:scale-105 transition-all duration-1000 cursor-pointer";
   
   // 내 사진 사용 카드 클릭 핸들러
   const handleMyPhotoClick = () => {
@@ -79,7 +79,7 @@ const SelectModel = () => {
       const gender = "Male"; // 또는 "Female"
 
       const res = await axios.post(
-        `${BASE_URL}/api/images/default-mannequin`,
+        `${BASE_URL}/api/images/model-choice`,
         { gender },
         {
           headers: {
@@ -136,10 +136,10 @@ const SelectModel = () => {
   };
 
   return (
-    <div className="min-h-screen p-5 bg-blue-950" >
-      <div className="bg-white min-h-screen rounded-2xl drop-shadow-2xl mx-auto p-8 w-full max-w-6xl flex flex-col justify-center items-center">
+    <div className="min-h-screen p-5 " style={{ backgroundColor: '#023534' }} >
+      <div className="border-2 border-amber-50 min-h-screen rounded-2xl drop-shadow-2xl mx-auto p-8 w-full max-w-6xl flex flex-col justify-center items-center">
         {/* 하얀색 컨테이너 내용 */}
-        <h1 className="text-2xl font-bold text-center ">모델 선택</h1>
+        <h1 className="text-2xl font-bold text-center text-amber-50 ">모델 선택</h1>
         
         {/* 숨겨진 파일 입력 */}
         <input
@@ -154,16 +154,16 @@ const SelectModel = () => {
         <div className="mt-auto flex gap-8 justify-center items-start">
           {/* 내 사진 사용 카드 */}
           <div 
-            className={`bg-white rounded-2xl shadow-lg p-16 w-96 text-center border-1 border-gray-200 cursor-pointer flex-shrink-0 ${cardHoverEffect} ${
+            className={  `border-2 border-amber-50  rounded-2xl shadow-lg p-16 w-96 text-center border-1 border-gray-200 cursor-pointer flex-shrink-0 ${cardHoverEffect} ${
               selectedFile ? 'ring-2 ring-blue-500' : ''
-            }`}
+            }`} style={{ backgroundColor: '#023534' }}
             onClick={handleMyPhotoClick}
           >
-            <div className="w-16 h-16 bg-gray-100 rounded-full mx-auto mb-4 flex items-center justify-center">
-              <div className="w-8 h-8 bg-gray-600 rounded-full"></div>
+            <div className="w-16 h-16 bg-green-950 border-2 border-amber-50 rounded-full mx-auto mb-4 flex items-center justify-center">
+              {/* <div className="w-8 h-8 bg-amber-50 rounded-full"></div> */}
             </div>
-            <h3 className="text-lg font-semibold mb-3">내 사진 사용</h3>
-            <p className="text-sm text-gray-600 leading-relaxed">
+            <h3 className="text-lg text-amber-50 font-semibold mb-3">내 사진 사용</h3>
+            <p className="text-sm text-amber-50 opacity-70 leading-relaxed">
               본인의 사진을 업로드하여<br />
               개인화된 스타일링을 받아보세요
             </p>
@@ -176,25 +176,25 @@ const SelectModel = () => {
 
           {/* 모델 사용 카드 */}
           <div 
-            className={`rounded-2xl shadow-lg p-16 w-96 text-center border-1 border-gray-200 cursor-pointer flex-shrink-0 ${
+            className={`rounded-2xl shadow-lg p-16 w-96 text-center  cursor-pointer flex-shrink-0 ${
               useModelPhoto 
-                ? 'bg-gray-800' 
-                : `bg-white ${cardHoverEffect}`
+                ? 'bg-amber-50' 
+                :  `bg-[#023534] border-2 border-amber-50 ${cardHoverEffect}`
             }`}
             onClick={!useModelPhoto ? handleModelUseClick : undefined}
           >
             <div className={`w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center ${
-              useModelPhoto ? 'bg-gray-600' : 'bg-gray-100'
+              useModelPhoto ? 'bg-[#023534]' : 'bg-amber-50'
             }`}>
               <div className={`w-8 h-8 rounded-lg ${
-                useModelPhoto ? 'bg-gray-300' : 'bg-gray-600'
+                useModelPhoto ? 'bg-amber-50' : 'bg-[#023534]'
               }`}></div>
             </div>
             <h3 className={`text-lg font-semibold mb-3 ${
-              useModelPhoto ? 'text-white' : 'text-black'
+              useModelPhoto ? 'text-[#023534]' : 'text-amber-50'
             }`}>모델 사용</h3>
             <p className={`text-sm leading-relaxed ${
-              useModelPhoto ? 'text-gray-300' : 'text-gray-600'
+              useModelPhoto ? 'text-[#023534] opacity-80' : 'text-amber-50 opacity-70'
             }`}>
               다양한 AI 모델을 통해<br />
               스타일을 확인해 보세요!
@@ -207,7 +207,7 @@ const SelectModel = () => {
           <div className="mt-4 ml-104">
             <button 
               onClick={handleCancelModelUse}
-              className={`bg-gray-500 text-white px-4 py-2 rounded-lg font-medium cursor-pointer ${buttonHoverEffect}`}
+              className={`bg-[#023534] border-2 border-amber-50 text-amber-50 px-4 py-2 rounded-lg font-medium cursor-pointer ${buttonHoverEffect}`}
             >
               취소하기
             </button>
@@ -218,7 +218,7 @@ const SelectModel = () => {
         <div className="mt-auto mb-[50px]">
           <button 
             onClick={handleDressUpClick}
-            className={`border-2 border-yellow-900 text-yellow-900 px-8 py-3 rounded-lg font-medium cursor-pointer ${buttonHoverEffect}`}
+            className={`border-2 border-amber-50 text-amber-50 px-8 py-3 rounded-lg font-medium cursor-pointer ${buttonHoverEffect}`}
           >
             Dress Up
           </button>

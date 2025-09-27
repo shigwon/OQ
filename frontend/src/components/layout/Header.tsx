@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 interface HeaderProps {
@@ -11,6 +11,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, isMenuOpen, showLoginButt
   const navigate = useNavigate();
   const [isVisible, setIsVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
+  const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
     const controlHeader = () => {
@@ -36,6 +37,43 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, isMenuOpen, showLoginButt
     };
   }, [lastScrollY]);
 
+  useEffect(() => {
+    const handleResize = () => {
+      if (typeof window !== 'undefined') {
+        setIsMobile(window.innerWidth <= 768);
+      }
+    };
+
+    handleResize();
+    window.addEventListener('resize', handleResize);
+
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const containerClasses = useMemo(
+    () => (isMobile
+      ? 'flex items-center justify-between px-4 py-4 w-full'
+      : 'flex items-center justify-between px-8 py-5 max-w-7xl mx-auto'),
+    [isMobile]
+  );
+
+  const navListClasses = useMemo(
+    () => (isMobile
+      ? 'flex items-center gap-4'
+      : 'flex space-x-8'),
+    [isMobile]
+  );
+
+  const navLinkClass = useMemo(
+    () => `header__nav-lnk text-white transition-all duration-300 font-medium tracking-wider transform hover:translate-y-[-2px] hover:drop-shadow-lg ${isMobile ? 'text-sm' : 'text-base'}`,
+    [isMobile]
+  );
+
+  const buttonClass = useMemo(
+    () => `header__nav-lnk text-white transition-all duration-300 font-medium tracking-wider border border-white rounded-full hover:bg-white transform hover:scale-105 hover:shadow-lg ${isMobile ? 'px-3 py-1.5 text-sm' : 'px-4 py-2 text-base'} ${!showLoginButton && isMenuOpen ? 'bg-white text-black' : ''}`,
+    [isMobile, isMenuOpen, showLoginButton]
+  );
+
   return (
     <header 
       className={`fixed top-0 left-0 right-0 z-50 bg-transparent transition-transform duration-500 ease-in-out ${
@@ -43,7 +81,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, isMenuOpen, showLoginButt
       }`}
       
     >
-      <div className="flex items-center justify-between px-8 py-5 max-w-7xl mx-auto">
+      <div className={containerClasses}>
         {/* Logo */}
         <div className="header__logo-wrap">
           <a 
@@ -59,11 +97,11 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, isMenuOpen, showLoginButt
         <div className="header__right">
           <nav className="header__nav">
             {/* Navigation Links */}
-            <ul className="flex space-x-8">
+            <ul className={navListClasses}>
               <li className="header__nav-item">
                 <a 
                   href="/main" 
-                  className="header__nav-lnk text-white hover:text-gray-300 transition-all duration-300 font-medium tracking-wider transform hover:translate-y-[-2px] hover:drop-shadow-lg"
+                  className={`${navLinkClass} hover:text-gray-300`}
                   style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
                 >
                   MAIN
@@ -72,7 +110,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, isMenuOpen, showLoginButt
               <li className="header__nav-item">
                 <a 
                   href="/services" 
-                  className="header__nav-lnk text-white hover:text-gray-300 transition-all duration-300 font-medium tracking-wider transform hover:translate-y-[-2px] hover:drop-shadow-lg"
+                  className={`${navLinkClass} hover:text-gray-300`}
                   style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
                 >
                   SERVICES
@@ -81,18 +119,16 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, isMenuOpen, showLoginButt
               <li className="header__nav-item">
                 <a 
                   href="/about" 
-                  className="header__nav-lnk text-white hover:text-gray-300 transition-all duration-300 font-medium tracking-wider transform hover:translate-y-[-2px] hover:drop-shadow-lg"
+                  className={`${navLinkClass} hover:text-gray-300`}
                   style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
                 >
                   ABOUT
                 </a>
               </li>
-              <li className="header__nav-item transform translate-y-[-10px]">
+              <li className={`header__nav-item ${isMobile ? '' : 'transform translate-y-[-10px]'}`}>
                 <button 
                   onClick={showLoginButton ? () => navigate('/login') : onMenuToggle}
-                  className={`header__nav-lnk text-white hover:text-black transition-all duration-300 font-medium tracking-wider border border-white px-4 py-2 rounded-full hover:bg-white transform hover:scale-105 hover:shadow-lg ${
-                    !showLoginButton && isMenuOpen ? 'bg-white text-black' : ''
-                  }`}
+                  className={`${buttonClass} ${isMobile ? '' : 'hover:text-black'}`}
                   style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
                 >
                   {showLoginButton ? 'LOGIN' : 'MENU'}
