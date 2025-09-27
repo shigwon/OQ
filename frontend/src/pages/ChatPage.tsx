@@ -6,6 +6,7 @@ import ChatHistorySidebar from '../components/ChatPage/ChatHistorySidebar';
 import api from '../utils/api';
 import { fetchOutfitImages } from '../utils/outfitApi';
 import OQLogoWhite from '../assets/logos/OQ_Logo_white.png';
+import StarLoadingSpinner from '../components/ChatPage/StarLoadingSpinner';
 
 interface OutfitItem {
   category: string;
@@ -441,7 +442,7 @@ function ChatPage() {
     const aiMessageId = (Date.now() + 1).toString();
     const aiMessage: ChatMessage = {
       id: aiMessageId,
-      message: '<div class="flex items-center gap-1"><div class="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div><div class="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style="animation-delay: 0.3s"></div><div class="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style="animation-delay: 0.6s"></div><span class="ml-2 text-sm">생각중...</span></div>',
+      message: 'LOADING_STARS_ANIMATION',
       sender: 'ai',
       timestamp: new Date(),
     };
@@ -751,21 +752,23 @@ function ChatPage() {
       />
 
       {/* 메인 컨텐츠 영역 */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden">
+      <div
+        className="flex-1 flex flex-col h-full overflow-hidden"
+      >
         {/* 헤더 */}
-        <header className="bg-[#01282a] border-b border-white/10 px-6 py-3 flex-shrink-0">
+        <header className="bg-[#01282a] border-b border-white/10 px-3 py-2 sm:px-6 sm:py-3 flex-shrink-0">
           <div className="flex items-center justify-between max-w-5xl mx-auto">
-            <div className="flex items-center gap-3">
-              <h1 className="text-lg font-bold text-white">스타일 추천</h1>
-              <div className="border-l border-gray-600 h-6 mx-2"></div>
-              <p className="text-gray-300 text-sm font-semibold">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <h1 className="text-sm sm:text-lg font-bold text-white">스타일 추천</h1>
+              <div className="border-l border-gray-600 h-5 sm:h-6 mx-1.5 sm:mx-2"></div>
+              <p className="text-gray-300 text-xs sm:text-sm font-semibold">
                 {sessionTitle || (sessionId ? `대화 #${sessionId}` : '새로운 대화')}
               </p>
             </div>
             <div className="flex gap-2">
               <button
                 onClick={() => window.history.back()}
-                className="px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-xs text-gray-300 hover:bg-white/10 hover:border-white/20 transition-all"
+                className="px-2.5 sm:px-3 py-1 bg-white/5 border border-white/10 rounded-lg text-[11px] sm:text-xs text-gray-300 hover:bg-white/10 hover:border-white/20 transition-all"
               >
                 뒤로가기
               </button>
@@ -864,38 +867,43 @@ function ChatPage() {
             /* 채팅 진행 중 화면 */
             <div className="flex-1 flex flex-col overflow-hidden relative">
               <div className="flex-1 overflow-y-auto">
-                <div className="max-w-4xl mx-auto w-full pt-6 pb-32 flex-1 flex flex-col">
-                  <div className="flex flex-col gap-6 px-6 flex-1">
+                <div className="max-w-4xl mx-auto w-full pt-4 sm:pt-6 pb-28 sm:pb-32 flex-1 flex flex-col">
+                  <div className="flex flex-col gap-4 sm:gap-6 px-3 sm:px-6 flex-1">
                     {messages.map((message) => (
                       <div
                         key={message.id}
-                        className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'} items-start gap-3 group`}
+                        className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'} items-start gap-2 sm:gap-3 group`}
                       >
                         {message.sender === 'ai' && (
-                          <div className="w-8 h-8 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-lg flex items-center justify-center text-white flex-shrink-0 shadow-md">
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <div className="w-7 h-7 sm:w-8 sm:h-8 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-lg flex items-center justify-center text-white flex-shrink-0 shadow-md">
+                            <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
                             </svg>
                           </div>
                         )}
                         <div
-                          className={`max-w-3xl ${
+                          className={`max-w-[90%] sm:max-w-3xl ${
                             message.sender === 'user'
-                              ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white px-5 py-3 rounded-sm shadow-lg'
-                              : 'bg-[#01282a] border border-white/10 text-gray-100 px-5 py-4 rounded-2xl shadow-xl'
+                              ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white px-4 sm:px-5 py-2.5 sm:py-3 rounded-md sm:rounded-sm shadow-lg text-sm sm:text-base'
+                              : 'bg-[#01282a] border border-white/10 text-gray-100 px-4 sm:px-5 py-3 sm:py-4 rounded-2xl shadow-xl text-sm sm:text-base'
                           }`}
                         >
-                          <div
-                            className="text-sm leading-relaxed whitespace-pre-wrap m-0"
-                            dangerouslySetInnerHTML={{
-                              __html: (message.message || '')
-                                .replace(/\\n/g, '<br />')
-                                .replace(/\n/g, '<br />')
-                                .replace(/\r\n/g, '<br />')
-                                .replace(/\r/g, '<br />')
-                                .replace(/(<br\s?\/?>\s*){2,}/g, '<br />')
-                            }}
-                          />
+                          {message.sender === 'ai' && message.message === 'LOADING_STARS_ANIMATION' ? (
+                            <div className="flex items-center justify-center gap-2 py-1.5">
+                              <StarLoadingSpinner size={20} className="py-0" />
+                            </div>
+                          ) : (
+                            <div
+                              className="text-sm leading-relaxed whitespace-pre-wrap m-0 sm:text-base"
+                              dangerouslySetInnerHTML={{
+                                __html: (message.message || '')
+                                  .replace(/\n/g, '<br />')
+                                  .replace(/\r\n/g, '<br />')
+                                  .replace(/\r/g, '<br />')
+                                  .replace(/(<br\s?\/?>\s*){2,}/g, '<br />')
+                              }}
+                            />
+                          )}
 
                           {message.sender === 'ai' && isClothingRecommendation(message.message || '') && (
                             <div className="mt-4 pt-3 border-t border-white/10">
@@ -925,7 +933,7 @@ function ChatPage() {
                             </div>
                           )}
 
-                          <p className="text-xs opacity-50 mt-2.5 m-0">
+                          <p className="text-[10px] sm:text-xs opacity-50 mt-2 sm:mt-2.5 m-0">
                             {message.timestamp.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
                           </p>
                         </div>

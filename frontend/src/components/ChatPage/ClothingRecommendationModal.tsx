@@ -445,409 +445,192 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
     }
   };
 
+  const renderRecommendationCard = (recommendation: ClothingRecommendation, index: number) => {
+    const topItems = recommendation.items.filter(item => item.category === '상의');
+    const bottomItems = recommendation.items.filter(item => item.category === '하의' || item.category === '스커트');
+    const otherItems = recommendation.items.filter(item => !['상의', '하의', '스커트'].includes(item.category));
+
+    const renderGarmentFrame = (item: ClothingItem | undefined, label: string) => {
+      if (!item) return null;
+      return (
+        <div className="relative rounded-[22px] w-6/13 bg-white p-4 text-black outline outline-[3px] outline-offset-[-3px] outline-amber-50/80">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              
+              <div className="text-base font-normal text-black">
+                <div className="font-semibold text-neutral-900">{label}</div>
+                <div className="mt-0.5 leading-snug text-sm">
+                  컬러 : {item.color || '기본'}<br />
+                  종류 : {getClothingName(item.item) || '의류'}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="mt-4 rounded-[20px] bg-neutral-200 ">
+            <div className="relative flex aspect-[3/4] items-center justify-center overflow-hidden rounded-[16px] bg-neutral-100">
+              <img
+                src={getItemImage(item.category, item.item, item.imageBase64)}
+                alt={item.item}
+                className="h-full w-full object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    return (
+      <div
+        key={`${recommendation.title}-${index}`}
+        className="rounded-[30px] bg-[#023534] px-3 py-4 outline outline-[2px] outline-offset-[-6px] outline-amber-50/60"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="text-lg font-extrabold text-amber-50 line-clamp-2">
+            {recommendation.title || `추천 ${index + 1}`}
+          </h3>
+          <button
+            onClick={async () => {
+              const personFile = await fetchImageAsFile();
+              if (personFile) {
+                setCurrentRecommendation(recommendation);
+                await handleTryOn(personFile, recommendation);
+              }
+            }}
+            disabled={loading}
+            className="rounded-full bg-[#023534] px-3 py-2 text-sm font-semibold text-white shadow-inner outline outline-[2px] outline-offset-[-2px] outline-amber-50/70 transition 
+            hover:bg-amber-50 hover:text-[#023534] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? '합성중...' : '미리보기'}
+          </button>
+        </div>
+
+        <div className=" space-y-2 text-yellow-50/90 ">
+          <div
+            className="text-base font-bold leading-relaxed"
+            dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.description) }}
+          />
+          <div
+            className="text-sm leading-relaxed text-yellow-50/80"
+            dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.styling_tips || '') }}
+          />
+        </div>
+
+        <div className="mt-4 flex flex-wrap  justify-between">
+          {renderGarmentFrame(topItems[0], '상의')}
+          {renderGarmentFrame(bottomItems[0], bottomItems[0]?.category === '스커트' ? '스커트' : '하의')}
+        </div>
+
+        {otherItems.length > 0 && (
+          <div className="mt-5 space-y-2">
+            <h4 className="text-xl font-semibold text-amber-50">추가 아이템</h4>
+            <div className="grid gap-2">
+              {otherItems.map((item, idx) => (
+                <div
+                  key={`${item.item}-${idx}`}
+                  className="flex items-center justify-between rounded-[14px] bg-white/10 px-2 py-2 text-xs text-amber-50"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="text-base">{getCategoryIcon(item.category)}</span>
+                    <div>
+                      <div className="font-semibold text-amber-50">{getClothingName(item.item)}</div>
+                      <div className="text-[10px] text-yellow-50/80">{item.color}</div>
+                    </div>
+                  </div>
+                  <div className="h-4 w-4 rounded-md" style={{ backgroundColor: item.color || '#0f172a' }} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="mt-6 space-y-5">
+          <div>
+            <h3 className="text-[20px] font-extrabold text-amber-50">스타일링 팁</h3>
+            <p
+              className="mt-2 text-base leading-relaxed text-yellow-50/90"
+              dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.styling_tips) }}
+            />
+          </div>
+          <div>
+            <h3 className="text-[20px] font-extrabold text-amber-50">TPO 적합성</h3>
+            <p
+              className="mt-2 text-base leading-relaxed text-yellow-50/90"
+              dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.tpo_reason || '') }}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <>
       <style>
         {`
-          .modal-container * {
+          .modal-prevent-default * {
             cursor: default !important;
           }
-          .modal-container button {
+          .modal-prevent-default button {
             cursor: pointer !important;
           }
-          .modal-container input {
+          .modal-prevent-default input {
             cursor: text !important;
+          }
+          .modal-prevent-default ::-webkit-scrollbar {
+            display: none;
+          }
+          .modal-prevent-default {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
           }
         `}
       </style>
-      <div
-        className="modal-container"
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          zIndex: 99999,
-          display: "flex",
-          pointerEvents: "all",
-          cursor: "default",
-        }}
-      >
-        <div
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.5)",
-          }}
-          onClick={onClose}
-        />
-
-        <div
-          style={{
-            position: "relative",
-            marginLeft: "auto",
-            height: "100%",
-            width: "500px",
-            backgroundColor: "white",
-            boxShadow: "-4px 0 20px rgba(0, 0, 0, 0.15)",
-            transform: isOpen ? "translateX(0)" : "translateX(100%)",
-            transition: "transform 0.3s ease-out",
-            overflow: "hidden",
-            display: "flex",
-            flexDirection: "column",
-            pointerEvents: "all",
-            cursor: "default",
-          }}
-        >
-          {/* 헤더 */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              padding: "16px",
-              borderBottom: "1px solid #e5e7eb",
-              backgroundColor: "white",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-              <div
-                style={{
-                  width: "32px",
-                  height: "32px",
-                  backgroundColor: "#ff6b35",
-                  borderRadius: "8px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <span
-                  style={{ color: "white", fontSize: "14px", fontWeight: "bold" }}
-                >
-                  👗
-                </span>
-              </div>
-              <div>
-                <h2
-                  style={{
-                    fontSize: "18px",
-                    fontWeight: "600",
-                    color: "#1f2937",
-                    margin: 0,
-                  }}
-                >
-                  AI 옷 추천
-                </h2>
-                <p style={{ fontSize: "14px", color: "#6b7280", margin: 0 }}>
-                  상황에 맞는 완벽한 코디
+      <div className="modal-prevent-default fixed inset-0 z-[99999] flex items-center justify-end bg-black/60 px-2 py-5">
+        <div className="absolute inset-0" onClick={onClose} />
+        <div className={`relative z-10 flex h-full w-full max-w-[520px] flex-col overflow-hidden rounded-[30px] bg-[#023534] text-amber-50 shadow-[0_0_30px_rgba(0,0,0,0.45)]  transition-transform duration-300 ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+          <header className="bg-teal-900/60 px-3 pb-3 pt-4">
+            <div className="flex items-start justify-between">
+              <div className="space-y-2">
+                <div className="text-xl font-extrabold text-amber-50">OQ curation service</div>
+                <p className="max-w-[200px]  text-sm font-medium leading-snug text-yellow-50/90">
+                  당신을 위한<br />
+                  당신만을 위한 코디네이션
                 </p>
               </div>
+              <button
+                onClick={onClose}
+                className="rounded-full bg-transparent p-1 text-amber-50 transition hover:bg-white/10"
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
             </div>
-            <button
-              onClick={onClose}
-              style={{
-                padding: "8px",
-                backgroundColor: "transparent",
-                border: "none",
-                borderRadius: "8px",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                transition: "background-color 0.2s",
-              }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.backgroundColor = "#f3f4f6";
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.backgroundColor = "transparent";
-              }}
-            >
-              <svg
-                style={{ width: "20px", height: "20px", color: "#6b7280" }}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            </button>
-          </div>
+            <div className="mt-3 h-px w-full bg-amber-50/60" />
+          </header>
 
-          {/* 추천 목록 */}
-          <div style={{ flex: 1, overflowY: "auto", padding: "16px" }}>
+          <div className="flex-1 overflow-y-auto  py-4 space-y-3">
             {recommendations && recommendations.length > 0 ? (
-              recommendations.map((recommendation, index) => (
-                <div
-                  key={index}
-                  style={{
-                    backgroundColor: "#f9fafb",
-                    borderRadius: "12px",
-                    padding: "16px",
-                    border: "1px solid #e5e7eb",
-                    marginBottom: "24px",
-                  }}
-                >
-                  {/* 제목 + 버튼 */}
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "flex-start",
-                      justifyContent: "space-between",
-                      marginBottom: "12px",
-                      gap: "12px",
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flex: 1, minWidth: 0 }}>
-                      <span
-                        style={{
-                          backgroundColor: "#ff6b35",
-                          color: "white",
-                          fontSize: "12px",
-                          fontWeight: "bold",
-                          padding: "4px 8px",
-                          borderRadius: "20px",
-                          flexShrink: 0,
-                        }}
-                      >
-                        {index + 1}
-                      </span>
-                      <h3
-                        style={{
-                          fontWeight: "600",
-                          color: "#1f2937",
-                          fontSize: "14px",
-                          margin: 0,
-                          lineHeight: "1.3",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {recommendation.title}
-                      </h3>
-                    </div>
-
-                    {/* 버튼 그룹 */}
-                    <div style={{ display: "flex", gap: "6px", flexShrink: 0 }}>
-                      <button
-                        onClick={async () => {
-                          const personFile = await fetchImageAsFile();
-                          if (personFile) {
-                            setCurrentRecommendation(recommendation); // 현재 추천 저장
-                            await handleTryOn(personFile, recommendation);
-                          }
-                        }}
-                        disabled={loading}
-                        style={{
-                          padding: "6px 10px",
-                          backgroundColor: "#3b82f6",
-                          color: "white",
-                          border: "none",
-                          borderRadius: "6px",
-                          cursor: "pointer",
-                          fontSize: "11px",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {loading ? "합성중" : "미리보기"}
-                      </button>
-                      {/* 🔥 TryOnModal 단순 호출 */}
-                      {showTryOnModal && !tryOnUrl && (
-                        <TryOnModal
-                          imageUrl=""
-                          onClose={() => setShowTryOnModal(false)}
-                        />
-                      )}
-                    </div>
-                  </div>
-
-                  <p
-                    style={{
-                      fontSize: "14px",
-                      color: "#6b7280",
-                      marginBottom: "16px",
-                      lineHeight: "1.5",
-                      margin: "0 0 16px 0",
-                    }}
-                    dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.description) }}
-                  />
-
-                  {/* 아이템 리스트 */}
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "repeat(2, 1fr)",
-                      gap: "12px",
-                      marginBottom: "16px",
-                    }}
-                  >
-                    {recommendation.items.map((item, itemIndex) => (
-                      <div
-                        key={itemIndex}
-                        style={{
-                          backgroundColor: "white",
-                          borderRadius: "8px",
-                          padding: "12px",
-                          border: "1px solid #f3f4f6",
-                          transition: "border-color 0.2s",
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "8px",
-                            marginBottom: "8px",
-                          }}
-                        >
-                          <span style={{ fontSize: "18px" }}>
-                            {getCategoryIcon(item.category)}
-                          </span>
-                          <span
-                            style={{
-                              fontSize: "12px",
-                              fontWeight: "500",
-                              color: "#6b7280",
-                            }}
-                          >
-                            {item.category}
-                          </span>
-                        </div>
-                        <div
-                          style={{
-                            aspectRatio: "1",
-                            backgroundColor: "#f3f4f6",
-                            borderRadius: "8px",
-                            marginBottom: "8px",
-                            overflow: "hidden",
-                          }}
-                        >
-                          <img
-                            src={getItemImage(item.category, item.item, item.imageBase64)}
-                            alt={item.item}
-                            style={{
-                              width: "100%",
-                              height: "100%",
-                              objectFit: "contain",
-                              backgroundColor: "white",
-                            }}
-                          />
-                        </div>
-                        <div>
-                          <h4
-                            style={{
-                              fontWeight: "500",
-                              fontSize: "14px",
-                              color: "#1f2937",
-                              marginBottom: "4px",
-                              lineHeight: "1.2",
-                            }}
-                          >
-                            {getClothingName(item.item)}
-                          </h4>
-                          <span style={{ fontSize: "12px", color: "#6b7280" }}>
-                            {item.color}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <div>
-                    <h3
-                      style={{
-                        fontSize: "15px",
-                        fontWeight: "600",
-                        color: "#1f2937",
-                        marginBottom: "8px",
-                      }}
-                    >
-                      스타일링 팁
-                    </h3>
-                    <p
-                      style={{
-                        fontSize: "14px",
-                        color: "#374151",
-                        marginBottom: "16px",
-                        lineHeight: "1.5",
-                        margin: "0 0 16px 0",
-                      }}
-                      dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.styling_tips) }}
-                    />
-                    <h3
-                      style={{
-                        fontSize: "15px",
-                        fontWeight: "600",
-                        color: "#1f2937",
-                        marginBottom: "8px",
-                      }}
-                    >
-                      TPO 적합성
-                    </h3>
-                    <p
-                      style={{
-                        fontSize: "14px",
-                        color: "#374151",
-                        marginBottom: "16px",
-                        lineHeight: "1.5",
-                        margin: "0 0 16px 0",
-                      }}
-                      dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.tpo_reason || '') }}
-                    />
-                  </div>
-
-                </div>
-              ))
+              recommendations.map((recommendation, index) => renderRecommendationCard(recommendation, index))
             ) : (
-              <div style={{ textAlign: "center", padding: "48px 0" }}>
-                <h3 style={{ fontSize: "18px", color: "#1f2937" }}>
-                  추천 정보 없음
-                </h3>
-                <p style={{ color: "#6b7280" }}>
-                  AI가 추천을 생성하지 못했습니다.
-                </p>
+              <div className="flex h-full flex-col items-center justify-center text-center text-yellow-50/80">
+                <h3 className="text-lg font-bold">추천 정보 없음</h3>
+                <p className="mt-2 text-sm">AI가 추천을 생성하지 못했습니다.</p>
               </div>
             )}
           </div>
 
-          {/* 확인 버튼 */}
-          <div
-            style={{
-              borderTop: "1px solid #e5e7eb",
-              padding: "16px",
-              backgroundColor: "white",
-            }}
-          >
+          <footer className="bg-teal-900/60 px-3 py-3">
             <button
               onClick={onClose}
-              style={{
-                width: "100%",
-                backgroundColor: "#ff6b35",
-                color: "white",
-                fontWeight: "500",
-                padding: "12px 16px",
-                borderRadius: "8px",
-                border: "none",
-                cursor: "pointer",
-              }}
+              className="w-full rounded-full border border-amber-50 bg-[#023534] py-2 text-base font-semibold text-amber-50 transition hover:bg-amber-50 hover:text-[#023534]"
             >
               확인
             </button>
-          </div>
+          </footer>
         </div>
       </div>
 
-      {/* 🔥 합성 결과 TryOnModal */}
       {showTryOnModal && tryOnUrl && (
         <TryOnModal
           imageUrl={tryOnUrl}
