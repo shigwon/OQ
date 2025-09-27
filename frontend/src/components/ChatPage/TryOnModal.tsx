@@ -80,7 +80,7 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
 
       // AI 추천의 각 옷을 개별적으로 옷장에 저장하되, setId로 연결
       // 순차적으로 처리하여 서버 부하 방지
-      const itemImageUrls = [];
+      const itemImageUrls: { category: string; url: string | null }[] = [];
 
       for (const item of recommendation.items) {
         // Base64 이미지를 S3에 업로드하여 URL 받기
