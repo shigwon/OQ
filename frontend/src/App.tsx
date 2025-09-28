@@ -53,14 +53,21 @@ function AppContent() {
     initializeFromToken();
   }, [initializeFromToken]);
 
-  // 커서 트레일 효과 초기화
+  // 커서 트레일 효과 - 특정 페이지에서만 활성화
   useEffect(() => {
-    initCursorTrail();
+    const cursorEnabledPages = ['/', '/login', '/signup', '/find-id', '/reset-password'];
+    const shouldShowCursor = cursorEnabledPages.includes(location.pathname);
+
+    if (shouldShowCursor) {
+      initCursorTrail();
+    } else {
+      cleanupCursorTrail();
+    }
 
     return () => {
       cleanupCursorTrail();
     };
-  }, []);
+  }, [location.pathname]);
 
   return (
     <div className="min-h-screen bg-white dark:bg-dark-bg text-black dark:text-white transition-colors duration-200">

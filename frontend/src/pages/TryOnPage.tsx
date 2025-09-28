@@ -11,11 +11,11 @@ const TryOnPage: React.FC = () => {
 
   const [loading, setLoading] = useState(false);
 
-  const API_URL =
+  const API_URL = import.meta.env.VITE_AILAB_API_URL ||
     "https://www.ailabapi.com/api/portrait/editing/try-on-clothes-pro";
-  const RESULT_URL =
+  const RESULT_URL = import.meta.env.VITE_AILAB_RESULT_URL ||
     "https://www.ailabapi.com/api/common/query-async-task-result";
-  const API_KEY = "api-key"; // 실제 API 키 넣기
+  const API_KEY = import.meta.env.VITE_AILAB_API_KEY || "api-key";
 
 
   // 이미지 파일을 표준 PNG로 변환하는 함수
@@ -101,7 +101,7 @@ const TryOnPage: React.FC = () => {
     try {
       setLoading(true);
       const res = await fetch(
-        `https://www.ailabapi.com/api/common/query-async-task-result?task_id=${encodeURIComponent(
+        `${RESULT_URL}?task_id=${encodeURIComponent(
           inputTaskId
         )}`,
         {
