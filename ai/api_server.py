@@ -920,19 +920,45 @@ def parse_clothing_item(item_text: str) -> Dict[str, str]:
         "바지": "bottom", "하의": "bottom", "팬츠": "bottom", "청바지": "bottom",
         "치마": "bottom", "슬랙스": "bottom", "반바지": "bottom", "스웻팬츠": "bottom",
         "면바지": "bottom",
+
+        # 세부 카테고리 매핑 (구체적인 설명 포함)
+        "체크 셔츠": "shirt", "체크셔츠": "shirt", "프린팅 티셔츠": "t-shirt",
+        "프린팅티셔츠": "t-shirt", "프린트 티셔츠": "t-shirt", "그래픽 티셔츠": "t-shirt",
+        "후디": "jumper", "후드티": "jumper", "후드 티셔츠": "jumper", "후드 스웨터": "jumper",
+        "니트": "sweater", "니트 스웨터": "sweater", "카라 티셔츠": "t-shirt",
+        "긴팔 티셔츠": "t-shirt", "반팔 티셔츠": "t-shirt", "민소매": "vest",
+        "데님 재킷": "jacket", "청재킷": "jacket", "가죽 재킷": "jacket",
+        "패딩": "jacket", "패딩 점퍼": "jacket", "다운 재킷": "jacket",
+        "롱 코트": "coat", "트렌치 코트": "coat", "울 코트": "coat",
+
+        # 하의 세부 매핑
+        "청바지": "bottom", "데님": "bottom", "진": "bottom", "면바지": "bottom",
+        "슬랙스": "bottom", "정장 바지": "bottom", "캐주얼 바지": "bottom",
+        "트레이닝 팬츠": "bottom", "조거 팬츠": "bottom", "레깅스": "bottom",
+        "미니스커트": "bottom", "롱스커트": "bottom", "플리츠 스커트": "bottom",
+
         # 영어 카테고리
         **dataset_categories,
         # 추가 영어 매핑
         "hoodie": "jumper", "sweatshirt": "jumper", "pants": "bottom", "jeans": "bottom",
         "skirt": "bottom", "shorts": "bottom", "trousers": "bottom", "slacks": "bottom",
-        "dress": "onepiece(dress)", "sweatpants": "bottom"
+        "dress": "onepiece(dress)", "sweatpants": "bottom", "check shirt": "shirt",
+        "print t-shirt": "t-shirt", "graphic tee": "t-shirt", "polo shirt": "shirt",
+        "dress shirt": "shirt", "casual shirt": "shirt", "denim jacket": "jacket",
+        "leather jacket": "jacket", "down jacket": "jacket", "trench coat": "coat",
+        "wool coat": "coat", "cardigan sweater": "cardigan", "knit sweater": "sweater"
     }
 
-    # 개선된 카테고리 추출 (우선순위 적용)
+    # 개선된 카테고리 추출 (우선순위 적용 - 긴 키워드부터 매칭)
     item_lower = item_text.lower()
-    for korean_cat, english_cat in categories.items():
+
+    # 키워드 길이 순으로 정렬하여 더 구체적인 매칭 우선
+    sorted_categories = sorted(categories.items(), key=lambda x: len(x[0]), reverse=True)
+
+    for korean_cat, english_cat in sorted_categories:
         if korean_cat.lower() in item_lower:
             item_info["category_name"] = english_cat
+            print(f"카테고리 매칭: '{korean_cat}' -> '{english_cat}' (텍스트: {item_text})")
             break
 
     # 데이터셋 기반 색상 추출
