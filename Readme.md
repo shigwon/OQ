@@ -6,6 +6,11 @@
   <p>AI가 분석하는 TPO 맞춤 스타일링으로 당신만의 완벽한 코디를 찾아보세요</p>
 </div>
 
+<video width="500" controls>
+  <source src="\S13P21C202\exec\13기_특화PJT_영상_포트폴리오_C202.mp4" type="video/mp4">
+  브라우저가 video 태그를 지원하지 않습니다.
+</video>
+
 ## 프로젝트 개요
 
 **OQ**는 사용자의 **TPO**(Time-Place-Occasion)와 개인 스타일 선호도, 실시간 날씨 정보를 종합 분석하여 최적의 의류 조합을 추천하는 AI 기반 큐레이션 서비스입니다.
