@@ -52,9 +52,9 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
   const [file, setFile] = useState<File | null>(null);
 
 
-  const API_URL = "https://www.ailabapi.com/api/portrait/editing/try-on-clothes-pro";
-  const RESULT_URL = "https://www.ailabapi.com/api/common/query-async-task-result";
-  const API_KEY = "api";
+  const API_URL = import.meta.env.VITE_AILAB_API_URL || "https://www.ailabapi.com/api/portrait/editing/try-on-clothes-pro";
+  const RESULT_URL = import.meta.env.VITE_AILAB_RESULT_URL || "https://www.ailabapi.com/api/common/query-async-task-result";
+  const API_KEY = import.meta.env.VITE_AILAB_API_KEY || "api";
 
   console.log("내 상태", user);
   console.log("모델 이미지",modelImg);
