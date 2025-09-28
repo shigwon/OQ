@@ -556,9 +556,9 @@ class ClothingRecommendationAgent:
                 """
 
                 response = self.client.chat.completions.create(
-                    model="gpt-4o-mini",
+                    model="gpt-5-mini",
                     messages=[{"role": "user", "content": tpo_analysis_prompt}],
-                    temperature=0.1,
+                    temperature=0.4,
                     max_tokens=800,
                     timeout=15
                 )
@@ -635,9 +635,9 @@ class ClothingRecommendationAgent:
             """
 
             response = self.client.chat.completions.create(
-                model="gpt-4o-mini",
+                model="gpt-5-mini",
                 messages=[{"role": "user", "content": relevance_check_prompt}],
-                temperature=0.1,
+                temperature=0.4,
                 max_tokens=800,
                 timeout=20
             )
@@ -720,9 +720,9 @@ class ClothingRecommendationAgent:
             """
 
             response = self.client.chat.completions.create(
-                model="gpt-4o-mini",
+                model="gpt-5-mini",
                 messages=[{"role": "user", "content": tpo_analysis_prompt}],
-                temperature=0.1,
+                temperature=0.4,
                 max_tokens=800,
                 timeout=20
             )
@@ -997,12 +997,12 @@ class ClothingRecommendationAgent:
         
         try:
             response = self.client.chat.completions.create(
-                model="gpt-4o-mini",
+                model="gpt-5-mini",
                 messages=[
                     {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.1,
+                temperature=0.4,
                 max_tokens=800,
                 timeout=20
             )
@@ -1521,12 +1521,12 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         
         try:
             response = self.client.chat.completions.create(
-                model="gpt-4o-mini",
+                model="gpt-5-mini",
                 messages=[
                     {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.1,
+                temperature=0.4,
                 max_tokens=800,
                 timeout=20
             )
@@ -1623,9 +1623,9 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
 
             try:
                 response = self.client.chat.completions.create(
-                    model="gpt-4o-mini",
+                    model="gpt-5-mini",
                     messages=[{"role": "user", "content": summary_prompt}],
-                    temperature=0.1,
+                    temperature=0.4,
                 max_tokens=800,
                 timeout=20
                 )
@@ -1770,12 +1770,12 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         
         try:
             response = self.client.chat.completions.create(
-                model="gpt-4o-mini",
+                model="gpt-5-mini",
                 messages=[
                     {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.1,
+                temperature=0.4,
                 max_tokens=800,
                 timeout=20
             )
@@ -2581,11 +2581,16 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         - 비 예보시 빠르게 마르는 소재나 방수 기능 언급
         - 바람이 강하면 바람막이 기능이나 밀착 핏 권장
 
-        **🚨 필수: 반드시 정확히 3개의 서로 다른 추천 코디를 제공하세요!**
-        **각 추천은 완전히 다른 스타일과 아이템으로 구성되어야 합니다.**
-        **아이템, 색상, 소재를 모두 구체적으로 명시하세요.**
+        **중요: 제목과 설명에서 정확한 카테고리와 색상만 사용하세요.**
 
-        **🔥 중요: 반드시 아래 데이터셋의 정확한 카테고리 이름만 사용하세요 (임의 이름 금지!):**
+        **허용되는 표현만 사용:**
+        - "화이트 셔츠", "블랙 셔츠", "블루 셔츠" (shirt)
+        - "화이트 티셔츠", "블랙 티셔츠", "그레이 티셔츠" (t-shirt)
+        - "블랙 스웨터", "블루 스웨터", "그레이 스웨터" (sweater)
+        - "블랙 재킷", "블루 재킷", "그레이 재킷" (jacket)
+        - "블랙 팬츠", "블루 팬츠", "그레이 팬츠", "화이트 팬츠" (bottom)
+
+        **사용 가능한 카테고리와 색상:**
 
         **상의 카테고리 (이 중에서만 선택):**
         - coat (코트)
@@ -2608,38 +2613,40 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         **소재 (이 중에서만 선택):**
         Cotton, Wool, Polyester, Nylon, Silk, Hemp
 
+        🚨🚨🚨 중요: 다른 텍스트 없이 오직 JSON만 응답하세요! 설명이나 마크다운 없이 순수 JSON만! 🚨🚨🚨
+
         다음 JSON 형식으로 정확히 3가지 추천 코디를 제공하세요:
         {{
             "recommendations": [
                 {{
-                    "title": "첫 번째 코디 제목",
-                    "description": "첫 번째 코디 설명",
+                    "title": "화이트 셔츠와 블랙 팬츠 조합",
+                    "description": "화이트 셔츠와 블랙 팬츠로 깔끔하고 세련된 룩을 연출할 수 있어요.",
                     "items": [
                         {{"category": "상의", "item": "shirt", "color": "White", "material": "Cotton"}},
                         {{"category": "하의", "item": "bottom", "color": "Black", "material": "Cotton"}}
                     ],
-                    "styling_tips": "첫 번째 스타일링 팁",
-                    "tpo_reason": "첫 번째 TPO 적합성"
+                    "styling_tips": "화이트 셔츠는 블랙 팬츠와 매치하면 클래식한 느낌을 줄 수 있어요.",
+                    "tpo_reason": "깔끔한 조합으로 다양한 상황에 적합해요."
                 }},
                 {{
-                    "title": "두 번째 코디 제목 (완전히 다른 스타일)",
-                    "description": "두 번째 코디 설명",
+                    "title": "블루 스웨터와 그레이 팬츠 조합",
+                    "description": "블루 스웨터와 그레이 팬츠로 편안하면서도 스타일리시한 룩을 완성할 수 있어요.",
                     "items": [
                         {{"category": "상의", "item": "sweater", "color": "Blue", "material": "Wool"}},
                         {{"category": "하의", "item": "bottom", "color": "Gray", "material": "Cotton"}}
                     ],
-                    "styling_tips": "두 번째 스타일링 팁",
-                    "tpo_reason": "두 번째 TPO 적합성"
+                    "styling_tips": "블루 스웨터는 그레이 팬츠와 조화롭게 어울려 모던한 느낌을 줘요.",
+                    "tpo_reason": "편안하면서도 세련된 조합이에요."
                 }},
                 {{
-                    "title": "세 번째 코디 제목 (또 다른 스타일)",
-                    "description": "세 번째 코디 설명",
+                    "title": "블랙 재킷과 화이트 팬츠 조합",
+                    "description": "블랙 재킷과 화이트 팬츠로 대비가 강한 세련된 스타일을 연출할 수 있어요.",
                     "items": [
                         {{"category": "상의", "item": "jacket", "color": "Black", "material": "Polyester"}},
                         {{"category": "하의", "item": "bottom", "color": "White", "material": "Cotton"}}
                     ],
-                    "styling_tips": "세 번째 스타일링 팁",
-                    "tpo_reason": "세 번째 TPO 적합성"
+                    "styling_tips": "블랙 재킷과 화이트 팬츠의 대비로 강렬한 인상을 줄 수 있어요.",
+                    "tpo_reason": "모던하고 시크한 조합이에요."
                 }}
             ]
         }}
@@ -2656,12 +2663,12 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                 send_stream("GPT-4 모델이 개인 맞춤 추천을 생성하고 있습니다...")
 
             response = self.client.chat.completions.create(
-                model="gpt-4o-mini",
+                model="gpt-5-mini",
                 messages=[
-                    {"role": "system", "content": "당신은 반드시 JSON 형식으로만 응답하는 AI입니다. 절대로 마크다운이나 텍스트 설명을 포함하지 말고, 오직 JSON 객체만 반환하세요. 응답은 반드시 {\"recommendations\": [...]} 형식이어야 합니다."},
+                    {"role": "system", "content": "당신은 친근하고 따뜻한 패션 스타일리스트입니다. 고객과 친구처럼 편안하게 대화하며, 자연스럽고 친근한 톤으로 옷 추천을 해주세요. 딱딱한 표현보다는 '~할 수 있어요', '~해주세요', '~드릴게요' 같은 부드러운 말투를 사용하세요. JSON 형식으로 응답하되, 설명은 친근하게 작성해주세요."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.1,
+                temperature=0.4,
                 max_tokens=1500,
                 timeout=25
             )

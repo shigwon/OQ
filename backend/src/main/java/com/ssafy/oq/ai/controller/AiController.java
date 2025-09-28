@@ -174,7 +174,7 @@ public class AiController {
                                 emitter.send(SseEmitter.event()
                                         .name("message")
                                         .data("{\"content\": \"\\n\", \"done\": false}"));
-                                Thread.sleep(30);
+                                Thread.sleep(15);
                             } catch (Exception sendError) {
                                 log.warn("빈 줄 전송 실패: {}", sendError.getMessage());
                                 return;
@@ -206,7 +206,7 @@ public class AiController {
                                 }
 
                                 currentChunk = new StringBuilder();
-                                Thread.sleep(40); // 40ms 딜레이
+                                Thread.sleep(20); // 20ms 딜레이 (반절)
                             }
                         }
 
@@ -228,7 +228,7 @@ public class AiController {
                                 emitter.send(SseEmitter.event()
                                         .name("message")
                                         .data("{\"content\": \"\\n\", \"done\": false}"));
-                                Thread.sleep(30);
+                                Thread.sleep(15);
                             } catch (Exception sendError) {
                                 log.warn("줄바꿈 전송 실패: {}", sendError.getMessage());
                                 return;
@@ -429,20 +429,71 @@ public class AiController {
                     String color = (String) top.get("color");
                     String material = (String) top.get("material");
 
-                    log.info("상의 데이터 - category: {}, color: {}, material: {}", categoryName, color, material);
+                    log.info("상의 원본 데이터 - category: {}, color: {}, material: {}", categoryName, color, material);
+                    log.info("상의 전체 데이터: {}", top);
 
-                    // 데이터셋 기준 검증 및 기본값 설정
+                    // 데이터셋 기준 검증 - 유효한 값만 기본값 설정
                     if (categoryName == null || categoryName.trim().isEmpty()) {
                         categoryName = "t-shirt";  // 데이터셋 카테고리
                         log.warn("상의 카테고리가 비어있어 기본값 't-shirt'로 설정");
+                    } else {
+                        // 유효한 데이터셋 카테고리인지 검증
+                        String[] validCategories = {"coat", "jacket", "jumper", "cardigan", "blouse", "t-shirt", "sweater", "vest", "shirt", "onepiece(dress)", "onepiece(jumpsuite)"};
+                        boolean isValid = false;
+                        for (String valid : validCategories) {
+                            if (valid.equals(categoryName)) {
+                                isValid = true;
+                                break;
+                            }
+                        }
+                        if (!isValid) {
+                            log.warn("유효하지 않은 상의 카테고리 '{}', 기본값 't-shirt'로 설정", categoryName);
+                            categoryName = "t-shirt";
+                        } else {
+                            log.info("유효한 상의 카테고리 '{}' 사용", categoryName);
+                        }
                     }
+
                     if (color == null || color.trim().isEmpty()) {
                         color = "White";  // 데이터셋 색상
                         log.warn("상의 색상이 비어있어 기본값 'White'로 설정");
+                    } else {
+                        // 유효한 데이터셋 색상인지 검증
+                        String[] validColors = {"Black", "White", "Gray", "Red", "Orange", "Pink", "Yellow", "Brown", "Green", "Blue", "Purple", "Beige", "Mixed"};
+                        boolean isValid = false;
+                        for (String valid : validColors) {
+                            if (valid.equals(color)) {
+                                isValid = true;
+                                break;
+                            }
+                        }
+                        if (!isValid) {
+                            log.warn("유효하지 않은 상의 색상 '{}', 기본값 'White'로 설정", color);
+                            color = "White";
+                        } else {
+                            log.info("유효한 상의 색상 '{}' 사용", color);
+                        }
                     }
+
                     if (material == null || material.trim().isEmpty()) {
                         material = "Cotton";  // 데이터셋 소재
                         log.warn("상의 소재가 비어있어 기본값 'Cotton'으로 설정");
+                    } else {
+                        // 유효한 데이터셋 소재인지 검증
+                        String[] validMaterials = {"Cotton", "Hemp", "cellulose fiber Others", "Silk", "Wool", "protein fiber Others", "Viscos rayon", "regenerated fiber Others", "Polyester", "Nylon", "Polyurethane", "synthetic fiber Others"};
+                        boolean isValid = false;
+                        for (String valid : validMaterials) {
+                            if (valid.equals(material)) {
+                                isValid = true;
+                                break;
+                            }
+                        }
+                        if (!isValid) {
+                            log.warn("유효하지 않은 상의 소재 '{}', 기본값 'Cotton'으로 설정", material);
+                            material = "Cotton";
+                        } else {
+                            log.info("유효한 상의 소재 '{}' 사용", material);
+                        }
                     }
 
                     String imageBase64 = getDummyImageBase64();
@@ -467,20 +518,63 @@ public class AiController {
                     String color = (String) bottom.get("color");
                     String material = (String) bottom.get("material");
 
-                    log.info("하의 데이터 - category: {}, color: {}, material: {}", categoryName, color, material);
+                    log.info("하의 원본 데이터 - category: {}, color: {}, material: {}", categoryName, color, material);
+                    log.info("하의 전체 데이터: {}", bottom);
 
-                    // 데이터셋 기준 검증 및 기본값 설정
+                    // 데이터셋 기준 검증 - 유효한 값만 기본값 설정
                     if (categoryName == null || categoryName.trim().isEmpty()) {
                         categoryName = "bottom";  // 데이터셋 하의 카테고리
                         log.warn("하의 카테고리가 비어있어 기본값 'bottom'으로 설정");
+                    } else {
+                        // 하의는 데이터셋에서 모두 "bottom"으로 통일
+                        if (!"bottom".equals(categoryName)) {
+                            log.warn("하의 카테고리 '{}', 데이터셋 기준 'bottom'으로 설정", categoryName);
+                            categoryName = "bottom";
+                        } else {
+                            log.info("유효한 하의 카테고리 '{}' 사용", categoryName);
+                        }
                     }
+
                     if (color == null || color.trim().isEmpty()) {
                         color = "Black";  // 데이터셋 색상
                         log.warn("하의 색상이 비어있어 기본값 'Black'으로 설정");
+                    } else {
+                        // 유효한 데이터셋 색상인지 검증
+                        String[] validColors = {"Black", "White", "Gray", "Red", "Orange", "Pink", "Yellow", "Brown", "Green", "Blue", "Purple", "Beige", "Mixed"};
+                        boolean isValid = false;
+                        for (String valid : validColors) {
+                            if (valid.equals(color)) {
+                                isValid = true;
+                                break;
+                            }
+                        }
+                        if (!isValid) {
+                            log.warn("유효하지 않은 하의 색상 '{}', 기본값 'Black'으로 설정", color);
+                            color = "Black";
+                        } else {
+                            log.info("유효한 하의 색상 '{}' 사용", color);
+                        }
                     }
+
                     if (material == null || material.trim().isEmpty()) {
                         material = "Cotton";  // 데이터셋 소재
                         log.warn("하의 소재가 비어있어 기본값 'Cotton'으로 설정");
+                    } else {
+                        // 유효한 데이터셋 소재인지 검증
+                        String[] validMaterials = {"Cotton", "Hemp", "cellulose fiber Others", "Silk", "Wool", "protein fiber Others", "Viscos rayon", "regenerated fiber Others", "Polyester", "Nylon", "Polyurethane", "synthetic fiber Others"};
+                        boolean isValid = false;
+                        for (String valid : validMaterials) {
+                            if (valid.equals(material)) {
+                                isValid = true;
+                                break;
+                            }
+                        }
+                        if (!isValid) {
+                            log.warn("유효하지 않은 하의 소재 '{}', 기본값 'Cotton'으로 설정", material);
+                            material = "Cotton";
+                        } else {
+                            log.info("유효한 하의 소재 '{}' 사용", material);
+                        }
                     }
 
                     String imageBase64 = getDummyImageBase64();

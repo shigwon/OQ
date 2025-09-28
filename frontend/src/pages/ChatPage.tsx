@@ -601,15 +601,15 @@ function ChatPage() {
                           console.log('하의 아이템:', bottomItem);
 
                           // AI가 이제 정확한 데이터셋 카테고리를 제공하므로 직접 사용
-                          const topCategory = topItem?.item || "t-shirt"; // AI가 제공한 정확한 카테고리 사용
+                          const topCategory = topItem?.categoryName || "t-shirt"; // AI가 제공한 정확한 카테고리 사용
                           const topColor = topItem?.color || "White";
                           const topMaterial = topItem?.material || "Cotton";
 
-                          const bottomCategory = "bottom"; // 데이터셋에서 하의는 모두 "bottom"
+                          const bottomCategory = bottomItem?.categoryName || "bottom"; // 데이터셋에서 하의는 모두 "bottom"
                           const bottomColor = bottomItem?.color || "Black";
                           const bottomMaterial = bottomItem?.material || "Cotton";
 
-                          console.log(`AI 추천 아이템 사용: ${topItem?.item} (${topColor}, ${topMaterial})`);
+                          console.log(`AI 추천 아이템 사용: ${topItem?.categoryName} (${topColor}, ${topMaterial})`);
 
                           const outfitSet = {
                             'set-index': index + 1,
@@ -791,7 +791,7 @@ function ChatPage() {
         {/* 헤더 */}
         <header className={`bg-[#01282a] border-b border-white/10 flex-shrink-0 ${isMobile ? 'px-4 py-3' : 'px-6 py-4'}`}>
           <div className="flex items-center justify-between max-w-5xl mx-auto">
-            <div className={`flex items-center ${isMobile ? 'gap-2' : 'gap-3'}`}>
+            <div className={`flex items-center ${isMobile ? 'gap-2 ml-12' : 'gap-3 ml-16'}`}>
                <h1 className={`font-bold text-white ${isMobile ? 'text-base' : 'text-lg'}`} style={{ fontFamily: 'YeogiOttaeJalnanGothic, sans-serif' }}>스타일 추천</h1>
               <div className={`border-l border-gray-600 ${isMobile ? 'h-4 mx-2' : 'h-6 mx-2'}`}></div>
               <p className={`text-gray-300 font-semibold ${isMobile ? 'text-xs' : 'text-sm'}`} style={{ fontFamily: 'Inter-Medium, sans-serif' }}>
@@ -832,11 +832,11 @@ function ChatPage() {
                   <div
                     className={`bg-white/5 border border-white/10 rounded-xl text-left hover:bg-white/10 transition-all cursor-pointer ${isMobile ? 'p-3' : 'p-4'}`}
                     onClick={() => {
-                      setInputMessage("회사 미팅용 정장 추천해줘");
+                      setInputMessage("친구들과 영화관 갈 때 입을 옷");
                       inputRef.current?.focus();
                     }}
                   >
-                    <p className={`text-gray-300 ${isMobile ? 'text-xs' : 'text-sm'}`} style={{ fontFamily: 'Inter-Medium, sans-serif' }}>"회사 미팅용 정장 추천해줘"</p>
+                    <p className={`text-gray-300 ${isMobile ? 'text-xs' : 'text-sm'}`} style={{ fontFamily: 'Inter-Medium, sans-serif' }}>"친구들과 영화관 갈 때 입을 옷"</p>
                   </div>
                   <div
                     className={`bg-white/5 border border-white/10 rounded-xl text-left hover:bg-white/10 transition-all cursor-pointer ${isMobile ? 'p-3' : 'p-4'}`}
