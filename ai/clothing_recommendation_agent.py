@@ -2585,10 +2585,28 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         **각 추천은 완전히 다른 스타일과 아이템으로 구성되어야 합니다.**
         **아이템, 색상, 소재를 모두 구체적으로 명시하세요.**
 
-        **데이터셋 기준 아이템 가이드 (정확히 사용하세요):**
-        - 카테고리: coat, jacket, jumper, cardigan, blouse, t-shirt, sweater, vest, shirt, onepiece(dress), onepiece(jumpsuite), bottom
-        - 색상: Black, White, Gray, Red, Orange, Pink, Yellow, Brown, Green, Blue, Purple, Beige, Mixed
-        - 소재: Cotton, Hemp, cellulose fiber Others, Silk, Wool, protein fiber Others, Viscos rayon, regenerated fiber Others, Polyester, Nylon, Polyurethane, synthetic fiber Others
+        **🔥 중요: 반드시 아래 데이터셋의 정확한 카테고리 이름만 사용하세요 (임의 이름 금지!):**
+
+        **상의 카테고리 (이 중에서만 선택):**
+        - coat (코트)
+        - jacket (재킷)
+        - jumper (점퍼/후디)
+        - cardigan (가디건)
+        - blouse (블라우스)
+        - t-shirt (티셔츠)
+        - sweater (스웨터)
+        - vest (조끼)
+        - shirt (셔츠)
+        - onepiece(dress) (원피스)
+
+        **하의 카테고리:**
+        - bottom (모든 하의)
+
+        **색상 (이 중에서만 선택):**
+        Black, White, Gray, Red, Orange, Pink, Yellow, Brown, Green, Blue, Purple, Beige, Mixed
+
+        **소재 (이 중에서만 선택):**
+        Cotton, Wool, Polyester, Nylon, Silk, Hemp
 
         다음 JSON 형식으로 정확히 3가지 추천 코디를 제공하세요:
         {{
@@ -2597,8 +2615,8 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                     "title": "첫 번째 코디 제목",
                     "description": "첫 번째 코디 설명",
                     "items": [
-                        {{"category": "상의", "item": "구체적상의명", "color": "구체적색상", "material": "구체적소재"}},
-                        {{"category": "하의", "item": "구체적하의명", "color": "구체적색상", "material": "구체적소재"}}
+                        {{"category": "상의", "item": "shirt", "color": "White", "material": "Cotton"}},
+                        {{"category": "하의", "item": "bottom", "color": "Black", "material": "Cotton"}}
                     ],
                     "styling_tips": "첫 번째 스타일링 팁",
                     "tpo_reason": "첫 번째 TPO 적합성"
@@ -2607,8 +2625,8 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                     "title": "두 번째 코디 제목 (완전히 다른 스타일)",
                     "description": "두 번째 코디 설명",
                     "items": [
-                        {{"category": "상의", "item": "다른상의명", "color": "다른색상", "material": "다른소재"}},
-                        {{"category": "하의", "item": "다른하의명", "color": "다른색상", "material": "다른소재"}}
+                        {{"category": "상의", "item": "sweater", "color": "Blue", "material": "Wool"}},
+                        {{"category": "하의", "item": "bottom", "color": "Gray", "material": "Cotton"}}
                     ],
                     "styling_tips": "두 번째 스타일링 팁",
                     "tpo_reason": "두 번째 TPO 적합성"
@@ -2617,8 +2635,8 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                     "title": "세 번째 코디 제목 (또 다른 스타일)",
                     "description": "세 번째 코디 설명",
                     "items": [
-                        {{"category": "상의", "item": "또다른상의명", "color": "또다른색상", "material": "또다른소재"}},
-                        {{"category": "하의", "item": "또다른아이템2", "color": "또다른색상2", "material": "또다른소재2"}}
+                        {{"category": "상의", "item": "jacket", "color": "Black", "material": "Polyester"}},
+                        {{"category": "하의", "item": "bottom", "color": "White", "material": "Cotton"}}
                     ],
                     "styling_tips": "세 번째 스타일링 팁",
                     "tpo_reason": "세 번째 TPO 적합성"

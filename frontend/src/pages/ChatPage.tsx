@@ -600,14 +600,16 @@ function ChatPage() {
                           console.log('상의 아이템:', topItem);
                           console.log('하의 아이템:', bottomItem);
 
-                          // 실제 데이터 우선 사용, fallback은 데이터셋 기준으로 다양화
-                          const topCategory = topItem?.categoryName || (index % 3 === 0 ? "shirt" : index % 3 === 1 ? "sweater" : "jacket");
-                          const topColor = topItem?.color || (index % 3 === 0 ? "White" : index % 3 === 1 ? "Gray" : "Blue");
-                          const topMaterial = topItem?.material || (index % 3 === 0 ? "Cotton" : index % 3 === 1 ? "Wool" : "Polyester");
+                          // AI가 이제 정확한 데이터셋 카테고리를 제공하므로 직접 사용
+                          const topCategory = topItem?.item || "t-shirt"; // AI가 제공한 정확한 카테고리 사용
+                          const topColor = topItem?.color || "White";
+                          const topMaterial = topItem?.material || "Cotton";
 
                           const bottomCategory = "bottom"; // 데이터셋에서 하의는 모두 "bottom"
-                          const bottomColor = bottomItem?.color || (index % 3 === 0 ? "Black" : index % 3 === 1 ? "Gray" : "Blue");
-                          const bottomMaterial = bottomItem?.material || (index % 3 === 0 ? "Cotton" : index % 3 === 1 ? "Wool" : "Polyester");
+                          const bottomColor = bottomItem?.color || "Black";
+                          const bottomMaterial = bottomItem?.material || "Cotton";
+
+                          console.log(`AI 추천 아이템 사용: ${topItem?.item} (${topColor}, ${topMaterial})`);
 
                           const outfitSet = {
                             'set-index': index + 1,
