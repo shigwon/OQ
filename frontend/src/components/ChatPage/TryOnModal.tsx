@@ -271,6 +271,7 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
         }, 1500);
       } else {
         // 저장 실패
+        alert('저장에 실패했습니다. 다시 시도해주세요.');
         setIsSaving(false); // 저장 실패 시 로딩 해제
         return;
       }

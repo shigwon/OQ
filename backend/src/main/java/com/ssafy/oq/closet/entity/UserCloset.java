@@ -150,4 +150,8 @@ public class UserCloset {
     public void setItemImageUrl(String itemImageUrl) {
         this.itemImageUrl = itemImageUrl;
     }
+
+    public void setTryOnImageUrl(String tryOnImageUrl) {
+        this.tryOnImageUrl = tryOnImageUrl;
+    }
 }

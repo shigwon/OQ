@@ -93,6 +93,80 @@ interface UserStylePreference {
   description: string;
 }
 
+// 입어본 사진 이미지 컴포넌트 (로딩 상태 및 fallback 처리)
+const FittedImage: React.FC<{
+    src: string;
+    alt: string;
+    style: React.CSSProperties;
+}> = ({ src, alt, style }) => {
+    const [imageSrc, setImageSrc] = useState(src);
+    const [isLoading, setIsLoading] = useState(true);
+    const [hasError, setHasError] = useState(false);
+
+    useEffect(() => {
+        // URL 유효성 검사
+        if (!src || src.trim() === '' || src === 'undefined' || src === 'null') {
+            setImageSrc(result1);
+            setIsLoading(false);
+            setHasError(true);
+            return;
+        }
+
+        setImageSrc(src);
+        setIsLoading(true);
+        setHasError(false);
+    }, [src]);
+
+    const handleLoad = () => {
+        setIsLoading(false);
+        setHasError(false);
+    };
+
+    const handleError = () => {
+        setIsLoading(false);
+        if (imageSrc !== result1 && !hasError) {
+            setHasError(true);
+            setImageSrc(result1); // fallback 이미지로 변경
+        }
+    };
+
+    return (
+        <div style={{ position: 'relative', ...style }}>
+            {isLoading && (
+                <div
+                    style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: '#f3f4f6',
+                        borderRadius: '8px',
+                        fontSize: '12px',
+                        color: '#6b7280'
+                    }}
+                >
+                    로딩중...
+                </div>
+            )}
+            <img
+                src={imageSrc}
+                alt={alt}
+                style={{
+                    ...style,
+                    opacity: isLoading ? 0 : 1,
+                    transition: 'opacity 0.3s ease'
+                }}
+                onLoad={handleLoad}
+                onError={handleError}
+            />
+        </div>
+    );
+};
+
 const MainPage = () => {
     const navigate = useNavigate();
     const [isMobile, setIsMobile] = useState<boolean>(false);
@@ -2207,10 +2281,10 @@ const MainPage = () => {
                                                     </div>
 
                                                     {/* 피팅 이미지 */}
-                                                    <img 
+                                                    <FittedImage
                                                         src={set.fittedImageUrl}
                                                         alt={`${set.setName} 피팅 결과`}
-                        style={lookSlideImageStyle}
+                                                        style={lookSlideImageStyle}
                                                     />
 
                                                     {/* 스타일 태그 */}

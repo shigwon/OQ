@@ -69,9 +69,6 @@ public class UserClosetServiceImpl implements UserClosetService{
     @Override
     public void AddUserCloset(UserClosetAddRequestDto userCloset) {
         UserCloset closet = userCloset.toEntity();
-
-        // 카테고리는 무시하고 단순하게 저장
-
         userClosetRepository.save(closet);
     }
 
