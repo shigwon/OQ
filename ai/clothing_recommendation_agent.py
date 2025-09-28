@@ -2583,6 +2583,12 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
 
         **🚨 필수: 반드시 정확히 3개의 서로 다른 추천 코디를 제공하세요!**
         **각 추천은 완전히 다른 스타일과 아이템으로 구성되어야 합니다.**
+        **아이템, 색상, 소재를 모두 구체적으로 명시하세요.**
+
+        **데이터셋 기준 아이템 가이드 (정확히 사용하세요):**
+        - 카테고리: coat, jacket, jumper, cardigan, blouse, t-shirt, sweater, vest, shirt, onepiece(dress), onepiece(jumpsuite), bottom
+        - 색상: Black, White, Gray, Red, Orange, Pink, Yellow, Brown, Green, Blue, Purple, Beige, Mixed
+        - 소재: Cotton, Hemp, cellulose fiber Others, Silk, Wool, protein fiber Others, Viscos rayon, regenerated fiber Others, Polyester, Nylon, Polyurethane, synthetic fiber Others
 
         다음 JSON 형식으로 정확히 3가지 추천 코디를 제공하세요:
         {{
@@ -2591,8 +2597,8 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                     "title": "첫 번째 코디 제목",
                     "description": "첫 번째 코디 설명",
                     "items": [
-                        {{"category": "상의", "item": "아이템1", "color": "색상1", "material": "소재1"}},
-                        {{"category": "하의", "item": "아이템2", "color": "색상2", "material": "소재2"}}
+                        {{"category": "상의", "item": "구체적상의명", "color": "구체적색상", "material": "구체적소재"}},
+                        {{"category": "하의", "item": "구체적하의명", "color": "구체적색상", "material": "구체적소재"}}
                     ],
                     "styling_tips": "첫 번째 스타일링 팁",
                     "tpo_reason": "첫 번째 TPO 적합성"
@@ -2601,8 +2607,8 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                     "title": "두 번째 코디 제목 (완전히 다른 스타일)",
                     "description": "두 번째 코디 설명",
                     "items": [
-                        {{"category": "상의", "item": "다른아이템1", "color": "다른색상1", "material": "다른소재1"}},
-                        {{"category": "하의", "item": "다른아이템2", "color": "다른색상2", "material": "다른소재2"}}
+                        {{"category": "상의", "item": "다른상의명", "color": "다른색상", "material": "다른소재"}},
+                        {{"category": "하의", "item": "다른하의명", "color": "다른색상", "material": "다른소재"}}
                     ],
                     "styling_tips": "두 번째 스타일링 팁",
                     "tpo_reason": "두 번째 TPO 적합성"
@@ -2611,7 +2617,7 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                     "title": "세 번째 코디 제목 (또 다른 스타일)",
                     "description": "세 번째 코디 설명",
                     "items": [
-                        {{"category": "상의", "item": "또다른아이템1", "color": "또다른색상1", "material": "또다른소재1"}},
+                        {{"category": "상의", "item": "또다른상의명", "color": "또다른색상", "material": "또다른소재"}},
                         {{"category": "하의", "item": "또다른아이템2", "color": "또다른색상2", "material": "또다른소재2"}}
                     ],
                     "styling_tips": "세 번째 스타일링 팁",
@@ -2634,12 +2640,12 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
             response = self.client.chat.completions.create(
                 model="gpt-4o-mini",
                 messages=[
-                    {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
+                    {"role": "system", "content": "당신은 반드시 JSON 형식으로만 응답하는 AI입니다. 절대로 마크다운이나 텍스트 설명을 포함하지 말고, 오직 JSON 객체만 반환하세요. 응답은 반드시 {\"recommendations\": [...]} 형식이어야 합니다."},
                     {"role": "user", "content": prompt}
                 ],
                 temperature=0.1,
-                max_tokens=800,
-                timeout=20
+                max_tokens=1500,
+                timeout=25
             )
             
             if send_stream:

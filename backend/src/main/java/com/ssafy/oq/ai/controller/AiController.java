@@ -429,6 +429,22 @@ public class AiController {
                     String color = (String) top.get("color");
                     String material = (String) top.get("material");
 
+                    log.info("상의 데이터 - category: {}, color: {}, material: {}", categoryName, color, material);
+
+                    // 데이터셋 기준 검증 및 기본값 설정
+                    if (categoryName == null || categoryName.trim().isEmpty()) {
+                        categoryName = "t-shirt";  // 데이터셋 카테고리
+                        log.warn("상의 카테고리가 비어있어 기본값 't-shirt'로 설정");
+                    }
+                    if (color == null || color.trim().isEmpty()) {
+                        color = "White";  // 데이터셋 색상
+                        log.warn("상의 색상이 비어있어 기본값 'White'로 설정");
+                    }
+                    if (material == null || material.trim().isEmpty()) {
+                        material = "Cotton";  // 데이터셋 소재
+                        log.warn("상의 소재가 비어있어 기본값 'Cotton'으로 설정");
+                    }
+
                     String imageBase64 = getDummyImageBase64();
                     String compressedImage = ImageCompressor.compressBase64Image(imageBase64);
 
@@ -442,6 +458,7 @@ public class AiController {
                                     .imageBase64(compressedImage)
                                     .build();
                     items.add(topItem);
+                    log.info("상의 아이템 저장 완료: {}", topItem.getCategoryName());
                 }
 
                 if (outfit.containsKey("bottom")) {
@@ -449,6 +466,22 @@ public class AiController {
                     String categoryName = (String) bottom.get("category_name");
                     String color = (String) bottom.get("color");
                     String material = (String) bottom.get("material");
+
+                    log.info("하의 데이터 - category: {}, color: {}, material: {}", categoryName, color, material);
+
+                    // 데이터셋 기준 검증 및 기본값 설정
+                    if (categoryName == null || categoryName.trim().isEmpty()) {
+                        categoryName = "bottom";  // 데이터셋 하의 카테고리
+                        log.warn("하의 카테고리가 비어있어 기본값 'bottom'으로 설정");
+                    }
+                    if (color == null || color.trim().isEmpty()) {
+                        color = "Black";  // 데이터셋 색상
+                        log.warn("하의 색상이 비어있어 기본값 'Black'으로 설정");
+                    }
+                    if (material == null || material.trim().isEmpty()) {
+                        material = "Cotton";  // 데이터셋 소재
+                        log.warn("하의 소재가 비어있어 기본값 'Cotton'으로 설정");
+                    }
 
                     String imageBase64 = getDummyImageBase64();
                     String compressedImage = ImageCompressor.compressBase64Image(imageBase64);
@@ -463,6 +496,7 @@ public class AiController {
                                     .imageBase64(compressedImage)
                                     .build();
                     items.add(bottomItem);
+                    log.info("하의 아이템 저장 완료: {}", bottomItem.getCategoryName());
                 }
 
                 SaveRecommendationRequestDto.RecommendationSetDto setDto =

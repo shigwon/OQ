@@ -28,6 +28,7 @@ interface ChatMessage {
   timestamp: Date;
   flag?: number; // 0: 추가 질문, 1: 최종 추천
   isRecommendation?: boolean;
+  isCompleted?: boolean; // 답변이 완료되었는지 여부
 }
 
 interface RecommendationResponse {
@@ -149,6 +150,7 @@ function ChatPage() {
                   timestamp: new Date(msg.createdAt || msg.timestamp),
                   isRecommendation: msg.isRecommendation || false,
                   flag: msg.flag,
+                  isCompleted: true, // 기존 메시지는 모두 완료된 상태
                 };
               });
               setMessages(formattedMessages);
@@ -195,6 +197,7 @@ function ChatPage() {
             timestamp: new Date(msg.createdAt || msg.timestamp),
             isRecommendation: msg.isRecommendation || false,
             flag: msg.flag,
+            isCompleted: true, // 기존 메시지는 모두 완료된 상태
           };
         });
         setMessages(formattedMessages);
@@ -461,6 +464,7 @@ function ChatPage() {
       message: 'LOADING_STARS_ANIMATION',
       sender: 'ai',
       timestamp: new Date(),
+      isCompleted: false, // 답변 진행 중
     };
     setMessages(prev => [...prev, aiMessage]);
 
@@ -566,7 +570,8 @@ function ChatPage() {
                           id: realChatMessageId ? realChatMessageId.toString() : msg.id,
                           message: processMessageForDisplay(finalMessage),
                           isRecommendation: isRecommendation,
-                          flag: flag
+                          flag: flag,
+                          isCompleted: true // 답변 완료
                         }
                       : msg
                   )
@@ -582,30 +587,51 @@ function ChatPage() {
                       if (response.data?.recommendations && response.data.recommendations.length > 0) {
                         const backendRecommendations = response.data.recommendations;
 
-                        // 옷 추천 API 호출을 위한 데이터 변환
+                        // 옷 추천 API 호출을 위한 데이터 변환 (개선된 버전)
                         const outfitSets: OutfitSet[] = backendRecommendations.map((rec: any, index: number) => {
                           const items = rec.items || [];
                           const topItem = items.find((item: any) => item.clothingType === "상의");
                           const bottomItem = items.find((item: any) => item.clothingType === "하의");
 
-                          return {
+                          console.log(`세트 ${index + 1} 원본 데이터:`, rec);
+                          console.log('상의 아이템:', topItem);
+                          console.log('하의 아이템:', bottomItem);
+
+                          // 실제 데이터 우선 사용, fallback은 데이터셋 기준으로 다양화
+                          const topCategory = topItem?.categoryName || (index % 3 === 0 ? "shirt" : index % 3 === 1 ? "sweater" : "jacket");
+                          const topColor = topItem?.color || (index % 3 === 0 ? "White" : index % 3 === 1 ? "Gray" : "Blue");
+                          const topMaterial = topItem?.material || (index % 3 === 0 ? "Cotton" : index % 3 === 1 ? "Wool" : "Polyester");
+
+                          const bottomCategory = "bottom"; // 데이터셋에서 하의는 모두 "bottom"
+                          const bottomColor = bottomItem?.color || (index % 3 === 0 ? "Black" : index % 3 === 1 ? "Gray" : "Blue");
+                          const bottomMaterial = bottomItem?.material || (index % 3 === 0 ? "Cotton" : index % 3 === 1 ? "Wool" : "Polyester");
+
+                          const outfitSet = {
                             'set-index': index + 1,
                             top: {
-                              category: topItem?.categoryName || "t-shirt",
-                              color: topItem?.color || "White",
-                              material: topItem?.material || "Cotton"
+                              category: topCategory,
+                              color: topColor,
+                              material: topMaterial
                             },
                             bottom: {
-                              category: bottomItem?.categoryName || "bottom",
-                              color: bottomItem?.color || "Blue",
-                              material: bottomItem?.material || "Cotton"
+                              category: bottomCategory,
+                              color: bottomColor,
+                              material: bottomMaterial
                             }
                           };
+
+                          console.log(`세트 ${index + 1} 최종 하둡 요청 데이터:`, outfitSet);
+                          return outfitSet;
                         });
 
                         try {
+                          console.log('하둡으로 전송할 전체 데이터:', outfitSets);
+                          console.log('하둡 API 호출 시작...');
+
                           // 실제 옷 이미지 API 호출
                           const outfitResponse = await fetchOutfitImages(outfitSets);
+
+                          console.log('하둡 API 응답:', outfitResponse);
 
                           // API 성공 시 백엔드에 이미지 데이터 저장 요청
                           const saveImageRequests = backendRecommendations.map(async (rec: any, index: number) => {
@@ -670,7 +696,7 @@ function ChatPage() {
                 setMessages(prev =>
                   prev.map(msg =>
                     msg.id === aiMessageId
-                      ? { ...msg, message: finalMessage }
+                      ? { ...msg, message: finalMessage, isCompleted: true }
                       : msg
                   )
                 );
@@ -691,7 +717,7 @@ function ChatPage() {
       setMessages(prev =>
         prev.map(msg =>
           msg.id === aiMessageId
-            ? { ...msg, message: 'AI 서버에 연결할 수 없습니다. 나중에 다시 시도해주세요.' }
+            ? { ...msg, message: 'AI 서버에 연결할 수 없습니다. 나중에 다시 시도해주세요.', isCompleted: true }
             : msg
         )
       );
@@ -909,7 +935,7 @@ function ChatPage() {
                             />
                           )}
 
-                          {message.sender === 'ai' && isClothingRecommendation(message.message || '') && (
+                          {message.sender === 'ai' && message.isCompleted && isClothingRecommendation(message.message || '') && (
                             <div className={`border-t border-white/10 ${isMobile ? 'mt-3 pt-2' : 'mt-4 pt-3'}`}>
                               <button
                                 onClick={() => handleRecommendationClick(message.message || '', message.id)}
