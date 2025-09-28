@@ -169,7 +169,6 @@ function ChatHistorySidebar({
         )
       );
     } catch (error) {
-      console.error('제목 자동 생성 실패:', error);
     }
   };
 

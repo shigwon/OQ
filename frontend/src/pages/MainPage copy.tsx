@@ -102,11 +102,9 @@ const MainPage = () => {
                 const styles = await response.json();
                 setUserStyles(styles);
             } else {
-                console.error('사용자 스타일 조회 실패:', response.status, response.statusText);
                 setUserStyles([]); // 빈 배열로 설정
             }
         } catch (error) {
-            console.error('사용자 스타일 조회 중 오류:', error);
             setUserStyles([]); // 빈 배열로 설정
         }
     };
@@ -125,11 +123,9 @@ const MainPage = () => {
                 const categories = await response.json();
                 setStyleCategories(categories);
             } else {
-                console.error('스타일 카테고리 API 호출 실패:', response.status, response.statusText);
                 throw new Error(`API 호출 실패: ${response.status}`);
             }
         } catch (error) {
-            console.error('스타일 카테고리 조회 중 오류:', error);
             setStyleCategories([]); // 빈 배열로 설정
         }
     };
@@ -226,7 +222,6 @@ const MainPage = () => {
             const hasPreferences: boolean = await response.json();
             setHasStylePreferences(hasPreferences);
         } catch (error) {
-            console.error('스타일 선호도 상태 확인 중 오류:', error);
             setHasStylePreferences(false);
         } finally {
             setLoading(false);
@@ -242,7 +237,6 @@ const MainPage = () => {
     }
 
     const handleStyleSelectionComplete = (selectedCategories: number[]) => {
-        console.log('스타일 선택 완료:', selectedCategories);
         setShowStyleSelector(false);
         // 스타일 선택 완료 후 다시 로드
         fetchUserStyles();
@@ -278,7 +272,6 @@ const MainPage = () => {
         // 3. 페이지 이동
         navigate("/login");
     } catch (err) {
-        console.error("로그아웃 실패:", err);
     }
     };
 

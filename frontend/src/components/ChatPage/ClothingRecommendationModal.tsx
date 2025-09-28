@@ -52,12 +52,10 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
   const [file, setFile] = useState<File | null>(null);
 
 
-  const API_URL = "https://www.ailabapi.com/api/portrait/editing/try-on-clothes-pro";
-  const RESULT_URL = "https://www.ailabapi.com/api/common/query-async-task-result";
-  const API_KEY = "api";
+  const API_URL = import.meta.env.VITE_AILAB_API_URL || "https://www.ailabapi.com/api/portrait/editing/try-on-clothes-pro";
+  const RESULT_URL = import.meta.env.VITE_AILAB_RESULT_URL || "https://www.ailabapi.com/api/common/query-async-task-result";
+  const API_KEY = import.meta.env.VITE_AILAB_API_KEY || "api";
 
-  console.log("내 상태", user);
-  console.log("모델 이미지",modelImg);
 
 
   // S3 URL → File 변환 (CORS 우회)
@@ -65,7 +63,6 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
     if (!modelImg) return null;
 
     try {
-      console.log("프록시를 통한 이미지 요청:", modelImg);
 
       // 백엔드를 통한 이미지 프록시 요청
       const response = await api.get('/api/proxy/image', {
@@ -78,7 +75,6 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
       const type = blob.type.startsWith("image/") ? blob.type : "image/png";
       const downloadedFile = new File([blob], "model.png", { type });
 
-      console.log("프록시를 통한 이미지 다운로드 성공");
       setFile(downloadedFile);
       return downloadedFile;
     } catch (err: unknown) {
@@ -88,7 +84,6 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
 
       // 백업: 직접 fetch 시도 (CORS 허용되는 경우)
       try {
-        console.log("직접 다운로드 시도:", modelImg);
         const directResponse = await fetch(modelImg, {
           method: "GET",
           mode: 'cors'
@@ -102,7 +97,6 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
         const type = blob.type.startsWith("image/") ? blob.type : "image/png";
         const downloadedFile = new File([blob], "model.png", { type });
 
-        console.log("직접 다운로드 성공");
         setFile(downloadedFile);
         return downloadedFile;
       } catch (directErr: unknown) {
@@ -125,7 +119,6 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
     }
   };
 
-  console.log("추천 데이터", recommendations)
 
   const processMarkdown = (text: string): string => {
     if (!text) return '';
@@ -157,14 +150,12 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
       const cachedTryOnResults = JSON.parse(localStorage.getItem('tryOnCache') || '{}');
 
       if (cachedTryOnResults[cacheKey]) {
-        console.log('캐시된 버추얼 트라이온 결과 사용:', cacheKey);
         setTryOnUrl(cachedTryOnResults[cacheKey]);
         setShowTryOnModal(true);
         return;
       }
 
       setLoading(true);
-      console.log('새로운 버추얼 트라이온 API 호출:', cacheKey);
 
       // DB에서 받은 실제 옷 이미지 사용
       const topItem = recommendation.items.find(item => item.category === '상의');
@@ -201,9 +192,6 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
       formData.append("resolution", "-1");
       formData.append("restore_face", "true");
 
-      for (const [key, value] of formData.entries()) {
-        console.log(key, value);
-      }
 
       // 1. 합성 요청
       const res = await fetch(API_URL, {
@@ -213,7 +201,6 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
       });
 
       const data = await res.json();
-      console.log("합성 요청 응답:", data);
 
       if (!data.task_id) {
         alert("task_id를 받지 못했습니다.");
@@ -233,7 +220,6 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
           }
         );
         const resultData = await resultRes.json();
-        console.log("조회 결과:", resultData);
 
         if (resultData.task_status === 2 && resultData.output?.image_url) {
           resultImg = resultData.output.image_url;
@@ -253,7 +239,6 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
         // 캐시에 결과 저장
         const updatedCache = { ...cachedTryOnResults, [cacheKey]: resultImg };
         localStorage.setItem('tryOnCache', JSON.stringify(updatedCache));
-        console.log('버추얼 트라이온 결과 캐시 저장:', cacheKey);
 
         // ✅ URL → File 변환해서 state에 저장
         try {
@@ -263,16 +248,13 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
           const file = new File([blob], "result.jpg", { type });
           setResultFile(file);
 
-          console.log("최종 결과 File 변환 완료:", file);
         } catch (err) {
-          console.error("결과 URL → File 변환 실패:", err);
         }
 
       } else {
         alert("결과를 가져올 수 없습니다.");
       }
     } catch (err) {
-      console.error(err);
       alert("미리보기 실패");
     } finally {
       setLoading(false);
@@ -281,10 +263,8 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
 
 
   const getItemImage = (category: string, item: string, imageBase64?: string) => {
-    console.log('getItemImage 호출:', { category, item, imageBase64: imageBase64 ? 'Base64 데이터 있음' : '없음' });
     if (imageBase64) {
       const imageUrl = `data:image/jpeg;base64,${imageBase64}`;
-      console.log('Base64 이미지 URL 생성:', imageUrl.substring(0, 50) + '...');
       return imageUrl;
     }
     const imageMap: { [key: string]: string } = {
@@ -292,7 +272,6 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
       '하의': bottom1,
       '스커트': bottom1
     };
-    console.log('기본 이미지 사용:', imageMap[category]);
     return imageMap[category];
   };
 
@@ -388,7 +367,6 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
             const formData = new FormData();
             formData.append('image', blob, `ai_recommendation_${Date.now()}.jpg`);
 
-            console.log('AI 추천 아이템 이미지 S3 업로드 시도...');
             const uploadResponse = await api.post('/api/closets/items/temp/image', formData, {
               headers: {
                 'Content-Type': 'multipart/form-data'
@@ -396,9 +374,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
             });
 
             imageUrl = uploadResponse.data;
-            console.log('S3 업로드 성공:', imageUrl);
           } catch (uploadError) {
-            console.warn('이미지 S3 업로드 실패, URL 없이 저장:', uploadError);
           }
         }
 
@@ -418,9 +394,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
         };
 
         // UserCloset API 호출
-        console.log('옷장 저장 요청 데이터:', closetItemData);
         const response = await api.post('/api/closets/items', closetItemData);
-        console.log('옷장 저장 응답:', response.data);
         return response.data;
       });
 

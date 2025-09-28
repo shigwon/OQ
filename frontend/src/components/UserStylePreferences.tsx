@@ -37,7 +37,6 @@ const UserStylePreferences = ({ userId }: UserStylePreferencesProps) => {
 
       if (!response.ok) {
         if (response.status === 404 || response.status === 403) {
-          console.log('스타일 선호도 없음 또는 권한 없음 - 목업 데이터 사용');
           // 선호도가 설정되지 않은 경우 목업 데이터 사용
           const mockPreferences: StyleCategory[] = [
             {
@@ -69,11 +68,9 @@ const UserStylePreferences = ({ userId }: UserStylePreferencesProps) => {
       }
 
       const data = await response.json();
-      console.log('받은 스타일 선호도 데이터:', data);
 
       // API 응답 구조에 따라 적절한 필드 사용
       const preferences = data.styleCategories || data.stylePreferences || [];
-      console.log('설정할 preferences:', preferences);
       setCurrentPreferences(preferences);
     } catch (err) {
       setError(err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다');
@@ -174,7 +171,6 @@ const UserStylePreferences = ({ userId }: UserStylePreferencesProps) => {
                     alt={category.displayName}
                     className="w-full h-full object-cover"
                     onError={(e) => {
-                      console.log('이미지 로드 실패:', typeof category.styleImages?.[0] === 'string' ? category.styleImages?.[0] : category.styleImages?.[0]?.imageUrl);
                       e.currentTarget.style.display = 'none';
                     }}
                   />

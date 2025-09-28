@@ -60,6 +60,18 @@ public class UserClosetController {
             userClosetList = userClosetService.getUserClosetByUser(user);
         }
 
+        // 이미지 URL들을 Presigned URL로 변환
+        for (UserCloset item : userClosetList) {
+            // itemImageUrl을 Presigned URL로 변환
+            if (item.getItemImageUrl() != null && !item.getItemImageUrl().isEmpty()) {
+                String presignedItemImageUrl = imageUploadService.createPublicAccessibleUrl(item.getItemImageUrl());
+                item.setItemImageUrl(presignedItemImageUrl);
+            }
+
+            // tryOnImageUrl은 이미 외부 서비스 URL이므로 변환하지 않음
+            // 외부 AI 서비스에서 제공하는 URL이므로 그대로 사용
+        }
+
         // 디버깅용 로그 추가
         System.out.println("=== 옷장 아이템 조회 결과 ===");
         System.out.println("총 " + userClosetList.size() + "개 아이템");
@@ -82,7 +94,34 @@ public class UserClosetController {
     @GetMapping("/items/{userClosetId}")
     public ResponseEntity<UserClosetDto> getUserClosetByUserClosetId(
             @Parameter(description = "옷장 아이템 ID", example = "1") @PathVariable int userClosetId){
-        return ResponseEntity.ok(userClosetService.getUserClosetById(userClosetId));
+        UserClosetDto userClosetDto = userClosetService.getUserClosetById(userClosetId);
+
+        // itemImageUrl을 Presigned URL로 변환
+        if (userClosetDto.getItemImageUrl() != null && !userClosetDto.getItemImageUrl().isEmpty()) {
+            String presignedItemImageUrl = imageUploadService.createPublicAccessibleUrl(userClosetDto.getItemImageUrl());
+            // DTO에는 setter가 없으므로 새로운 DTO 객체를 생성
+            userClosetDto = UserClosetDto.builder()
+                    .userClosetId(userClosetDto.getUserClosetId())
+                    .user(userClosetDto.getUser())
+                    .categoryName(userClosetDto.getCategoryName())
+                    .itemName(userClosetDto.getItemName())
+                    .brand(userClosetDto.getBrand())
+                    .color(userClosetDto.getColor())
+                    .size(userClosetDto.getSize())
+                    .material(userClosetDto.getMaterial())
+                    .purchaseDate(userClosetDto.getPurchaseDate())
+                    .itemImageUrl(presignedItemImageUrl)
+                    .tryOnImageUrl(userClosetDto.getTryOnImageUrl())
+                    .notes(userClosetDto.getNotes())
+                    .isFavorite(userClosetDto.getIsFavorite())
+                    .setId(userClosetDto.getSetId())
+                    .setName(userClosetDto.getSetName())
+                    .createdAt(userClosetDto.getCreatedAt())
+                    .updatedAt(userClosetDto.getUpdatedAt())
+                    .build();
+        }
+
+        return ResponseEntity.ok(userClosetDto);
     }
 
     @Operation(

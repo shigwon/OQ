@@ -51,7 +51,6 @@ const CommunityPostDetailPage: React.FC = () => {
       }
     } catch (err) {
       setError('게시글을 불러오는데 실패했습니다.');
-      console.error('게시글 로딩 실패:', err);
     } finally {
       setLoading(false);
     }
@@ -64,7 +63,6 @@ const CommunityPostDetailPage: React.FC = () => {
       const commentsData = await communityService.getComments(parseInt(postId));
       setComments(commentsData);
     } catch (err) {
-      console.error('댓글 로딩 실패:', err);
     }
   };
 
@@ -75,7 +73,6 @@ const CommunityPostDetailPage: React.FC = () => {
       await communityService.togglePostLike(post.postId, likeType);
       await loadPostDetail(false); // 좋아요 처리 시에는 조회수 증가하지 않음
     } catch (err) {
-      console.error('좋아요 처리 실패:', err);
       alert('좋아요 처리에 실패했습니다.');
     }
   };
@@ -87,7 +84,6 @@ const CommunityPostDetailPage: React.FC = () => {
       await communityService.toggleCommentLike(post.postId, commentId, likeType);
       await loadComments(); // 댓글 다시 로드하여 좋아요 상태 업데이트
     } catch (err) {
-      console.error('댓글 좋아요 처리 실패:', err);
       alert('댓글 좋아요 처리에 실패했습니다.');
     }
   };
@@ -107,7 +103,6 @@ const CommunityPostDetailPage: React.FC = () => {
       });
       await loadComments();
     } catch (err) {
-      console.error('댓글 수정 실패:', err);
       alert('댓글 수정에 실패했습니다.');
     }
   };
@@ -120,7 +115,6 @@ const CommunityPostDetailPage: React.FC = () => {
       await loadComments();
       await loadPostDetail(); // 댓글 수 업데이트를 위해 게시글도 다시 로드
     } catch (err) {
-      console.error('댓글 삭제 실패:', err);
       alert('댓글 삭제에 실패했습니다.');
     }
   };
@@ -142,7 +136,6 @@ const CommunityPostDetailPage: React.FC = () => {
       await communityService.deletePost(post.postId);
       navigate('/community');
     } catch (err) {
-      console.error('게시글 삭제 실패:', err);
       alert('게시글 삭제에 실패했습니다.');
     }
   };
@@ -152,7 +145,6 @@ const CommunityPostDetailPage: React.FC = () => {
       logout();
       navigate("/login");
     } catch (err) {
-      console.error("로그아웃 실패:", err);
     }
   };
 

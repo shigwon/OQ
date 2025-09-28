@@ -43,7 +43,6 @@ const CommunityPage: React.FC = () => {
       setTotalPages(response.totalPages);
     } catch (err) {
       setError('게시글을 불러오는데 실패했습니다.');
-      console.error('게시글 로딩 실패:', err);
     } finally {
       setLoading(false);
     }

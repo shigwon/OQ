@@ -153,7 +153,6 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
         return data.presignedUrl;
       }
     } catch (error) {
-      console.log('Presigned URL 가져오기 실패:', error);
     }
     return null;
   };
@@ -171,12 +170,10 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
       });
 
       if (!response.ok) {
-        console.error('스타일 카테고리 API 호출 실패:', response.status, response.statusText);
         throw new Error(`API 호출 실패: ${response.status}`);
       }
 
       const categories: StyleCategory[] = await response.json();
-      console.log('받아온 카테고리 데이터:', categories);
 
       const categoriesWithoutImages = categories.map((category) => {
         const normalizedDisplayName = category.displayName.trim();
@@ -201,7 +198,6 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
 
       setStyleCategories(filteredCategories);
     } catch (err) {
-      console.error('스타일 카테고리 조회 오류:', err);
       setError(err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다');
       setStyleCategories([]); // 빈 배열로 설정
     } finally {
@@ -256,7 +252,6 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
       }
 
       const result = await response.json();
-      console.log('스타일 선호도 저장 결과:', result); // 디버깅용
       if (result.isCompleted) {
         onComplete(selectedCategories);
       } else {

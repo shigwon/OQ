@@ -11,11 +11,11 @@ const TryOnPage: React.FC = () => {
 
   const [loading, setLoading] = useState(false);
 
-  const API_URL =
+  const API_URL = import.meta.env.VITE_AILAB_API_URL ||
     "https://www.ailabapi.com/api/portrait/editing/try-on-clothes-pro";
-  const RESULT_URL =
+  const RESULT_URL = import.meta.env.VITE_AILAB_RESULT_URL ||
     "https://www.ailabapi.com/api/common/query-async-task-result";
-  const API_KEY = "api-key"; // 실제 API 키 넣기
+  const API_KEY = import.meta.env.VITE_AILAB_API_KEY || "api-key";
 
 
   // 이미지 파일을 표준 PNG로 변환하는 함수
@@ -77,7 +77,6 @@ const TryOnPage: React.FC = () => {
       });
 
       const data = await res.json();
-      console.log("합성 요청 응답:", data);
 
       if (data.task_id) {
         setTaskId(data.task_id); // task_id 화면에 보여주기
@@ -85,7 +84,6 @@ const TryOnPage: React.FC = () => {
         alert("task_id를 받지 못했습니다.");
       }
     } catch (err) {
-      console.error(err);
       alert("API 호출 실패");
     } finally {
       setLoading(false);
@@ -101,7 +99,7 @@ const TryOnPage: React.FC = () => {
     try {
       setLoading(true);
       const res = await fetch(
-        `https://www.ailabapi.com/api/common/query-async-task-result?task_id=${encodeURIComponent(
+        `${RESULT_URL}?task_id=${encodeURIComponent(
           inputTaskId
         )}`,
         {
@@ -113,13 +111,11 @@ const TryOnPage: React.FC = () => {
       );
 
       if (!res.ok) {
-        console.error("조회 실패:", res.status);
         alert("조회 실패: " + res.status);
         return;
       }
 
       const data = await res.json();
-      console.log("조회 결과:", data);
 
       if (data.task_status === 2 && data.output?.image_url) {
         setResultImg(data.output.image_url);
@@ -129,7 +125,6 @@ const TryOnPage: React.FC = () => {
         alert("결과를 가져올 수 없습니다.");
       }
     } catch (err) {
-      console.error(err);
       alert("결과 조회 실패");
     } finally {
       setLoading(false);
@@ -184,9 +179,7 @@ const TryOnPage: React.FC = () => {
                 try {
                   const converted = await convertToPng(file);
                   setTopImg(converted);
-                  console.log("상의 변환 완료:", converted);
                 } catch (err) {
-                  console.error("상의 변환 실패:", err);
                   setTopImg(file);
                 }
               }
@@ -205,9 +198,7 @@ const TryOnPage: React.FC = () => {
                 try {
                   const converted = await convertToPng(file);
                   setBottomImg(converted);
-                  console.log("하의 변환 완료:", converted);
                 } catch (err) {
-                  console.error("하의 변환 실패:", err);
                   setBottomImg(file);
                 }
               }

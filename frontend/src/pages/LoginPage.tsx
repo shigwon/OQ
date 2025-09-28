@@ -198,7 +198,6 @@ const LogInPage = () => {
         navigate('/main');
       }
     } catch (err) {
-      console.error('자동 로그인 실패', err);
     }
   };
 
@@ -232,7 +231,6 @@ const LogInPage = () => {
         }
 
         const data = await response.json();
-        console.log('로그인 응답:', data);
 
         // JWT 토큰을 localStorage에 저장
         if (data.accessToken) {
@@ -270,7 +268,6 @@ const LogInPage = () => {
         navigate('/main');
 
     } catch (err: any) {
-        console.error('로그인 실패', err);
         setLoginError(err.message || '네트워크 오류가 발생했습니다. 다시 시도해주세요.');
     }
   };
