@@ -556,7 +556,7 @@ class ClothingRecommendationAgent:
                 """
 
                 response = self.client.chat.completions.create(
-                    model="gpt-5-mini",
+                    model="gpt-4o-mini",
                     messages=[{"role": "user", "content": tpo_analysis_prompt}],
                     temperature=0.4,
                     max_tokens=800,
@@ -1623,7 +1623,7 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
 
             try:
                 response = self.client.chat.completions.create(
-                    model="gpt-5-mini",
+                    model="gpt-4o-mini",
                     messages=[{"role": "user", "content": summary_prompt}],
                     temperature=0.4,
                 max_tokens=800,
