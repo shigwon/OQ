@@ -68,16 +68,20 @@ public class UserClosetController {
                 item.setItemImageUrl(presignedItemImageUrl);
             }
 
-            // tryOnImageUrl은 이미 외부 서비스 URL이므로 변환하지 않음
-            // 외부 AI 서비스에서 제공하는 URL이므로 그대로 사용
+            // tryOnImageUrl도 S3 URL인 경우 Presigned URL로 변환
+            if (item.getTryOnImageUrl() != null && !item.getTryOnImageUrl().isEmpty()) {
+                // S3 URL인지 확인 (S3 버킷 이름 포함 여부로 판단)
+                if (item.getTryOnImageUrl().contains("s3.") || item.getTryOnImageUrl().contains("amazonaws.com")) {
+                    try {
+                        String presignedTryOnImageUrl = imageUploadService.createPublicAccessibleUrl(item.getTryOnImageUrl());
+                        item.setTryOnImageUrl(presignedTryOnImageUrl);
+                    } catch (Exception e) {
+                        // 변환 실패 시 원본 URL 유지
+                    }
+                }
+            }
         }
 
-        // 디버깅용 로그 추가
-        System.out.println("=== 옷장 아이템 조회 결과 ===");
-        System.out.println("총 " + userClosetList.size() + "개 아이템");
-        for (UserCloset item : userClosetList) {
-            System.out.println("- " + item.getItemName() + " | setId: " + item.getSetId() + " | tryOnImageUrl: " + (item.getTryOnImageUrl() != null ? "있음" : "없음"));
-        }
 
         return ResponseEntity.ok(userClosetList);
     }
@@ -96,30 +100,46 @@ public class UserClosetController {
             @Parameter(description = "옷장 아이템 ID", example = "1") @PathVariable int userClosetId){
         UserClosetDto userClosetDto = userClosetService.getUserClosetById(userClosetId);
 
+        // 이미지 URL들을 Presigned URL로 변환
+        String presignedItemImageUrl = userClosetDto.getItemImageUrl();
+        String presignedTryOnImageUrl = userClosetDto.getTryOnImageUrl();
+
         // itemImageUrl을 Presigned URL로 변환
         if (userClosetDto.getItemImageUrl() != null && !userClosetDto.getItemImageUrl().isEmpty()) {
-            String presignedItemImageUrl = imageUploadService.createPublicAccessibleUrl(userClosetDto.getItemImageUrl());
-            // DTO에는 setter가 없으므로 새로운 DTO 객체를 생성
-            userClosetDto = UserClosetDto.builder()
-                    .userClosetId(userClosetDto.getUserClosetId())
-                    .user(userClosetDto.getUser())
-                    .categoryName(userClosetDto.getCategoryName())
-                    .itemName(userClosetDto.getItemName())
-                    .brand(userClosetDto.getBrand())
-                    .color(userClosetDto.getColor())
-                    .size(userClosetDto.getSize())
-                    .material(userClosetDto.getMaterial())
-                    .purchaseDate(userClosetDto.getPurchaseDate())
-                    .itemImageUrl(presignedItemImageUrl)
-                    .tryOnImageUrl(userClosetDto.getTryOnImageUrl())
-                    .notes(userClosetDto.getNotes())
-                    .isFavorite(userClosetDto.getIsFavorite())
-                    .setId(userClosetDto.getSetId())
-                    .setName(userClosetDto.getSetName())
-                    .createdAt(userClosetDto.getCreatedAt())
-                    .updatedAt(userClosetDto.getUpdatedAt())
-                    .build();
+            presignedItemImageUrl = imageUploadService.createPublicAccessibleUrl(userClosetDto.getItemImageUrl());
         }
+
+        // tryOnImageUrl도 S3 URL인 경우 Presigned URL로 변환
+        if (userClosetDto.getTryOnImageUrl() != null && !userClosetDto.getTryOnImageUrl().isEmpty()) {
+            if (userClosetDto.getTryOnImageUrl().contains("s3.") || userClosetDto.getTryOnImageUrl().contains("amazonaws.com")) {
+                try {
+                    presignedTryOnImageUrl = imageUploadService.createPublicAccessibleUrl(userClosetDto.getTryOnImageUrl());
+                } catch (Exception e) {
+                    // 변환 실패 시 원본 URL 유지
+                }
+            }
+        }
+
+        // 변환된 URL들로 새로운 DTO 객체 생성
+        userClosetDto = UserClosetDto.builder()
+                .userClosetId(userClosetDto.getUserClosetId())
+                .user(userClosetDto.getUser())
+                .categoryName(userClosetDto.getCategoryName())
+                .itemName(userClosetDto.getItemName())
+                .brand(userClosetDto.getBrand())
+                .color(userClosetDto.getColor())
+                .size(userClosetDto.getSize())
+                .material(userClosetDto.getMaterial())
+                .purchaseDate(userClosetDto.getPurchaseDate())
+                .itemImageUrl(presignedItemImageUrl)
+                .tryOnImageUrl(presignedTryOnImageUrl)
+                .notes(userClosetDto.getNotes())
+                .isFavorite(userClosetDto.getIsFavorite())
+                .setId(userClosetDto.getSetId())
+                .setName(userClosetDto.getSetName())
+                .createdAt(userClosetDto.getCreatedAt())
+                .updatedAt(userClosetDto.getUpdatedAt())
+                .build();
 
         return ResponseEntity.ok(userClosetDto);
     }
@@ -138,15 +158,13 @@ public class UserClosetController {
     public ResponseEntity<UserClosetAddRequestDto> AddResponseDtoResponseEntity(
             @Parameter(description = "추가할 옷장 아이템 정보") @RequestBody UserClosetAddRequestDto AddCloset){
 
-        // 디버깅용: 받은 데이터 로그
-        System.out.println("=== 옷장 저장 요청 받음 ===");
-        System.out.println("setId: " + AddCloset.getSetId());
-        System.out.println("setName: " + AddCloset.getSetName());
-        System.out.println("tryOnImageUrl: " + AddCloset.getTryOnImageUrl());
-        System.out.println("itemName: " + AddCloset.getItemName());
 
-        userClosetService.AddUserCloset(AddCloset);
-        return ResponseEntity.ok(AddCloset);
+        try {
+            userClosetService.AddUserCloset(AddCloset);
+            return ResponseEntity.ok(AddCloset);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(null);
+        }
     }
 
     @Operation(
