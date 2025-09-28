@@ -871,6 +871,59 @@ class ClothingRecommendationAgent:
         
         return has_recent_recommendation and has_selection_keyword
     
+    def _extract_tpo_keywords(self, message: str) -> dict:
+        """키워드 기반으로 직접 TPO 정보 추출"""
+        message_lower = message.lower()
+        tpo = {"time": None, "place": None, "occasion": None}
+
+        # Time 키워드 추출
+        time_keywords = {
+            "새벽": ["새벽", "새벽녘", "새벽에"],
+            "아침": ["아침", "오전", "모닝", "아침에", "오전에"],
+            "점심": ["점심", "점심시간", "점심때", "낮", "정오", "12시"],
+            "오후": ["오후", "애프터눈", "오후시간", "2시", "3시", "4시", "5시"],
+            "저녁": ["저녁", "밤", "나이트", "저녁시간", "디너", "6시", "7시", "8시", "9시", "10시"]
+        }
+
+        for time_value, keywords in time_keywords.items():
+            if any(keyword in message_lower for keyword in keywords):
+                tpo["time"] = time_value
+                break
+
+        # Place 키워드 추출
+        place_keywords = {
+            "카페": ["카페", "커피숍", "스타벅스", "이디야", "투썸"],
+            "식당": ["식당", "레스토랑", "음식점"],
+            "쇼핑몰": ["쇼핑몰", "백화점", "아울렛"],
+            "회사": ["회사", "직장", "사무실"],
+            "학교": ["학교", "대학교", "캠퍼스"],
+            "공원": ["공원", "산책로"],
+            "집": ["집", "집에서", "집근처"]
+        }
+
+        for place_value, keywords in place_keywords.items():
+            if any(keyword in message_lower for keyword in keywords):
+                tpo["place"] = place_value
+                break
+
+        # Occasion 키워드 추출
+        occasion_keywords = {
+            "공부": ["공부", "스터디", "독서", "혼자 공부", "공부하러", "공부해", "공부할"],
+            "데이트": ["데이트", "소개팅", "연인", "애인"],
+            "업무": ["미팅", "회의", "업무", "일", "비즈니스"],
+            "운동": ["운동", "헬스", "요가", "필라테스", "조깅"],
+            "쇼핑": ["쇼핑", "구매", "장보기"],
+            "여가": ["산책", "걷기", "여행", "나들이"],
+            "사교": ["파티", "모임", "만남", "약속"]
+        }
+
+        for occasion_value, keywords in occasion_keywords.items():
+            if any(keyword in message_lower for keyword in keywords):
+                tpo["occasion"] = occasion_value
+                break
+
+        return tpo
+
     def check_ambiguity(self, state: AgentState) -> AgentState:
         user_message = state["messages"][-1].content if state["messages"] else ""
         recent_history = state.get("recent_history", [])
@@ -915,9 +968,31 @@ class ClothingRecommendationAgent:
         previous_ai_asked = ai_question_count >= 1
         multiple_ai_questions = ai_question_count >= 2
 
+        # 키워드 기반으로 직접 TPO 추출 (AI 모델에 의존하지 않음)
+        keyword_tpo = self._extract_tpo_keywords(user_message)
+        print(f"DEBUG - 키워드 추출 TPO: {keyword_tpo}")
+
         # 이전에 수집된 TPO 정보 확인
         accumulated_tpo = state.get("accumulated_tpo", {})
-        collected_tpo_count = sum(1 for value in accumulated_tpo.values() if value and value != "null")
+
+        # 키워드 TPO를 누적 TPO에 병합
+        for key, value in keyword_tpo.items():
+            if value and value not in ["null", "정보없음", "", None]:
+                if not accumulated_tpo.get(key) or accumulated_tpo.get(key) in ["null", "정보없음", "", None]:
+                    accumulated_tpo[key] = value
+                    print(f"🔍 키워드로 새로운 {key} 정보 추출: {value}")
+
+        # 첫 번째 메시지에서 "카페" 키워드가 있었는지 확인 (대화 히스토리에서)
+        if not accumulated_tpo.get("place") and state.get("messages"):
+            first_message = state["messages"][0].content if len(state["messages"]) > 0 else ""
+            if "카페" in first_message.lower():
+                accumulated_tpo["place"] = "카페"
+                print(f"🔍 첫 번째 메시지에서 place 추출: 카페")
+
+        collected_tpo_count = sum(1 for value in accumulated_tpo.values() if value and value not in ["null", "정보없음", "", None])
+
+        print(f"DEBUG - TPO 수집 현황: {accumulated_tpo}")
+        print(f"DEBUG - 유효한 TPO 개수: {collected_tpo_count}")
 
         # 상황 변화 확인
         situation_changed = state.get("situation_changed", False)
@@ -939,6 +1014,11 @@ class ClothingRecommendationAgent:
         - AI가 2번 이상 질문했는가: {multiple_ai_questions}
         - 동일한 요청 반복인가: {is_repeated_request}
         - 상황 변화가 감지되었는가: {situation_changed}
+
+        **이미 수집된 TPO 정보 (기존 정보와 중복되지 않도록 주의):**
+        - Time: {accumulated_tpo.get('time', '없음')}
+        - Place: {accumulated_tpo.get('place', '없음')}
+        - Occasion: {accumulated_tpo.get('occasion', '없음')}
 
         **TPO 우선순위 분석 기준:**
         1. Time(시간): 언제 입을지 - 새벽, 아침, 오전, 점심, 점심시간, 오후, 저녁, 밤, 심야, 하루종일, 평일, 주말, 내일, 오늘, 이따, 나중에 등
@@ -993,6 +1073,15 @@ class ClothingRecommendationAgent:
         - TPO 2개 (place + occasion) → needs_clarification: false, needs_confirmation: false
         - TPO 1개, AI 2번 질문 → needs_clarification: false, needs_confirmation: false
         - TPO 3개 → needs_clarification: false, needs_confirmation: false
+
+        **중요 규칙:**
+        1. 이미 수집된 TPO 정보가 2개 이상이면 무조건 needs_clarification: false로 설정
+        2. "공부", "스터디" 등 활동이 명시된 경우 반드시 occasion으로 인식
+        3. AI가 2번 이상 질문했으면 더 이상 질문하지 말 것
+        4. 기존 TPO 정보와 새로 추출된 정보를 중복으로 카운트하지 말 것
+
+        **예시:**
+        - "저녁 8시에 혼자 공부하러" → time:"저녁", occasion:"공부" → 2개 TPO로 바로 추천
         """
         
         try:
@@ -1018,26 +1107,44 @@ class ClothingRecommendationAgent:
             current_time = accumulated_tpo.get("time")
             valid_times = ["새벽", "아침", "점심", "오후", "저녁", "심야", "하루종일", "내일", "오늘", "이따", "나중에"]
 
-            # 상황 변화가 감지된 경우 바로 추천 진행
+            # AI 모델 응답을 받기 전에 먼저 로직으로 판단
+            should_proceed = False
+            proceed_reason = ""
+
+            # 1순위: 상황 변화가 감지된 경우 바로 추천 진행
             if situation_changed:
-                print(f"✅ 상황 변화 감지로 추천 진행: TPO {collected_tpo_count}개")
+                should_proceed = True
+                proceed_reason = f"상황 변화 감지: TPO {collected_tpo_count}개"
+            # 2순위: 충분한 TPO 정보가 모인 경우 (2개 이상) 바로 추천 진행
+            elif collected_tpo_count >= 2:
+                should_proceed = True
+                proceed_reason = f"충분한 TPO 정보: {collected_tpo_count}개"
+            # 3순위: AI가 2번 이상 질문한 경우 더 이상 질문하지 않고 바로 추천 진행
+            elif ai_question_count >= 2:
+                should_proceed = True
+                proceed_reason = f"AI 질문 횟수 초과: {ai_question_count}번"
+
+            # 강제 추천 진행 조건이 충족되면 AI 모델 응답 무시
+            if should_proceed:
+                print(f"✅ 강제 추천 진행: {proceed_reason}")
                 state["needs_clarification"] = False
                 state["needs_confirmation"] = False
-            elif not current_time or current_time == "정보없음" or current_time == "null" or current_time not in valid_times:
-                print(f"⚠️ 시간 정보 부족 (현재: {current_time}) - 반드시 질문 필요")
-                state["needs_clarification"] = True
-                state["needs_confirmation"] = False
-                # 시간 질문을 우선순위로 설정
-                if "clarification_questions" not in state or not state["clarification_questions"]:
-                    state["clarification_questions"] = ["언제 입으실 옷을 찾고 계신가요? (예: 아침, 오후, 저녁 등)"]
-            # 시간이 있으면 기존 로직 적용
-            elif collected_tpo_count >= 3 or ai_question_count >= 2:
-                print(f"✅ 추천 진행: TPO {collected_tpo_count}개, AI 질문 {ai_question_count}번")
-                state["needs_clarification"] = False
-                state["needs_confirmation"] = False
-            else:
+                # 키워드로 추출된 TPO를 state에 저장
+                state["accumulated_tpo"] = accumulated_tpo
+                self.save_tpo_to_db(accumulated_tpo)
+                print(f"💾 키워드 추출 TPO 저장 완료: {accumulated_tpo}")
+                return state
+            # 그렇지 않은 경우에만 AI 모델 응답 사용 (TPO 1개 이하, AI 질문 1번 이하)
+            elif collected_tpo_count <= 1 and ai_question_count < 2:
+                # 여기서만 AI 모델 응답을 따름
                 state["needs_clarification"] = ambiguity_check["needs_clarification"]
                 state["needs_confirmation"] = ambiguity_check.get("needs_confirmation", False)
+                print(f"❓ AI 모델 판단 사용: TPO {collected_tpo_count}개, AI 질문 {ai_question_count}번")
+            else:
+                # 기본적으로는 추천 진행
+                print(f"✅ 기본 추천 진행: TPO {collected_tpo_count}개, AI 질문 {ai_question_count}번")
+                state["needs_clarification"] = False
+                state["needs_confirmation"] = False
 
             state["clarification_questions"] = ambiguity_check.get("clarification_questions", [])
             state["confirmation_message"] = ambiguity_check.get("confirmation_message", "")
@@ -1080,14 +1187,19 @@ class ClothingRecommendationAgent:
                         # 기존 시간 정보 보존
                         print(f"🔒 check_ambiguity에서 기존 시간 정보 보존: {current_value}")
                 else:
-                    # place와 occasion은 기존 값이 있으면 유지, 없으면 새 값 적용
-                    if new_value and new_value != "null" and (not current_value or current_value == "정보없음"):
+                    # place와 occasion은 새 값이 있으면 우선 적용, 없으면 기존 값 유지
+                    if new_value and new_value not in ["null", "정보없음", ""]:
                         accumulated_tpo[key] = new_value
                         print(f"🆕 check_ambiguity에서 새로운 {key} 정보 적용: {new_value}")
-                    elif current_value and current_value != "정보없음":
+                    elif current_value and current_value not in ["정보없음", "", None]:
                         # 기존 값 명시적으로 유지
                         accumulated_tpo[key] = current_value
                         print(f"🔒 check_ambiguity에서 기존 {key} 정보 보존: {current_value}")
+                    else:
+                        # 둘 다 없으면 기본값 설정 (place만)
+                        if key == "place":
+                            accumulated_tpo[key] = "집근처"
+                            print(f"🏠 기본 place 값 설정: 집근처")
 
             # 장소가 없으면 기본값 "집근처"로 설정
             if not accumulated_tpo.get("place"):
@@ -1095,6 +1207,10 @@ class ClothingRecommendationAgent:
 
             state["accumulated_tpo"] = accumulated_tpo
             print(f"누적된 TPO 정보: {accumulated_tpo}")
+
+            # 최종 TPO 카운트 재계산
+            final_tpo_count = sum(1 for value in accumulated_tpo.values() if value and value not in ["null", "정보없음", "", None])
+            print(f"DEBUG - 최종 유효한 TPO 개수: {final_tpo_count}")
 
             # 업데이트된 TPO 정보를 전용 테이블에 저장
             self.save_tpo_to_db(accumulated_tpo)
@@ -1292,37 +1408,53 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         questions = state["clarification_questions"]
         missing_tpo = state.get("missing_tpo", [])
         identified_tpo = state.get("identified_tpo", {})
-        
-        clarification_response = "**어머, 손님! 더 정확한 스타일링을 위해 몇 가지만 더 알려주세요**\n\n"
+        accumulated_tpo = state.get("accumulated_tpo", {})
 
-        # 이미 파악된 TPO 정보 표시
-        if any(identified_tpo.values()):
-            clarification_response += "**지금까지 파악한 정보:**\n"
-            if identified_tpo.get("time"):
-                clarification_response += f"시간: {identified_tpo['time']}\n"
-            if identified_tpo.get("place"):
-                clarification_response += f"장소: {identified_tpo['place']}\n"
-            if identified_tpo.get("occasion"):
-                clarification_response += f"상황: {identified_tpo['occasion']}\n"
-            clarification_response += "\n"
+        # TPO 정보가 충분한 경우 (2개 이상) 스타일/색상 선호도 질문으로 변경
+        collected_tpo_count = sum(1 for value in accumulated_tpo.values() if value and value not in ["null", "정보없음", "", None])
 
-        # 부족한 TPO 정보를 한국어로 명확하게 안내
-        if missing_tpo:
-            missing_info_kr = {
-                "time": "시간",
-                "place": "장소",
-                "occasion": "상황"
-            }
-            missing_labels = [missing_info_kr.get(item, item) for item in missing_tpo]
-            clarification_response += f"**🔍 부족한 정보: {', '.join(missing_labels)} 정보가 필요해요!**\n\n"
+        if collected_tpo_count >= 2:
+            # TPO 정보가 충분한 경우 - 스타일/색상 선호도 질문
+            clarification_response = "**어머, 손님! 더 정확한 스타일링을 위해 마지막으로 몇 가지만 더 알려주세요**\n\n"
 
-        # 구체적인 질문
-        clarification_response += "**💭 추가로 알려주세요:**\n"
-        for i, question in enumerate(questions, 1):
-            clarification_response += f"{i}. {question}\n"
+            clarification_response += "**💭 마지막으로 알려주세요:**\n"
+            clarification_response += "- 선호하는 색상이나 피하고 싶은 색상이 있나요?\n"
+            clarification_response += "- 어떤 스타일을 좋아하시나요? (예: 미니멀, 캐주얼, 클래식, 트렌디 등)\n"
+            clarification_response += "- 특별히 입고 싶은 아이템이나 피하고 싶은 아이템이 있나요?\n\n"
+            clarification_response += "**없으시다면 '추천해줘' 또는 '바로 추천'이라고 말씀해주세요!**\n"
+            clarification_response += "**손님만의 완벽한 코디를 위해 답변해주시면 됩니다!**"
+        else:
+            # TPO 정보가 부족한 경우 - 기존 로직
+            clarification_response = "**어머, 손님! 더 정확한 스타일링을 위해 몇 가지만 더 알려주세요**\n\n"
 
-        clarification_response += "\n**손님만의 완벽한 코디를 위해 답변해주시면 됩니다!**"
-        
+            # 이미 파악된 TPO 정보 표시
+            if any(identified_tpo.values()):
+                clarification_response += "**지금까지 파악한 정보:**\n"
+                if identified_tpo.get("time"):
+                    clarification_response += f"시간: {identified_tpo['time']}\n"
+                if identified_tpo.get("place"):
+                    clarification_response += f"장소: {identified_tpo['place']}\n"
+                if identified_tpo.get("occasion"):
+                    clarification_response += f"상황: {identified_tpo['occasion']}\n"
+                clarification_response += "\n"
+
+            # 부족한 TPO 정보를 한국어로 명확하게 안내
+            if missing_tpo:
+                missing_info_kr = {
+                    "time": "시간",
+                    "place": "장소",
+                    "occasion": "상황"
+                }
+                missing_labels = [missing_info_kr.get(item, item) for item in missing_tpo]
+                clarification_response += f"**🔍 부족한 정보: {', '.join(missing_labels)} 정보가 필요해요!**\n\n"
+
+            # 구체적인 질문
+            clarification_response += "**💭 추가로 알려주세요:**\n"
+            for i, question in enumerate(questions, 1):
+                clarification_response += f"{i}. {question}\n"
+
+            clarification_response += "\n**손님만의 완벽한 코디를 위해 답변해주시면 됩니다!**"
+
         state["messages"].append(AIMessage(content=clarification_response))
         return state
 
@@ -1716,7 +1848,7 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         **TPO 우선순위 분석:**
         1. Time(시간): 언제 입을지 - 평일/주말, 아침/점심/저녁, 하루종일 등
         2. Place(장소): 어디서 입을지 - 실내/야외, 회사/학교/카페/식당/공원 등
-        3. Occasion(상황): 무엇을 할 때 입을지 - 데이트/미팅/파티/운동/쇼핑/산책 등
+        3. Occasion(상황): 무엇을 할 때 입을지 - 데이트/미팅/파티/운동/쇼핑/산책/공부/스터디/독서/업무/일/만남 등
 
         **시간 키워드 매핑 (정확히 따라야 함):**
         **구체적 시간대 (우선):**
@@ -1724,19 +1856,32 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         - "아침", "오전", "모닝", "아침에", "오전에" → "아침"
         - "점심", "점심시간", "점심때", "낮", "정오", "12시" → "점심"
         - "오후", "애프터눈", "오후시간" → "오후"
-        - "저녁", "밤", "나이트", "저녁시간", "디너" → "저녁"
+        - "저녁", "밤", "나이트", "저녁시간", "디너", "8시", "9시", "저녁 8시", "토요일 저녁", "주말 저녁" → "저녁"
         - "심야", "늦은밤", "새벽전" → "심야"
 
+        **구체적 시간과 함께 언급된 경우:**
+        - "토요일 저녁", "주말 저녁", "저녁 8시", "오후 2시" 등 구체적 시간이 있으면 해당 시간대로 분류
+
         **불명확한 시간 (명확화 필요):**
-        - "내일", "이따", "나중에", "하루종일", "온종일", "종일" → "정보없음"
+        - "내일", "이따", "나중에", "하루종일", "온종일", "종일" (단, 구체적 시간과 함께 언급되지 않은 경우) → "정보없음"
 
         **중요 규칙:** 구체적 시간대가 명시되지 않으면 "정보없음"으로 처리하여 사용자에게 명확화 요청
         
+        **Occasion 키워드 매핑 (정확히 따라야 함):**
+        - "공부", "스터디", "독서", "혼자 공부", "공부하러", "공부할" → "공부"
+        - "데이트", "소개팅", "연인", "애인" → "데이트"
+        - "미팅", "회의", "업무", "일", "비즈니스" → "업무"
+        - "운동", "헬스", "요가", "필라테스", "조깅" → "운동"
+        - "쇼핑", "구매", "장보기" → "쇼핑"
+        - "산책", "걷기", "여행", "나들이" → "여가"
+        - "파티", "모임", "만남", "약속" → "사교"
+
         **추가 고려사항:**
         - 날씨 정보 (장소 이동시 목적지 날씨 고려)
         - 사용자 체형 정보 (BMI 기준으로 추후 스타일 팁 제공)
         - 명시되지 않은 정보는 합리적인 기본값 설정
         - "알아서", "적당히" 등은 "중간"으로 처리
+        - "혼자"는 개인적 활동을 의미하므로 occasion 분석에 포함
         
         JSON 형식으로 응답하세요:
         {{
@@ -2535,8 +2680,10 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         - 카테고리: {style_category}
         - 특징: {style_features}
         
-        **참고할 대중적인 조합들:**
-        {json.dumps(style_combinations, ensure_ascii=False, indent=2)}
+        **스타일 참고 가이드 (영감만 얻고 완전히 새로운 조합 창조):**
+        - 스타일 카테고리: {style_category}
+        - 이 스타일의 핵심 특징을 살려 새로운 조합 창조 필요
+        - 기존 조합에 얽매이지 말고 TPO에 최적화된 창의적 조합 개발
         
         **날씨/계절 정보:**
         {weather}
@@ -2558,19 +2705,20 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         **상황 변경 정보:**
         {'상황이 바뀐 경우 특별히 강조' if situation_changed else '동일 상황 지속 중'}
 
-        **추천 지침:**
-        1. 사용자의 선호 스타일을 최우선으로 고려하여 추천
-        2. 위의 대중적 조합들을 참고하되, TPO에 맞게 조정
-        3. 실시간 날씨 정보를 반영하여 온도에 적합한 소재와 두께 선택
-        4. 체형별 스타일 팁을 반드시 포함
-        5. 데이터베이스의 스타일 정보를 활용하여 정확한 스타일 특징 반영
-        6. 모호한 단어는 대중적으로 해석
-        7. 각 추천마다 구체적인 이유 설명 (날씨 고려사항 포함)
-        8. 피드백이 있다면 반드시 반영하여 개선된 추천 제공
-        9. 상의와 하의만 추천 (신발, 아우터 제외)
-        10. 가격이나 브랜드 정보는 포함하지 않음
-        11. 절대 중요: 이전 대화에서 이미 추천한 아이템들(블레이저, 치노 팬츠, 니트, 슬랙스 등)은 절대 다시 추천하지 말고, 완전히 다른 새로운 아이템들로만 추천하세요!
-        {'12. 🔄 상황 변경 특별 지침: 장소나 상황이 바뀌었으므로 이전 추천과는 완전히 다른 스타일로 새로운 상황에 최적화된 추천을 제공하세요!' if situation_changed else ''}
+        **창의적 추천 지침:**
+        1. **TPO 최우선**: 현재 상황({current_tpo['time']} + {current_tpo['place']} + {current_tpo['occasion']})에 완벽히 맞는 조합 창조
+        2. **고정 템플릿 금지**: "오버사이즈 티셔츠", "크롭 후드티", "그래픽 스웨터" 등 기존 패턴 절대 사용 금지
+        3. **상황별 맞춤**:
+           - 공부하러 간다면 → 집중에 방해되지 않는 편안하고 심플한 조합
+           - 친구들과 만난다면 → 자연스럽고 친근한 느낌의 조합
+           - 오후 7시라면 → 저녁 시간대에 적합한 세련된 느낌
+        4. **창의적 아이템 조합**: 허용된 카테고리 내에서 새롭고 참신한 조합 개발
+        5. **실용성 중심**: 실제로 입고 활동하기 편한 조합 우선
+        6. **개성 있는 설명**: 획일적인 표현 대신 상황과 아이템의 특성을 살린 구체적 설명
+        7. **소재와 색상의 조화**: 계절과 상황에 맞는 소재, 어울리는 색상 조합
+        8. 상의와 하의만 추천 (신발, 아우터 제외)
+        9. 피드백이 있다면 반드시 반영하여 개선된 추천 제공
+        {'10. 🔄 상황 변경 특별 지침: 완전히 새로운 상황에 최적화된 독창적 추천 제공!' if situation_changed else ''}
 
         **날씨 반영 가이드:**
         - 현재 온도가 25°C 이상이면 시원한 소재 (린넨, 면) 우선 선택

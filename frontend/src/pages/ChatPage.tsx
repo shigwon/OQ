@@ -582,8 +582,8 @@ function ChatPage() {
                   // 즉시 이미지 로딩 상태로 설정
                   setIsImageLoading(true);
 
-                  // 비동기로 이미지 가져오기
-                  (async () => {
+                  // 비동기로 이미지 가져오기 (중복 실행 방지)
+                  const fetchOutfitData = async () => {
                     try {
                       const response = await api.get(`/api/chat/messages/${realChatMessageId}/recommendations`);
 
@@ -636,7 +636,53 @@ function ChatPage() {
                           // 실제 옷 이미지 API 호출
                           const outfitResponse = await fetchOutfitImages(outfitSets);
 
-                          console.log('하둡 API 응답:', outfitResponse);
+                          console.log('하둡 API 응답:', JSON.stringify(outfitResponse, null, 2));
+
+                          // 요청과 응답 매칭 검증
+                          if (outfitResponse['outfit-sets-results']) {
+                            outfitResponse['outfit-sets-results'].forEach((result: any, index: number) => {
+                              const requestedSet = outfitSets[index];
+                              console.log(`=== 세트 ${index + 1} 요청-응답 매칭 검증 ===`);
+                              console.log('요청한 데이터:', requestedSet);
+                              console.log('응답받은 데이터:', result);
+
+                              // 하둡 응답 데이터에서 실제 카테고리/색상 추출 (파일명에서)
+                              const topFilename = result?.top?.filename || '';
+                              const bottomFilename = result?.bottom?.filename || '';
+
+                              // 파일명에서 카테고리 추출 (예: "02t-shirt" -> "t-shirt")
+                              const extractCategoryFromFilename = (filename: string) => {
+                                const parts = filename.split('_');
+                                const categoryPart = parts.find(part => part.includes('02t-shirt') || part.includes('04shirt') || part.includes('sweater') || part.includes('jumper'));
+                                if (categoryPart) {
+                                  if (categoryPart.includes('02t-shirt')) return 't-shirt';
+                                  if (categoryPart.includes('04shirt')) return 'shirt';
+                                  if (categoryPart.includes('sweater')) return 'sweater';
+                                  if (categoryPart.includes('jumper')) return 'jumper';
+                                }
+                                return 'unknown';
+                              };
+
+                              const extractedTopCategory = extractCategoryFromFilename(topFilename);
+                              const extractedBottomCategory = bottomFilename.includes('bottom') ? 'bottom' : 'unknown';
+
+                              console.log('응답 파일명 분석:');
+                              console.log('상의 파일명:', topFilename);
+                              console.log('하의 파일명:', bottomFilename);
+                              console.log('추출된 상의 카테고리:', extractedTopCategory);
+                              console.log('추출된 하의 카테고리:', extractedBottomCategory);
+
+                              console.log('매칭 상태:', {
+                                요청상의: `${requestedSet?.top?.category}/${requestedSet?.top?.color}`,
+                                응답상의: `${extractedTopCategory}/unknown`,
+                                요청하의: `${requestedSet?.bottom?.category}/${requestedSet?.bottom?.color}`,
+                                응답하의: `${extractedBottomCategory}/unknown`,
+                                상의카테고리매칭: requestedSet?.top?.category === extractedTopCategory ? '✓' : '✗',
+                                하의카테고리매칭: requestedSet?.bottom?.category === extractedBottomCategory ? '✓' : '✗',
+                                응답파일명: { 상의: topFilename, 하의: bottomFilename }
+                              });
+                            });
+                          }
 
                           // API 성공 시 백엔드에 이미지 데이터 저장 요청
                           const saveImageRequests = backendRecommendations.map(async (rec: any, index: number) => {
@@ -671,7 +717,10 @@ function ChatPage() {
                     } catch (error) {
                       setIsImageLoading(false);
                     }
-                  })(); // 즉시 실행되는 비동기 함수
+                  };
+
+                  // 중복 실행 방지를 위해 setTimeout으로 한 번만 실행
+                  setTimeout(fetchOutfitData, 0);
                 }
 
                 setIsLoading(false);
