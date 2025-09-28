@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import useAuthStore from '../stores/authStore';
 import { useNavigate } from 'react-router-dom';
 import OQ_Logo from '../assets/logos/OQ_Logo_2.png';
 import LoginImage from '../assets/source/로그인이미지.png';
 import { useCapsLock } from '../hooks/useCapsLock';
 import CapsLockWarning from '../components/common/CapsLockWarning';
+import type { CSSProperties } from 'react';
 
 // CSS for hiding scrollbar and responsive design
 const styles = `
@@ -35,6 +36,7 @@ const styles = `
     justify-content: center;
     align-items: center;
     padding: 20px;
+    min-height: 100vh;
     background-color: #023534;
   }
 
@@ -83,38 +85,75 @@ const styles = `
     height: 100vh;
   }
 
+  @keyframes signup-fade-out {
+    0% {
+      opacity: 1;
+    }
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
   @media (max-width: 768px) {
     .signup-container {
       flex-direction: column;
-      background-color: #050635;
+      background-color: #023534;
+      min-height: 100vh;
     }
 
     .signup-form-section {
       width: 100%;
-      order: 2;
-      padding: 20px;
-      min-height: calc(100vh - 300px);
+      order: 1;
+      padding: 32px 18px 28px;
+      min-height: auto;
+      height: auto;
+      align-items: center;
+      justify-content: center;
     }
 
     .signup-image-section {
-      width: 100%;
-      height: 300px;
-      order: 1;
-      margin: 0;
+      display: none;
     }
 
     .signup-form-card {
       max-height: none;
+    }
+
+    .signup-image-section.mobile-intro-active {
+      display: block;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 100%;
+      min-height: 100vh;
+      margin: 0;
+      background-position: center;
+      background-size: cover;
+      background-repeat: no-repeat;
+      z-index: 999;
+      opacity: 1;
+      pointer-events: none;
+      animation: signup-fade-out 1.2s forwards;
     }
   }
 `;
 
 // Add styles to document head
 if (typeof document !== 'undefined') {
-  const styleSheet = document.createElement("style");
-  styleSheet.type = "text/css";
-  styleSheet.innerText = styles;
-  document.head.appendChild(styleSheet);
+  const existing = document.getElementById('signup-responsive-styles');
+  if (!existing) {
+    const styleSheet = document.createElement('style');
+    styleSheet.type = 'text/css';
+    styleSheet.id = 'signup-responsive-styles';
+    styleSheet.innerText = styles;
+    document.head.appendChild(styleSheet);
+  }
 }
 
 /** ✅ 한국 주소 데이터 */
@@ -164,10 +203,58 @@ const Signup = () => {
   const [timeRemaining, setTimeRemaining] = useState(0);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [passwordConfirmFocused, setPasswordConfirmFocused] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const [showMobileIntro, setShowMobileIntro] = useState(false);
   const capsLockOn = useCapsLock();
   const navigate = useNavigate();
 
   const BASE_URL = import.meta.env.VITE_API_BASE_URL;
+
+  const composeInputStyle = useMemo< (extra?: CSSProperties) => CSSProperties>(() => {
+    const base: CSSProperties = {
+      width: '100%',
+      padding: isMobile ? '10px 14px' : '12px 16px',
+      border: '2px solid #e5e7eb',
+      borderRadius: isMobile ? '8px' : '10px',
+      fontSize: isMobile ? '12px' : '14px',
+      backgroundColor: '#ffffff',
+      color: '#111827',
+      outline: 'none',
+      transition: 'border-color 0.2s, box-shadow 0.2s'
+    };
+    return (extra: CSSProperties = {}) => ({ ...base, ...extra });
+  }, [isMobile]);
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (typeof window !== 'undefined') {
+        setIsMobile(window.innerWidth <= 768);
+      }
+    };
+
+    handleResize();
+
+    window.addEventListener('resize', handleResize, { passive: true });
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+
+    if (!isMobile) {
+      setShowMobileIntro(false);
+      return undefined;
+    }
+
+    setShowMobileIntro(true);
+    const timer = window.setTimeout(() => {
+      setShowMobileIntro(false);
+    }, 1200);
+
+    return () => window.clearTimeout(timer);
+  }, [isMobile]);
 
   // 닉네임 실시간 중복 검사 (디바운싱)
   useEffect(() => {
@@ -603,38 +690,78 @@ const Signup = () => {
       {/* 왼쪽 영역 (50%) */}
       <div className="signup-form-section">
         {/* 회원가입 카드 */}
-        <div className="signup-form-card">
+        <div
+          className="signup-form-card"
+          style={isMobile ? {
+            width: '100%',
+            maxWidth: '340px',
+            padding: '28px 20px',
+            gap: '1px',
+            boxShadow: '0 12px 40px rgba(0, 0, 0, 0.25)',
+            borderRadius: '24px',
+            backgroundColor: '#ffffff',
+            minHeight: 'unset'
+          } : undefined}
+        >
         {/* 로고 영역 */}
-        <div style={{ textAlign: 'center', marginBottom: '30px', flexShrink: 0 }}>
-          <div style={{
-            width: '80px',
-            height: '60px',
-            background: '#ffffff',
-            borderRadius: '12px',
-            margin: '0 auto 15px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)'
-          }}>
-            <img src={OQ_Logo} alt="OQ Logo" style={{ width: '55px', height: '40px' }} />
+        <div
+          style={{
+            textAlign: 'center',
+            marginBottom: isMobile ? '24px' : '30px',
+            flexShrink: 0
+          }}
+        >
+          <div
+            style={{
+              width: isMobile ? '140px' : '200px',
+              height: isMobile ? '60px' : '80px',
+              background: '#ffffff',
+              borderRadius: '16px',
+              margin: '0 auto 18px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)'
+            }}
+          >
+            <img
+              src={OQ_Logo}
+              alt="OQ Logo"
+              style={{ width: isMobile ? '120px' : '160px', height: 'auto' }}
+            />
           </div>
 
-          <p style={{
-            color: '#050635',
-            fontSize: '14px',
-            margin: 0,
-            fontWeight: '500',
-            wordBreak: 'keep-all',
-            whiteSpace: 'nowrap'
-          }}>
+          <p
+            style={{
+              color: isMobile ? '#023534' : '#050635',
+              fontSize: isMobile ? '12px' : '14px',
+              margin: 0,
+              fontWeight: '500',
+              wordBreak: 'keep-all',
+              whiteSpace: 'nowrap',
+              letterSpacing: '0.4px'
+            }}
+          >
             Join Our Fashion Curation Service! :)
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%', flex: 1 }}>
+        <form
+          onSubmit={handleSubmit}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: isMobile ? '10px' : '12px',
+            width: '100%',
+            flex: 1
+          }}
+        >
           {/* 이메일 + 인증 버튼 */}
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <div style={{
+            display: 'flex',
+            gap: isMobile ? '6px' : '8px',
+            alignItems: 'center'
+          }}>
             <input
               type="email"
               placeholder="이메일"
@@ -645,17 +772,10 @@ const Signup = () => {
               }}
               disabled={isEmailVerified}
               required
-              style={{
+              style={composeInputStyle({
                 flex: 1,
-                padding: '12px 16px',
-                border: '2px solid #e5e7eb',
-                borderRadius: '10px',
-                fontSize: '14px',
-                backgroundColor: isEmailVerified ? '#f9fafb' : '#ffffff',
-                color: '#111827',
-                outline: 'none',
-                transition: 'border-color 0.2s, box-shadow 0.2s'
-              }}
+                backgroundColor: isEmailVerified ? '#f9fafb' : '#ffffff'
+              })}
               onFocus={(e) => {
                 if (!isEmailVerified) {
                   (e.target as HTMLElement).style.borderColor = '#10b981';
@@ -775,26 +895,16 @@ const Signup = () => {
             </>
           )}
 
-          <input
-            type="text"
-            placeholder="아이디"
-            value={loginId}
-            onChange={(e) => {
-              setLoginId(e.target.value);
-              if (loginIdError) setLoginIdError(''); // 입력 시 에러 초기화
-            }}
-            required
-            style={{
-              width: '100%',
-              padding: '12px 16px',
-              border: '2px solid #e5e7eb',
-              borderRadius: '10px',
-              fontSize: '14px',
-              backgroundColor: '#ffffff',
-              color: '#111827',
-              outline: 'none',
-              transition: 'border-color 0.2s, box-shadow 0.2s'
-            }}
+            <input
+              type="text"
+              placeholder="아이디"
+              value={loginId}
+              onChange={(e) => {
+                setLoginId(e.target.value);
+                if (loginIdError) setLoginIdError(''); // 입력 시 에러 초기화
+              }}
+              required
+              style={composeInputStyle()}
             onFocus={(e) => {
               (e.target as HTMLElement).style.borderColor = '#10b981';
               (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
@@ -834,16 +944,7 @@ const Signup = () => {
                 }
               }}
               required
-              style={{
-                width: '100%',
-                padding: '12px 16px',
-                border: '2px solid #e5e7eb',
-                borderRadius: '10px',
-                fontSize: '14px',
-                backgroundColor: '#ffffff',
-                outline: 'none',
-                transition: 'border-color 0.2s, box-shadow 0.2s'
-              }}
+              style={composeInputStyle()}
               onFocus={(e) => {
                 setPasswordFocused(true);
                 (e.target as HTMLElement).style.borderColor = '#10b981';
@@ -939,16 +1040,7 @@ const Signup = () => {
               value={passwordConfirm}
               onChange={(e) => setPasswordConfirm(e.target.value)}
               required
-              style={{
-                width: '100%',
-                padding: '12px 16px',
-                border: '2px solid #e5e7eb',
-                borderRadius: '10px',
-                fontSize: '14px',
-                backgroundColor: '#ffffff',
-                outline: 'none',
-                transition: 'border-color 0.2s, box-shadow 0.2s'
-              }}
+              style={composeInputStyle()}
               onFocus={(e) => {
                 setPasswordConfirmFocused(true);
                 (e.target as HTMLElement).style.borderColor = '#10b981';
@@ -972,17 +1064,7 @@ const Signup = () => {
               if (nicknameError) setNicknameError(''); // 입력 시 에러 초기화
             }}
             required
-            style={{
-              width: '100%',
-              padding: '12px 16px',
-              border: '2px solid #e5e7eb',
-              borderRadius: '10px',
-              fontSize: '14px',
-              backgroundColor: '#ffffff',
-              color: '#111827',
-              outline: 'none',
-              transition: 'border-color 0.2s, box-shadow 0.2s'
-            }}
+            style={composeInputStyle()}
             onFocus={(e) => {
               (e.target as HTMLElement).style.borderColor = '#10b981';
               (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
@@ -1011,17 +1093,7 @@ const Signup = () => {
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
-            style={{
-              width: '100%',
-              padding: '12px 16px',
-              border: '2px solid #e5e7eb',
-              borderRadius: '10px',
-              fontSize: '14px',
-              backgroundColor: '#ffffff',
-              color: '#111827',
-              outline: 'none',
-              transition: 'border-color 0.2s, box-shadow 0.2s'
-            }}
+            style={composeInputStyle()}
             onFocus={(e) => {
               (e.target as HTMLElement).style.borderColor = '#10b981';
               (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
@@ -1047,17 +1119,7 @@ const Signup = () => {
               }
             }}
             required
-            style={{
-              width: '100%',
-              padding: '12px 16px',
-              border: '2px solid #e5e7eb',
-              borderRadius: '10px',
-              fontSize: '14px',
-              backgroundColor: '#ffffff',
-              color: '#111827',
-              outline: 'none',
-              transition: 'border-color 0.2s, box-shadow 0.2s'
-            }}
+            style={composeInputStyle()}
             onFocus={(e) => {
               (e.target as HTMLElement).style.borderColor = '#10b981';
               (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
@@ -1087,17 +1149,7 @@ const Signup = () => {
             onChange={handlePhoneChange}
             maxLength={13}
             required
-            style={{
-              width: '100%',
-              padding: '12px 16px',
-              border: '2px solid #e5e7eb',
-              borderRadius: '10px',
-              fontSize: '14px',
-              backgroundColor: '#ffffff',
-              color: '#111827',
-              outline: 'none',
-              transition: 'border-color 0.2s, box-shadow 0.2s'
-            }}
+            style={composeInputStyle()}
             onFocus={(e) => {
               (e.target as HTMLElement).style.borderColor = '#10b981';
               (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
@@ -1116,17 +1168,9 @@ const Signup = () => {
               setSelectedDistrict('');
             }}
             required
-            style={{
-              width: '100%',
-              padding: '12px 16px',
-              border: '2px solid #e5e7eb',
-              borderRadius: '10px',
-              fontSize: '14px',
-              backgroundColor: '#ffffff',
-              outline: 'none',
-              color: selectedCity ? '#111827' : '#6b7280',
-              transition: 'border-color 0.2s, box-shadow 0.2s'
-            }}
+            style={composeInputStyle({
+              color: selectedCity ? '#111827' : '#6b7280'
+            })}
             onFocus={(e) => {
               (e.target as HTMLElement).style.borderColor = '#10b981';
               (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
@@ -1148,17 +1192,12 @@ const Signup = () => {
               value={selectedDistrict}
               onChange={(e) => setSelectedDistrict(e.target.value)}
               required
-              style={{
-                width: '100%',
-                padding: '16px 20px',
-                border: '2px solid #e5e7eb',
-                borderRadius: '12px',
-                fontSize: '16px',
-                backgroundColor: '#ffffff',
-                outline: 'none',
-                color: selectedDistrict ? '#111827' : '#6b7280',
-                transition: 'border-color 0.2s, box-shadow 0.2s'
-              }}
+              style={composeInputStyle({
+                padding: isMobile ? '12px 14px' : '16px 20px',
+                borderRadius: isMobile ? '8px' : '12px',
+                fontSize: isMobile ? '13px' : '16px',
+                color: selectedDistrict ? '#111827' : '#6b7280'
+              })}
               onFocus={(e) => {
                 (e.target as HTMLElement).style.borderColor = '#2563eb';
                 (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
@@ -1208,17 +1247,9 @@ const Signup = () => {
             value={gender}
             onChange={(e) => setGender(e.target.value as 'MALE' | 'FEMALE' | 'OTHER' | '')}
             required
-            style={{
-              width: '100%',
-              padding: '12px 16px',
-              border: '2px solid #e5e7eb',
-              borderRadius: '10px',
-              fontSize: '14px',
-              backgroundColor: '#ffffff',
-              outline: 'none',
-              color: gender ? '#111827' : '#6b7280',
-              transition: 'border-color 0.2s, box-shadow 0.2s'
-            }}
+           style={composeInputStyle({
+            color: gender ? '#111827' : '#6b7280'
+           })}
             onFocus={(e) => {
               (e.target as HTMLElement).style.borderColor = '#10b981';
               (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.2)';
@@ -1300,7 +1331,7 @@ const Signup = () => {
           <button
             onClick={() => navigate('/login')}
             style={{
-              color: '#2563eb',
+              color: '#023534',
               backgroundColor: 'transparent',
               border: 'none',
               cursor: 'pointer',
@@ -1319,7 +1350,7 @@ const Signup = () => {
       </div>
 
       {/* 오른쪽 패션 큐레이션 섹션 */}
-      <div className="signup-image-section">
+      <div className={`signup-image-section ${showMobileIntro ? 'mobile-intro-active' : ''}`}>
         {/* 오버레이 */}
         <div style={{
           position: 'absolute',

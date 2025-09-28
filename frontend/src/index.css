@@ -194,8 +194,8 @@ html {
   font-synthesis: none;
 }
 
-/* 데스크톱에서만 커서 숨기기 */
-@media (min-width: 769px) and (hover: hover) {
+/* 데스크톱에서만 커서 숨기기 (비활성화됨) */
+/* @media (min-width: 769px) and (hover: hover) {
   html {
     cursor: none;
   }
@@ -203,7 +203,7 @@ html {
   * {
     cursor: none !important;
   }
-}
+} */
 
 /* 모바일/터치 디바이스에서는 기본 커서 유지 및 스크롤 허용 */
 @media (max-width: 768px), (hover: none) {

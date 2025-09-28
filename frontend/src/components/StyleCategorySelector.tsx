@@ -117,6 +117,7 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
   const navigate = useNavigate();
 
   const BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -124,6 +125,15 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
 
   useEffect(() => {
     fetchStyleCategories();
+  }, []);
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
   }, []);
 
   // S3 이미지의 presigned URL을 가져오는 함수
@@ -289,15 +299,18 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
       style={{ backgroundColor: '#023534' }}
     >
         <div style={{
+          maxWidth: isMobile ? '100%' : '600px',
+          margin: '0 auto',
+          padding: isMobile ? '16px' : '32px 24px',
           minHeight: '100vh',
           backgroundColor: '#023534',
           fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           border: '2px solid #fffbeb ',
           borderRadius: '16px',
-          width: '83%',
+          width: isMobile ? '100%' : '83%',
           justifyContent: 'center',
           alignItems: 'center',
-          margin: '0 auto'
+      
         }}>
 
       {/* 메인 콘텐츠 */}
@@ -343,7 +356,7 @@ const StyleCategorySelector = ({ onComplete, onSkip, initialSelectedCategories =
         <div style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: '16px',
+          gap: '24px',
           marginBottom: '32px'
         }}>
           {styleCategories.map((category) => (

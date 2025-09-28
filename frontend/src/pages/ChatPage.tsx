@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAuthStore from '../stores/authStore';
 import ClothingRecommendationModal from '../components/ChatPage/ClothingRecommendationModal';
@@ -32,7 +33,21 @@ interface ChatMessage {
 interface RecommendationResponse {
   success: boolean;
   message: string;
-  data?: any;
+  data?: {
+    recommendations?: Array<{
+      title: string;
+      description: string;
+      items: Array<{
+        clothingType: string;
+        categoryName: string;
+        color: string;
+        material: string;
+        imageBase64?: string;
+      }>;
+      styling_tips?: string;
+      tpo_reason?: string;
+    }>;
+  };
 }
 
 interface ClothingItem {
@@ -56,12 +71,13 @@ function ChatPage() {
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isImageLoading, setIsImageLoading] = useState(false);
-  const [sidebarExpanded, setSidebarExpanded] = useState(true);
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [recommendations, setRecommendations] = useState<ClothingRecommendation[]>([]);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [sessionTitle, setSessionTitle] = useState<string | null>(null);
   const [isWaitingForChat, setIsWaitingForChat] = useState(true);
+  const [isMobile, setIsMobile] = useState<boolean>(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
   // const [selectedTopFile, setSelectedTopFile] = useState<File | null>(null);
@@ -79,6 +95,19 @@ function ChatPage() {
   };
 
   useEffect(scrollToBottom, [messages]);
+
+  // isMobile 상태 관리
+  useEffect(() => {
+    const handleResize = () => {
+      if (typeof window !== 'undefined') {
+        setIsMobile(window.innerWidth <= 768);
+      }
+    };
+
+    handleResize(); // 초기 체크
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   // 사용자 인증 상태 확인
   useEffect(() => {
@@ -99,7 +128,7 @@ function ChatPage() {
 
         if (Array.isArray(sessions) && sessions.length > 0) {
           // 가장 최근 세션 선택 (updatedAt 기준)
-          const latestSession = sessions.reduce((latest: any, current: any) => {
+          const latestSession = sessions.reduce((latest: { updatedAt: string; chatSessionId: string }, current: { updatedAt: string; chatSessionId: string }) => {
             return new Date(current.updatedAt) > new Date(latest.updatedAt) ? current : latest;
           });
 
@@ -689,7 +718,7 @@ function ChatPage() {
   // 초기화가 완료되지 않았으면 로딩 표시
   if (!isInitialized) {
     return (
-      <div className="min-h-screen bg-white font-sans flex items-center justify-center">
+      <div className="min-h-screen bg-white  flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
           <p className="text-gray-600">로딩 중...</p>
@@ -700,12 +729,13 @@ function ChatPage() {
 
   return (
     <div
-      className="h-screen font-sans flex overflow-hidden"
+      className="h-screen  relative overflow-hidden"
       style={{
         backgroundColor: '#023534',
         backgroundImage: 'linear-gradient(135deg, #023534 0%, #024a4a 100%)',
       }}
     >
+      {/* 사이드바 오버레이 */}
       <ChatHistorySidebar
         isExpanded={sidebarExpanded}
         onToggle={toggleSidebar}
@@ -714,24 +744,34 @@ function ChatPage() {
         onNewChat={handleNewChat}
       />
 
-      {/* 메인 컨텐츠 영역 */}
-      <div
-        className="flex-1 flex flex-col h-full overflow-hidden"
-      >
+      {/* 메인 컨텐츠 영역 - 전체 화면 사용 */}
+      <div className="flex flex-col h-full w-full overflow-hidden relative">
+        {/* 햄버거 버튼 - 사이드바가 닫혀있을 때만 표시 */}
+        {!sidebarExpanded && (
+          <button
+            onClick={toggleSidebar}
+            className={`fixed top-4 left-4 z-30 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg shadow-lg transition-all ${isMobile ? 'w-10 h-10' : 'w-12 h-12'}`}
+          >
+            <svg className={`mx-auto ${isMobile ? 'w-5 h-5' : 'w-6 h-6'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        )}
         {/* 헤더 */}
-        <header className="bg-[#01282a] border-b border-white/10 px-3 py-2 sm:px-6 sm:py-3 flex-shrink-0">
+        <header className={`bg-[#01282a] border-b border-white/10 flex-shrink-0 ${isMobile ? 'px-4 py-3' : 'px-6 py-4'}`}>
           <div className="flex items-center justify-between max-w-5xl mx-auto">
-            <div className="flex items-center gap-2 sm:gap-3">
-              <h1 className="text-sm sm:text-lg font-bold text-white">스타일 추천</h1>
-              <div className="border-l border-gray-600 h-5 sm:h-6 mx-1.5 sm:mx-2"></div>
-              <p className="text-gray-300 text-xs sm:text-sm font-semibold">
+            <div className={`flex items-center ${isMobile ? 'gap-2' : 'gap-3'}`}>
+               <h1 className={`font-bold text-white ${isMobile ? 'text-base' : 'text-lg'}`} style={{ fontFamily: 'YeogiOttaeJalnanGothic, sans-serif' }}>스타일 추천</h1>
+              <div className={`border-l border-gray-600 ${isMobile ? 'h-4 mx-2' : 'h-6 mx-2'}`}></div>
+              <p className={`text-gray-300 font-semibold ${isMobile ? 'text-xs' : 'text-sm'}`} style={{ fontFamily: 'Inter-Medium, sans-serif' }}>
                 {sessionTitle || (sessionId ? `대화 #${sessionId}` : '새로운 대화')}
               </p>
             </div>
             <div className="flex gap-2">
               <button
                 onClick={() => window.history.back()}
-                className="px-2.5 sm:px-3 py-1 bg-white/5 border border-white/10 rounded-lg text-[11px] sm:text-xs text-gray-300 hover:bg-white/10 hover:border-white/20 transition-all"
+                className={`bg-white/5 border border-white/10 rounded-lg text-gray-300 hover:bg-white/10 hover:border-white/20 transition-all ${isMobile ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm'}`}
+                style={{ fontFamily: 'Helvetica, sans-serif' }}
               >
                 뒤로가기
               </button>
@@ -743,62 +783,62 @@ function ChatPage() {
         <main className="flex-1 flex flex-col w-full overflow-hidden">
           {isWaitingForChat ? (
             /* 대화 대기 화면 - Claude 스타일 */
-            <div className="flex-1 flex flex-col items-center justify-center px-6">
-              <div className="text-center mb-12 max-w-2xl">
-                <div className="w-16 h-16 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-2xl flex items-center justify-center mx-auto mb-6">
-                  <svg className="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className={`flex-1 flex flex-col items-center justify-center ${isMobile ? 'px-4' : 'px-6'}`}>
+              <div className={`text-center max-w-2xl ${isMobile ? 'mb-8' : 'mb-12'}`}>
+                <div className={`bg-gradient-to-br from-emerald-400 to-teal-500 rounded-2xl flex items-center justify-center mx-auto ${isMobile ? 'w-12 h-12 mb-4' : 'w-16 h-16 mb-6'}`}>
+                  <svg className={`text-white ${isMobile ? 'w-6 h-6' : 'w-9 h-9'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
                   </svg>
                 </div>
-                <h2 className="text-4xl font-bold text-white mb-3">
+                <h2 className={`font-bold text-white ${isMobile ? 'text-2xl mb-2' : 'text-4xl mb-3'}`} style={{ fontFamily: 'YeogiOttaeJalnanGothic, sans-serif' }}>
                   안녕하세요!
                 </h2>
-                <p className="text-lg text-gray-400 mb-8 leading-relaxed">
+                <p className={`text-gray-400 leading-relaxed ${isMobile ? 'text-base mb-6' : 'text-lg mb-8'}`} style={{ fontFamily: 'Inter-Medium, sans-serif' }}>
                   AI 패션 컨설턴트가 상황에 맞는 완벽한 스타일을 제안해드립니다
                 </p>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-8">
+                <div className={`grid gap-3 ${isMobile ? 'grid-cols-1 mb-6' : 'grid-cols-1 md:grid-cols-2 mb-8'}`}>
                   <div
-                    className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer"
+                    className={`bg-white/5 border border-white/10 rounded-xl text-left hover:bg-white/10 transition-all cursor-pointer ${isMobile ? 'p-3' : 'p-4'}`}
                     onClick={() => {
                       setInputMessage("회사 미팅용 정장 추천해줘");
                       inputRef.current?.focus();
                     }}
                   >
-                    <p className="text-sm text-gray-300">"회사 미팅용 정장 추천해줘"</p>
+                    <p className={`text-gray-300 ${isMobile ? 'text-xs' : 'text-sm'}`} style={{ fontFamily: 'Inter-Medium, sans-serif' }}>"회사 미팅용 정장 추천해줘"</p>
                   </div>
                   <div
-                    className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer"
+                    className={`bg-white/5 border border-white/10 rounded-xl text-left hover:bg-white/10 transition-all cursor-pointer ${isMobile ? 'p-3' : 'p-4'}`}
                     onClick={() => {
                       setInputMessage("주말 카페 갈 때 입을 편한 옷");
                       inputRef.current?.focus();
                     }}
                   >
-                    <p className="text-sm text-gray-300">"주말 카페 갈 때 입을 편한 옷"</p>
+                    <p className={`text-gray-300 ${isMobile ? 'text-xs' : 'text-sm'}`} style={{ fontFamily: 'Inter-Medium, sans-serif' }}>"주말 카페 갈 때 입을 편한 옷"</p>
                   </div>
                   <div
-                    className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer"
+                    className={`bg-white/5 border border-white/10 rounded-xl text-left hover:bg-white/10 transition-all cursor-pointer ${isMobile ? 'p-3' : 'p-4'}`}
                     onClick={() => {
                       setInputMessage("겨울 데이트룩 추천");
                       inputRef.current?.focus();
                     }}
                   >
-                    <p className="text-sm text-gray-300">"겨울 데이트룩 추천"</p>
+                    <p className={`text-gray-300 ${isMobile ? 'text-xs' : 'text-sm'}`} style={{ fontFamily: 'Inter-Medium, sans-serif' }}>"겨울 데이트룩 추천"</p>
                   </div>
                   <div
-                    className="bg-white/5 border border-white/10 rounded-xl p-4 text-left hover:bg-white/10 transition-all cursor-pointer"
+                    className={`bg-white/5 border border-white/10 rounded-xl text-left hover:bg-white/10 transition-all cursor-pointer ${isMobile ? 'p-3' : 'p-4'}`}
                     onClick={() => {
                       setInputMessage("친구 결혼식 하객 룩");
                       inputRef.current?.focus();
                     }}
                   >
-                    <p className="text-sm text-gray-300">"친구 결혼식 하객 룩"</p>
+                    <p className={`text-gray-300 ${isMobile ? 'text-xs' : 'text-sm'}`} style={{ fontFamily: 'Inter-Medium, sans-serif' }}>"친구 결혼식 하객 룩"</p>
                   </div>
                 </div>
               </div>
 
               {/* 중앙 정렬된 입력 영역 */}
-              <div className="w-full max-w-3xl pb-8">
+              <div className={`w-full max-w-3xl ${isMobile ? 'pb-6' : 'pb-8'}`}>
                 <div className="relative">
                   <input
                     ref={inputRef}
@@ -807,19 +847,20 @@ function ChatPage() {
                     onChange={(e) => setInputMessage(e.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder="메시지를 입력하세요..."
-                    className="w-full pl-5 pr-12 py-4 bg-[#01282a] border border-white/20 rounded-2xl text-base outline-none font-sans text-white placeholder-gray-500 disabled:bg-gray-900/50 disabled:cursor-not-allowed focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all shadow-lg"
+                    className={`w-full bg-[#01282a] border border-white/20 rounded-2xl outline-none  text-white placeholder-gray-500 disabled:bg-gray-900/50 disabled:cursor-not-allowed focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all shadow-lg ${isMobile ? 'pl-4 pr-10 py-3 text-sm' : 'pl-5 pr-12 py-4 text-base'}`}
+                    style={{ fontFamily: 'Inter-Medium, sans-serif' }}
                     disabled={isLoading}
                   />
                   <button
                     onClick={sendMessage}
                     disabled={isLoading || !inputMessage.trim()}
-                    className={`absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-xl transition-all ${
+                    className={`absolute top-1/2 -translate-y-1/2 rounded-xl transition-all ${isMobile ? 'right-1.5 p-1.5' : 'right-2 p-2'} ${
                       inputMessage.trim()
                         ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-white hover:shadow-lg hover:scale-105 cursor-pointer'
                         : 'bg-gray-800 text-gray-600 cursor-not-allowed'
                     }`}
                   >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className={`fill="none" stroke="currentColor" viewBox="0 0 24 24" ${isMobile ? 'w-4 h-4' : 'w-5 h-5'}`}>
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
                     </svg>
                   </button>
@@ -830,16 +871,16 @@ function ChatPage() {
             /* 채팅 진행 중 화면 */
             <div className="flex-1 flex flex-col overflow-hidden relative">
               <div className="flex-1 overflow-y-auto">
-                <div className="max-w-4xl mx-auto w-full pt-4 sm:pt-6 pb-28 sm:pb-32 flex-1 flex flex-col">
-                  <div className="flex flex-col gap-4 sm:gap-6 px-3 sm:px-6 flex-1">
+                <div className={`max-w-4xl mx-auto w-full flex-1 flex flex-col ${isMobile ? 'pt-3 pb-24' : 'pt-6 pb-32'}`}>
+                  <div className={`flex flex-col flex-1 ${isMobile ? 'gap-3 px-4' : 'gap-6 px-6'}`}>
                     {messages.map((message) => (
                       <div
                         key={message.id}
-                        className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'} items-start gap-2 sm:gap-3 group`}
+                        className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'} items-start group ${isMobile ? 'gap-2' : 'gap-3'}`}
                       >
                         {message.sender === 'ai' && (
-                          <div className="w-7 h-7 sm:w-8 sm:h-8 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-lg flex items-center justify-center text-white flex-shrink-0 shadow-md">
-                            <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <div className={`bg-gradient-to-br from-emerald-400 to-teal-500 rounded-lg flex items-center justify-center text-white flex-shrink-0 shadow-md ${isMobile ? 'w-6 h-6' : 'w-8 h-8'}`}>
+                            <svg className={`fill="none" stroke="currentColor" viewBox="0 0 24 24" ${isMobile ? 'w-3 h-3' : 'w-4 h-4'}`}>
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
                             </svg>
                           </div>
@@ -847,17 +888,17 @@ function ChatPage() {
                         <div
                           className={`max-w-[90%] sm:max-w-3xl ${
                             message.sender === 'user'
-                              ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white px-4 sm:px-5 py-2.5 sm:py-3 rounded-md sm:rounded-sm shadow-lg text-sm sm:text-base'
-                              : 'bg-[#01282a] border border-white/10 text-gray-100 px-4 sm:px-5 py-3 sm:py-4 rounded-2xl shadow-xl text-sm sm:text-base'
+                              ? `bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg ${isMobile ? 'px-3 py-2 rounded-lg text-sm' : 'px-5 py-3 rounded-xl text-base'}`
+                              : `bg-[#01282a] border border-white/10 text-gray-100 rounded-2xl shadow-xl ${isMobile ? 'px-3 py-2.5 text-sm' : 'px-5 py-4 text-base'}`
                           }`}
                         >
                           {message.sender === 'ai' && message.message === 'LOADING_STARS_ANIMATION' ? (
-                            <div className="flex items-center justify-center gap-2 py-1.5">
-                              <StarLoadingSpinner size={20} className="py-0" />
+                            <div className={`flex items-center justify-center gap-2 ${isMobile ? 'py-1' : 'py-1.5'}`}>
+                              <StarLoadingSpinner size={isMobile ? 16 : 20} className="py-0" />
                             </div>
                           ) : (
                             <div
-                              className="text-sm leading-relaxed whitespace-pre-wrap m-0 sm:text-base"
+                              className="leading-relaxed whitespace-pre-wrap m-0"
                               dangerouslySetInnerHTML={{
                                 __html: (message.message || '')
                                   .replace(/\n/g, '<br />')
@@ -869,34 +910,33 @@ function ChatPage() {
                           )}
 
                           {message.sender === 'ai' && isClothingRecommendation(message.message || '') && (
-                            <div className="mt-4 pt-3 border-t border-white/10">
+                            <div className={`border-t border-white/10 ${isMobile ? 'mt-3 pt-2' : 'mt-4 pt-3'}`}>
                               <button
                                 onClick={() => handleRecommendationClick(message.message || '', message.id)}
                                 disabled={isImageLoading}
-                                className={`bg-gradient-to-br from-emerald-400 to-teal-500 hover:from-emerald-500 hover:to-teal-600 text-white border-none rounded-xl px-4 py-2.5 text-sm font-semibold cursor-pointer flex items-center gap-2 transition-all hover:shadow-lg hover:scale-105 ${isImageLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                className={`bg-gradient-to-br from-emerald-400 to-teal-500 hover:from-emerald-500 hover:to-teal-600 text-white border-none rounded-xl font-semibold cursor-pointer flex items-center gap-2 transition-all hover:shadow-lg hover:scale-105 ${isImageLoading ? 'opacity-50 cursor-not-allowed' : ''} ${isMobile ? 'px-3 py-2 text-xs' : 'px-4 py-2.5 text-sm'}`}
                               >
                                 {isImageLoading ? (
                                   <>
-                                    <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                    <svg className={`animate-spin fill="none" viewBox="0 0 24 24" ${isMobile ? 'w-3 h-3' : 'w-4 h-4'}`}>
                                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                                       <path className="opacity-75" fill="currentColor" d="m4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                     </svg>
-                                    이미지 생성 중...
+                                    {isMobile ? '생성 중...' : '이미지 생성 중...'}
                                   </>
                                 ) : (
                                   <>
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    <svg className={`fill="none" stroke="currentColor" viewBox="0 0 24 24" ${isMobile ? 'w-0 h-3' : 'w-0 h-4'}`}>
+                                      
                                     </svg>
-                                    옷 추천 보기
+                                    <span style={{ fontFamily: 'Escoredream, sans-serif' }}>{isMobile ? '옷 추천 보기' : '옷 추천 보기'}</span>
                                   </>
                                 )}
                               </button>
                             </div>
                           )}
 
-                          <p className="text-[10px] sm:text-xs opacity-50 mt-2 sm:mt-2.5 m-0">
+                          <p className={`opacity-50 m-0 ${isMobile ? 'text-[9px] mt-1.5' : 'text-xs mt-2.5'}`}>
                             {message.timestamp.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
                           </p>
                         </div>
@@ -908,8 +948,8 @@ function ChatPage() {
               </div>
 
             {/* 입력 영역 - 하단 고정 */}
-            <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#023534] via-[#023534]/95 to-transparent pt-8 pb-6">
-              <div className="max-w-4xl mx-auto w-full px-6">
+            <div className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#023534] via-[#023534]/95 to-transparent ${isMobile ? 'pt-6 pb-4' : 'pt-8 pb-6'}`}>
+              <div className={`max-w-4xl mx-auto w-full ${isMobile ? 'px-4' : 'px-6'}`}>
                 <div className="relative">
                   <input
                     ref={inputRef}
@@ -918,19 +958,20 @@ function ChatPage() {
                     onChange={(e) => setInputMessage(e.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder="메시지를 입력하세요..."
-                    className="w-full pl-5 pr-12 py-4 bg-[#01282a] border border-white/20 rounded-2xl text-base outline-none font-sans text-white placeholder-gray-500 disabled:bg-gray-900/50 disabled:cursor-not-allowed focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all shadow-lg"
+                    className={`w-full bg-[#01282a] border border-white/20 rounded-2xl outline-none  text-white placeholder-gray-500 disabled:bg-gray-900/50 disabled:cursor-not-allowed focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all shadow-lg ${isMobile ? 'pl-4 pr-10 py-3 text-sm' : 'pl-5 pr-12 py-4 text-base'}`}
+                    style={{ fontFamily: 'Inter-Medium, sans-serif' }}
                     disabled={isLoading}
                   />
                   <button
                     onClick={sendMessage}
                     disabled={isLoading || !inputMessage.trim()}
-                    className={`absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-xl transition-all ${
+                    className={`absolute top-1/2 -translate-y-1/2 rounded-xl transition-all ${isMobile ? 'right-1.5 p-1.5' : 'right-2 p-2'} ${
                       inputMessage.trim()
                         ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-white hover:shadow-lg hover:scale-105 cursor-pointer'
                         : 'bg-gray-800 text-gray-600 cursor-not-allowed'
                     }`}
                   >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className={`fill="none" stroke="currentColor" viewBox="0 0 24 24" ${isMobile ? 'w-6 h-6' : 'w-6 h-6'}`}>
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
                     </svg>
                   </button>

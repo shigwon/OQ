@@ -4,7 +4,7 @@ import './App.css'
 
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import useAuthStore from './stores/authStore';
-import { initCursorTrail, cleanupCursorTrail } from './utils/cursorTrail';
+// import { initCursorTrail, cleanupCursorTrail } from './utils/cursorTrail';
 import Signup from './pages/Signup';
 import SurveyPage from './pages/SurveyPage';
 import Landing from './pages/LandingPage';
@@ -53,27 +53,14 @@ function AppContent() {
     initializeFromToken();
   }, [initializeFromToken]);
 
-  // 커서 트레일 효과 - 특정 페이지에서만 활성화
-  useEffect(() => {
-    const cursorEnabledPages = ['/', '/login', '/signup', '/find-id', '/reset-password'];
-    const shouldShowCursor = cursorEnabledPages.includes(location.pathname);
+  // 커서 트레일 효과 초기화 (비활성화됨)
+  // useEffect(() => {
+  //   initCursorTrail();
 
-    if (shouldShowCursor) {
-      initCursorTrail();
-    } else {
-      cleanupCursorTrail();
-      // 기본 커서 복원
-      document.body.style.cursor = 'auto';
-      document.documentElement.style.cursor = 'auto';
-    }
-
-    return () => {
-      cleanupCursorTrail();
-      // 기본 커서 복원
-      document.body.style.cursor = 'auto';
-      document.documentElement.style.cursor = 'auto';
-    };
-  }, [location.pathname]);
+  //   return () => {
+  //     cleanupCursorTrail();
+  //   };
+  // }, []);
 
   return (
     <div className="min-h-screen bg-white dark:bg-dark-bg text-black dark:text-white transition-colors duration-200">

@@ -45,6 +45,18 @@ const styles = `
     height: 100vh;
   }
 
+  @keyframes login-fade-out {
+    0% {
+      opacity: 1;
+    }
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
   @media (max-width: 768px) {
     .login-container {
       flex-direction: column;
@@ -53,20 +65,35 @@ const styles = `
     }
 
     .login-form-section {
-      width: 100%;
-      order: 2;
-      padding: 100px 20px 36px;
-      height: auto;
-      min-height: calc(100vh - 50vh);
+    width: 100%;
+    order: 1;
+    padding: 80px 24px 40px;
+    height: 100vh;
+    min-height: 100vh;
     }
 
     .login-image-section {
+      display: none;
+    }
+
+    .login-image-section.mobile-intro-active {
+      display: block;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
       width: 100%;
-      height: 50vh;
-      min-height: 280px;
-      order: 1;
+      height: 100%;
+      min-height: 100vh;
       margin: 0;
-      background-position: top center;
+      background-position: center;
+      background-size: cover;
+      background-repeat: no-repeat;
+      z-index: 999;
+      opacity: 1;
+      pointer-events: none;
+      animation: login-fade-out 1.2s forwards;
     }
 
     .mobile-back-button {
@@ -98,6 +125,7 @@ const LogInPage = () => {
   const [loginError, setLoginError] = useState('');
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [showMobileIntro, setShowMobileIntro] = useState(false);
   const capsLockOn = useCapsLock();
   const setUser = useUserStore((state) => state.setUser);
   const BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -113,6 +141,24 @@ const LogInPage = () => {
     window.addEventListener('resize', handleResize, { passive: true });
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+
+    if (!isMobile) {
+      setShowMobileIntro(false);
+      return undefined;
+    }
+
+    setShowMobileIntro(true);
+    const timer = window.setTimeout(() => {
+      setShowMobileIntro(false);
+    }, 1200);
+
+    return () => window.clearTimeout(timer);
+  }, [isMobile]);
 
   useEffect(() => {
     const savedLoginId = localStorage.getItem('rememberedLoginId');
@@ -421,10 +467,10 @@ const LogInPage = () => {
               placeholder="아이디"
               style={{
                 width: '100%',
-                padding: '14px 18px',
+                padding: isMobile ? '8px 10px' : '14px 18px',
                 border: '2px solid #e5e7eb',
-                borderRadius: '5px',
-                fontSize: '15px',
+                borderRadius: '6px',
+                fontSize: isMobile ? '10px' : '15px',
                 backgroundColor: '#ffffff',
                 color: '#111827',
                 outline: 'none',
@@ -453,10 +499,10 @@ const LogInPage = () => {
               placeholder="비밀번호"
               style={{
                 width: '100%',
-                padding: '14px 18px',
+                padding: isMobile ? '8px 10px' : '14px 18px',
                 border: '2px solid #e5e7eb',
-                borderRadius: '5px',
-                fontSize: '15px',
+                borderRadius: '6px',
+                fontSize: isMobile ? '10px' : '15px',
                 backgroundColor: '#ffffff',
                 color: '#111827',
                 outline: 'none',

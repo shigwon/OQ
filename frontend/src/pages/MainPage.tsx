@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useMemo, useCallback } from 'react';
+import type { CSSProperties } from 'react';
 import StyleCategorySelector from '../components/StyleCategorySelector';
 import Header from '../components/layout/Header';
 import useAuthStore from '../stores/authStore';
@@ -94,6 +95,7 @@ interface UserStylePreference {
 
 const MainPage = () => {
     const navigate = useNavigate();
+    const [isMobile, setIsMobile] = useState<boolean>(false);
     const { user, isLoggedIn, initializeFromToken, logout, updateUserModelImage } = useAuthStore();
     const [hasStylePreferences, setHasStylePreferences] = useState<boolean | null>(null);
     const [loading, setLoading] = useState(true);
@@ -153,6 +155,18 @@ const MainPage = () => {
 
         initializeAuth();
     }, [accessToken, user, initializeFromToken]);
+
+    useEffect(() => {
+        const handleResize = () => {
+            if (typeof window !== 'undefined') {
+                setIsMobile(window.innerWidth <= 768);
+            }
+        };
+
+        handleResize();
+        window.addEventListener('resize', handleResize, { passive: true });
+        return () => window.removeEventListener('resize', handleResize);
+    }, []);
 
     // userClosetItems가 변경될 때마다 추천 세트 업데이트
     useEffect(() => {
@@ -680,6 +694,394 @@ const MainPage = () => {
     }
     };
 
+    const mainWrapperStyle = useMemo(() => ({
+        minHeight: '100vh',
+        backgroundColor: '#023534',
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        paddingTop: isMobile ? '64px' : undefined
+    }), [isMobile]);
+
+    const mainContentStyle = useMemo((): CSSProperties => ({
+        maxWidth: isMobile ? '100%' : '1200px',
+        margin: '0 auto',
+        padding: isMobile ? '96px 16px 24px 16px' : '120px 24px 32px 24px',
+    }), [isMobile]);
+
+    const sectionTitleStyle = useMemo((): CSSProperties => ({
+        fontSize: isMobile ? '16px' : '18px',
+        fontWeight: 600,
+        color: '#fffbeb',
+        marginBottom: isMobile ? '16px' : '20px',
+        textAlign: 'center'
+    }), [isMobile]);
+
+    const swiperContainerStyle = useMemo((): CSSProperties => ({
+        position: 'relative',
+        borderRadius: '12px',
+        border: '2px solid #fffbeb',
+        backgroundColor: '#023534',
+        padding: isMobile ? '12px' : '20px',
+        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
+        overflow: 'hidden',
+    }), [isMobile]);
+
+    const navButtonStyle = useMemo((): CSSProperties => ({
+        width: isMobile ? 40 : 48,
+        height: isMobile ? 40 : 48,
+        padding: isMobile ? 8 : 12,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center'
+    }), [isMobile]);
+
+    const navIconStyle = useMemo((): CSSProperties => ({
+        width: isMobile ? 20 : 24,
+        height: isMobile ? 20 : 24
+    }), [isMobile]);
+
+    const styleSwiperStyle = useMemo((): CSSProperties => ({
+        padding: isMobile ? '16px 0 32px 0' : '20px 0 40px 0',
+        width:isMobile ? '100%' : '70%',
+        
+    }), [isMobile]);
+
+    const getRecommendedItemStyle = useCallback((isSelected: boolean): CSSProperties => ({
+        width: '100%',
+        backgroundColor: '#023534',
+        borderRadius: '12px',
+        padding: '16px',
+        border: `2px solid ${isSelected ? '#023534' : '#fffbeb'}`,
+        transition: 'all 0.3s',
+        cursor: 'pointer',
+        boxShadow: '16px 16px 16px rgba(0, 0, 0, 0.1)',
+        height: '100%',
+        minHeight: isMobile ? '320px' : '380px'
+    }), [isMobile]);
+
+    const recommendedHeaderRowStyle = useMemo((): CSSProperties => ({
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: isMobile ? '12px' : '16px'
+    }), [isMobile]);
+
+    const recommendedTitleStyle = useMemo((): CSSProperties => ({
+        fontSize: isMobile ? '14px' : '16px',
+        fontWeight: 600,
+        color: '#fffbeb',
+        margin: 0
+    }), [isMobile]);
+
+    const recommendedTagStyle = useMemo((): CSSProperties => ({
+        fontSize: isMobile ? '10px' : '11px',
+        backgroundColor: '#023534',
+        color: 'white',
+        padding: isMobile ? '3px 6px' : '4px 8px',
+        borderRadius: '12px',
+        border: '2px solid #fffbeb',
+        fontWeight: 500
+    }), [isMobile]);
+
+    const clothingImageWrapperStyle = useMemo((): CSSProperties => ({
+        width: '100%',
+        height: isMobile ? '160px' : '180px',
+        borderRadius: '8px',
+        overflow: 'hidden',
+        border: '2px solid #fffbeb',
+        backgroundColor: '#dcdcdc',
+        position: 'relative'
+    }), [isMobile]);
+
+    const clothingBottomImageWrapperStyle = useMemo((): CSSProperties => ({
+        ...clothingImageWrapperStyle,
+        backgroundColor: '#023534'
+    }), [clothingImageWrapperStyle]);
+
+    const clothingBadgeStyle = useMemo((): CSSProperties => ({
+        position: 'absolute',
+        top: '4px',
+        left: '4px',
+        padding: '2px 6px',
+        borderRadius: '4px',
+        fontSize: '10px',
+        fontWeight: 600
+    }), []);
+
+    const clothingBadgeTopStyle = useMemo((): CSSProperties => ({
+        ...clothingBadgeStyle,
+        backgroundColor: 'rgba(2, 53, 52, 0.8)',
+        color: '#fffbeb'
+    }), [clothingBadgeStyle]);
+
+    const clothingBadgeBottomStyle = useMemo((): CSSProperties => ({
+        ...clothingBadgeStyle,
+        backgroundColor: 'rgba(255, 251, 235, 0.9)',
+        color: '#023534'
+    }), [clothingBadgeStyle]);
+
+    const recommendedImageRowStyle = useMemo((): CSSProperties => ({
+        display: 'flex',
+        flexDirection: isMobile ? 'column' : 'row',
+        gap: isMobile ? '10px' : '12px',
+        marginBottom: isMobile ? '12px' : '16px'
+    }), [isMobile]);
+
+    const clothingImageStyle = useMemo((): CSSProperties => ({
+        width: '100%',
+        height: '100%',
+        objectFit: 'cover'
+    }), []);
+
+    const lookSlideTitleStyle = useMemo((): CSSProperties => ({
+        fontSize: isMobile ? '16px' : '18px',
+        fontWeight: 600,
+        color: '#fffbeb',
+        margin: 0,
+        textAlign: 'center',
+        width: '100%'
+    }), [isMobile]);
+
+    const lookSlideRemoveButtonStyle = useMemo((): CSSProperties => ({
+        width: isMobile ? '18px' : '20px',
+        height: isMobile ? '18px' : '20px',
+        backgroundColor: '#fffbeb',
+        color: '#023534',
+        border: 'none',
+        borderRadius: '50%',
+        cursor: 'pointer',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: isMobile ? '11px' : '12px',
+        fontWeight: 'bold',
+        transition: 'all 0.2s'
+    }), [isMobile]);
+
+    const lookSlideBadgeStyle = useMemo((): CSSProperties => ({
+        position: 'absolute',
+        bottom: isMobile ? '6px' : '8px',
+        left: isMobile ? '6px' : '8px',
+        backgroundColor: 'rgba(0, 0, 0, 0.7)',
+        color: 'white',
+        padding: isMobile ? '3px 6px' : '4px 8px',
+        borderRadius: '8px',
+        fontSize: isMobile ? '9px' : '10px',
+        fontWeight: 500
+    }), [isMobile]);
+
+    const plusBadgeStyle = useMemo((): CSSProperties => ({
+        width: isMobile ? '64px' : '80px',
+        height: isMobile ? '64px' : '80px',
+        backgroundColor: '#fffbeb',
+        borderRadius: '50%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: isMobile ? '16px' : '20px',
+        fontSize: '40px',
+        color: '#023534',
+        fontWeight: 'bold',
+        boxShadow: '0 4px 12px rgba(255, 251, 235, 0.3)'
+    }), [isMobile]);
+
+    const emptyCardBaseStyle = useMemo((): CSSProperties => ({
+        width: isMobile ? '100%' : '368px',
+        height: isMobile ? '320px' : '650px',
+        backgroundColor: '#023534',
+        borderRadius: '16px',
+        border: '2px dashed #fffbeb',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        textAlign: 'center',
+        color: '#9ca3af',
+        transition: 'all 0.5s ease-in-out',
+        transform: 'scale(1)',
+        opacity: 1
+    }), [isMobile]);
+
+    const interactiveEmptyCardStyle = useMemo((): CSSProperties => ({
+        ...emptyCardBaseStyle,
+        cursor: 'pointer'
+    }), [emptyCardBaseStyle]);
+
+    const staticEmptyCardStyle = useMemo((): CSSProperties => ({
+        ...emptyCardBaseStyle,
+        cursor: 'default'
+    }), [emptyCardBaseStyle]);
+
+    const emptyCardTitleStyle = useMemo((): CSSProperties => ({
+        fontSize: isMobile ? '16px' : '18px',
+        fontWeight: 600,
+        margin: '0 0 8px 0',
+        color: '#fffbeb'
+    }), [isMobile]);
+
+    const emptyCardDescriptionStyle = useMemo((): CSSProperties => ({
+        fontSize: isMobile ? '12px' : '14px',
+        margin: 0,
+        lineHeight: '1.5',
+        color: '#fffbeb',
+        opacity: 0.7
+    }), []);
+
+    const emptyCardContentStyle = useMemo((): CSSProperties => ({
+        width: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: isMobile ? '0 32px' : '0px'
+    }), []);
+
+    const mannequinPanelStyle = useMemo((): CSSProperties => ({
+        position: 'relative',
+        width: isMobile ? '100%' : '368px',
+        height: isMobile ? '450px' : '650px',
+        backgroundColor: '#ffffff',
+        borderRadius: '16px',
+        overflow: 'hidden',
+        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+        zIndex: 20,
+        flexShrink: 0,
+        marginTop: isMobile ? '40px' : 0,
+        marginBottom: isMobile ? '40px' : 0
+    }), [isMobile]);
+
+    const mannequinButtonRowStyle = useMemo((): CSSProperties => ({
+        position: 'absolute',
+        bottom: isMobile ? '16px' : '20px',
+        left: isMobile ? '16px' : '20px',
+        right: isMobile ? '16px' : '20px',
+        display: 'flex',
+        gap: isMobile ? '6px' : '8px',
+        zIndex: 50
+    }), [isMobile]);
+
+    const mannequinActionButtonStyle = useMemo((): CSSProperties => ({
+        flex: 1,
+        backgroundColor: '#023534',
+        color: '#fffbeb',
+        border: 'none',
+        borderRadius: '8px',
+        padding: isMobile ? '8px 0' : '6px 1px',
+        fontSize: '14px',
+        fontWeight: 400,
+        cursor: 'pointer',
+        transition: 'all 0.2s'
+    }), [isMobile]);
+
+    const lookSlideHeaderStyle = useMemo((): CSSProperties => ({
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: isMobile ? '16px' : '20px'
+    }), [isMobile]);
+
+    const lookSlideContainerStyle = useMemo((): CSSProperties => ({
+        position: 'relative',
+        backgroundColor: '#023534',
+        border: '2px solid #fffbeb',
+        borderRadius: '12px',
+        padding: isMobile ? '16px' : '20px',
+        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
+        overflow: 'hidden',
+        height: isMobile ? '520px' : '650px',
+        width: '100%',
+        maxWidth: isMobile ? '100%' : '750px',
+        textAlign: 'center',
+        transition: 'all 0.5s ease-in-out',
+        transform: 'scale(1)',
+        opacity: 1
+    }), [isMobile]);
+
+    const lookSlideCardStyle = useMemo((): CSSProperties => ({
+        position: 'relative',
+        width: isMobile ? '260px' : '320px',
+        height: isMobile ? '440px' : '540px',
+        backgroundColor: '#023534',
+        borderRadius: '16px',
+        overflow: 'hidden',
+        border: '2px solid #fffbeb',
+        margin: '0 auto',
+        boxShadow: '24px 24px 24px rgba(0, 0, 0, 0.1)'
+    }), [isMobile]);
+
+    const infoSectionWrapperStyle = useMemo((): CSSProperties => ({
+        marginTop: '2px',
+        padding: isMobile ? '16px' : '20px',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: '16px'
+    }), [isMobile]);
+
+    const aiBannerWrapperStyle = useMemo((): CSSProperties => ({
+        width: '100%',
+        display: 'flex',
+        justifyContent: 'start',
+        marginTop: isMobile ? '32px' : '60px',
+    }), [isMobile]);
+
+    const aiBannerClass = useMemo((): string => (
+        isMobile
+            ? 'w-full h-[88px] flex bg-amber-50 rounded-[999px] overflow-hidden hover:shadow-lg cursor-pointer group'
+            : 'w-[424px] h-[97px] flex bg-amber-50 rounded-[999px] overflow-hidden hover:shadow-lg cursor-pointer group'
+    ), [isMobile]);
+
+    const aiBannerStyle = useMemo((): CSSProperties => ({
+        isolation: 'isolate' as const,
+        position: 'relative' as const
+    }), []);
+
+    const lookSlideCardHeaderStyle = useMemo((): CSSProperties => ({
+        position: 'absolute',
+        top: isMobile ? '10px' : '12px',
+        left: isMobile ? '10px' : '12px',
+        right: isMobile ? '10px' : '12px',
+        zIndex: 30,
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center'
+    }), [isMobile]);
+
+    const lookSlideCardTitleStyle = useMemo((): CSSProperties => ({
+        backgroundColor: '#fffbeb',
+        color: '#023534',
+        padding: isMobile ? '3px 6px' : '4px 8px',
+        borderRadius: '12px',
+        fontSize: isMobile ? '9px' : '10px',
+        fontWeight: 600
+    }), [isMobile]);
+
+    const lookSlideImageStyle = useMemo((): CSSProperties => ({
+        position: 'absolute' as const,
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        width: isMobile ? '92%' : '90%',
+        height: isMobile ? '78%' : '80%',
+        objectFit: 'contain'
+    }), [isMobile]);
+
+    const fittingLayoutStyle = useMemo((): CSSProperties => ({
+        display: 'flex',
+        flexDirection: isMobile ? 'column' : 'row',
+        gap: isMobile ? '16px' : '24px',
+        justifyContent: 'center',
+        alignItems: isMobile ? 'center' : 'flex-start',
+        width: '100%',
+        maxWidth: '1200px',
+        marginTop: isMobile ? '0px' : '150px'
+    }), [isMobile]);
+
+    const fittingEmptyWrapperStyle = useMemo((): CSSProperties => ({
+        flex: 1,
+        minHeight: isMobile ? 'auto' : '850px',
+        maxWidth: isMobile ? '100%' : '750px',
+        
+    }), [isMobile]);
+
     if (loading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-white dark:bg-dark-bg">
@@ -700,13 +1102,13 @@ const MainPage = () => {
         );
     }
 
-
     return (
-        <div style={{ minHeight: '100vh', backgroundColor: '#023534', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}>
+        <div style={mainWrapperStyle}>
             {/* Header Component */}
             <Header 
                 onMenuToggle={() => setIsMenuOpen(!isMenuOpen)}
                 isMenuOpen={isMenuOpen}
+                showLoginButton={!isLoggedIn}
             />
 
             {/* === 사이드 메뉴 === */}
@@ -750,7 +1152,8 @@ const MainPage = () => {
                                     fontSize: '18px',
                                     fontWeight: 'bold',
                                     margin: 0,
-                                    color: '#111827'
+                                    color: '#111827',
+                                    fontFamily: 'YeogiOttaeJalnanGothic, sans-serif'
                                 }}>메뉴</h2>
                                 <button
                                     onClick={() => setIsMenuOpen(false)}
@@ -843,7 +1246,8 @@ const MainPage = () => {
                                         textAlign: 'left',
                                         cursor: 'pointer',
                                         fontSize: '14px',
-                                        color: '#374151'
+                                        color: '#374151',
+                                        fontFamily: 'Inter-Medium, sans-serif'
                                     }}
                                     onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
                                     onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
@@ -865,7 +1269,8 @@ const MainPage = () => {
                                         textAlign: 'left',
                                         cursor: 'pointer',
                                         fontSize: '14px',
-                                        color: '#374151'
+                                        color: '#374151',
+                                        fontFamily: 'Inter-Medium, sans-serif'
                                     }}
                                     onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
                                     onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
@@ -887,7 +1292,8 @@ const MainPage = () => {
                                         textAlign: 'left',
                                         cursor: 'pointer',
                                         fontSize: '14px',
-                                        color: '#374151'
+                                        color: '#374151',
+                                        fontFamily: 'Inter-Medium, sans-serif'
                                     }}
                                     onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
                                     onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
@@ -909,7 +1315,8 @@ const MainPage = () => {
                                         textAlign: 'left',
                                         cursor: 'pointer',
                                         fontSize: '14px',
-                                        color: '#374151'
+                                        color: '#374151',
+                                        fontFamily: 'Inter-Medium, sans-serif'
                                     }}
                                     onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
                                     onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
@@ -959,7 +1366,8 @@ const MainPage = () => {
                                         borderRadius: '8px',
                                         fontWeight: '500',
                                         cursor: 'pointer',
-                                        fontSize: '14px'
+                                        fontSize: '14px',
+                                        fontFamily: 'Helvetica, sans-serif'
                                     }}
                                 >
                                     로그아웃
@@ -983,17 +1391,18 @@ const MainPage = () => {
                         zIndex: 1000,
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center'
+                        justifyContent: 'center',
+                        padding: isMobile ? '16px' : '0'
                     }}
                     onClick={() => setShowMannequinModal(false)}
                 >
                     <div
                         style={{
                             backgroundColor: 'white',
-                            borderRadius: '16px',
-                            padding: '24px',
-                            maxWidth: '600px',
-                            width: '90%',
+                            borderRadius: isMobile ? '12px' : '16px',
+                            padding: isMobile ? '20px' : '24px',
+                            maxWidth: isMobile ? '420px' : '600px',
+                            width: '100%',
                             maxHeight: '80vh',
                             overflow: 'auto',
                             boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
@@ -1004,10 +1413,10 @@ const MainPage = () => {
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
-                            marginBottom: '24px'
+                            marginBottom: isMobile ? '16px' : '24px'
                         }}>
                             <h2 style={{
-                                fontSize: '20px',
+                                fontSize: isMobile ? '18px' : '20px',
                                 fontWeight: 'bold',
                                 margin: 0,
                                 color: '#1f2937'
@@ -1015,8 +1424,8 @@ const MainPage = () => {
                             <button
                                 onClick={() => setShowMannequinModal(false)}
                                 style={{
-                                    width: '32px',
-                                    height: '32px',
+                                    width: isMobile ? '28px' : '32px',
+                                    height: isMobile ? '28px' : '32px',
                                     backgroundColor: '#f3f4f6',
                                     border: 'none',
                                     borderRadius: '8px',
@@ -1024,7 +1433,7 @@ const MainPage = () => {
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     cursor: 'pointer',
-                                    fontSize: '16px',
+                                    fontSize: isMobile ? '14px' : '16px',
                                     color: '#6b7280'
                                 }}
                             >
@@ -1034,8 +1443,8 @@ const MainPage = () => {
 
                         <div style={{
                             display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-                            gap: '16px'
+                            gridTemplateColumns: isMobile ? 'repeat(auto-fit, minmax(120px, 1fr))' : 'repeat(auto-fit, minmax(150px, 1fr))',
+                            gap: isMobile ? '12px' : '16px'
                         }}>
                             {mannequins.map((mannequin) => (
                                 <div
@@ -1043,8 +1452,8 @@ const MainPage = () => {
                                     onClick={() => handleSelectMannequin(mannequin.image, mannequin.name)}
                                     style={{
                                         border: '2px solid #e5e7eb',
-                                        borderRadius: '12px',
-                                        padding: '12px',
+                                        borderRadius: isMobile ? '10px' : '12px',
+                                        padding: isMobile ? '10px' : '12px',
                                         cursor: 'pointer',
                                         transition: 'all 0.2s',
                                         backgroundColor: '#fafafa'
@@ -1060,10 +1469,10 @@ const MainPage = () => {
                                 >
                                     <div style={{
                                         width: '100%',
-                                        height: '200px',
+                                        height: isMobile ? '160px' : '200px',
                                         borderRadius: '8px',
                                         overflow: 'hidden',
-                                        marginBottom: '8px',
+                                        marginBottom: isMobile ? '6px' : '8px',
                                         backgroundColor: '#f3f4f6'
                                     }}>
                                         <img
@@ -1077,7 +1486,7 @@ const MainPage = () => {
                                         />
                                     </div>
                                     <p style={{
-                                        fontSize: '14px',
+                                        fontSize: isMobile ? '13px' : '14px',
                                         fontWeight: '500',
                                         color: '#374151',
                                         textAlign: 'center',
@@ -1086,7 +1495,7 @@ const MainPage = () => {
                                         {mannequin.name}
                                     </p>
                                     <p style={{
-                                        fontSize: '12px',
+                                        fontSize: isMobile ? '11px' : '12px',
                                         color: '#6b7280',
                                         textAlign: 'center',
                                         margin: '4px 0 0 0'
@@ -1101,48 +1510,20 @@ const MainPage = () => {
             )}
 
             {/* === 메인 콘텐츠 === */}
-            <main style={{
-                maxWidth: '1200px',
-                margin: '0 auto',
-                padding: '120px 24px 32px 24px' // 상단 패딩 120px 추가
-            }}>
+            <main style={mainContentStyle}>
 
                     {/* === 추천 스타일 스와이프 영역 === */}
-                    <div style={{
-                        marginBottom: '40px'
-                    }}>
-                        <h3 style={{
-                            fontSize: '18px',
-                            fontWeight: '600',
-                            color: '#fffbeb',
-                            marginBottom: '20px',
-                            textAlign: 'center'
-                        }}>{user?.nickName || '사용자'}'s Fitting Room</h3>
+                    <div style={{ marginBottom: '20px' }}>
+                        <h3 style={{...sectionTitleStyle, fontFamily: 'YeogiOttaeJalnanGothic, sans-serif'}}>{user?.nickName || '사용자'}'s Fitting Room</h3>
 
-                        <div
-                            style={{
-                                position: 'relative',
-                                borderRadius: '12px',
-                                border: '2px solid #fffbeb',
-                                backgroundColor: '#023534',  // amber-50 색상
-                                padding: '20px',
-                                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
-                                overflow: 'hidden'  // 넘치는 카드들 숨김
-                            }}
-                        >
+                        <div style={swiperContainerStyle}>
                             {/* 커스텀 이전 버튼 */}
                             <button
                                 onClick={() => swiperRef.current?.slidePrev()}
-                                className="absolute left-2 top-1/2 transform -translate-y-1/2 z-10 bg-white shadow-lg hover:shadow-xl rounded-full p-3 border border-gray-200 hover:border-blue-500 transition-all duration-200"
-                                style={{
-                                    width: '48px',
-                                    height: '48px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center'
-                                }}
+                                className="absolute left-2 top-1/2 transform -translate-y-1/2 z-10 bg-white shadow-lg hover:shadow-xl rounded-full border border-gray-200 hover:border-blue-500 transition-all duration-200"
+                                style={navButtonStyle}
                             >
-                                <svg className="w-6 h-6 text-gray-600 hover:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg className="text-gray-600 hover:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" style={navIconStyle}>
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                                 </svg>
                             </button>
@@ -1150,16 +1531,10 @@ const MainPage = () => {
                             {/* 커스텀 다음 버튼 */}
                             <button
                                 onClick={() => swiperRef.current?.slideNext()}
-                                className="absolute right-2 top-1/2 transform -translate-y-1/2 z-10 bg-white shadow-lg hover:shadow-xl rounded-full p-3 border border-gray-200 hover:border-blue-500 transition-all duration-200"
-                                style={{
-                                    width: '48px',
-                                    height: '48px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center'
-                                }}
+                                className="absolute right-2 top-1/2 transform -translate-y-1/2 z-10 bg-white shadow-lg hover:shadow-xl rounded-full border border-gray-200 hover:border-blue-500 transition-all duration-200"
+                                style={navButtonStyle}
                             >
-                                <svg className="w-6 h-6 text-gray-600 hover:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg className="text-gray-600 hover:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" style={navIconStyle}>
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                                 </svg>
                             </button>
@@ -1187,17 +1562,14 @@ const MainPage = () => {
                                 navigation={false}
                                 modules={[EffectCoverflow, Pagination]}
                                 className="style-swiper"
-                                style={{
-                                    padding: '20px 0 40px 0',
-                                    width: '100%'
-                                }}
+                                style={styleSwiperStyle}
                             >
                                 {recommendedSets.length === 0 ? (
                                     // 옷장이 비어있을 때 + 버튼 슬라이드
                                     <SwiperSlide key="add-clothes">
                                         <div
                                             style={{
-                                                width: '100%',
+                                                width:isMobile ? '100%' : '368px',
                                                 backgroundColor: '#023534',
                                                 borderRadius: '12px',
                                                 padding: '16px',
@@ -1206,7 +1578,7 @@ const MainPage = () => {
                                                 cursor: 'pointer',
                                                 boxShadow: '16px 16px 16px rgba(0, 0, 0, 0.1)',
                                                 height: '100%',
-                                                minHeight: '380px',
+                                                minHeight:isMobile ? '240px' : '380px',
                                                 display: 'flex',
                                                 flexDirection: 'column',
                                                 alignItems: 'center',
@@ -1225,56 +1597,21 @@ const MainPage = () => {
                                                 e.currentTarget.style.transform = 'scale(1)';
                                             }}
                                         >
-                                            <div style={{
-                                                width: '80px',
-                                                height: '80px',
-                                                backgroundColor: '#fffbeb',
-                                                borderRadius: '50%',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                marginBottom: '20px',
-                                                fontSize: '40px',
-                                                color: '#023534',
-                                                fontWeight: 'bold',
-                                                boxShadow: '0 4px 12px rgba(255, 251, 235, 0.3)'
-                                            }}>
-                                                +
+                                            <div style={emptyCardContentStyle}>
+                                                <div style={plusBadgeStyle}>+</div>
+                                                
+                                                <p style={emptyCardDescriptionStyle}>
+                                                    AI와 대화하며<br />
+                                                    옷장을 채워보세요
+                                                </p>
                                             </div>
-                                            <h4 style={{
-                                                fontSize: '16px',
-                                                fontWeight: '600',
-                                                color: '#fffbeb',
-                                                margin: '0 0 8px 0'
-                                            }}>새로운 스타일 추가</h4>
-                                            <p style={{
-                                                fontSize: '14px',
-                                                color: '#fffbeb',
-                                                opacity: '0.7',
-                                                margin: 0,
-                                                lineHeight: '1.5'
-                                            }}>
-                                                AI와 대화하며<br />
-                                                옷장을 채워보세요
-                                            </p>
                                         </div>
                                     </SwiperSlide>
                                 ) : (
                                     recommendedSets.map((set) => (
                                     <SwiperSlide key={`style-${set.id} `}>
                                         <div
-                                        style={{
-                                                width: '100%',
-                                            backgroundColor: '#023534',
-                                            borderRadius: '12px',
-                                            padding: '16px',
-                                            border: selectedSets.some(s => s.id === set.id) ? '2px solid #023534' : '2px solid #fffbeb',
-                                            transition: 'all 0.3s',
-                                            cursor: 'pointer',
-                                                boxShadow: '16px 16px 16px rgba(0, 0, 0, 0.1)',
-                                                height: '100%',
-                                                minHeight: '380px'
-                                        }}
+                                        style={getRecommendedItemStyle(selectedSets.some(s => s.id === set.id))}
                                         onClick={() => {
                                             const isAlreadySelected = selectedSets.some(s => s.id === set.id);
                                             if (isAlreadySelected) {
@@ -1287,35 +1624,13 @@ const MainPage = () => {
                                         }}
                                     >
                                         {/* 스타일 제목 */}
-                                        <div style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            marginBottom: '16px'
-                                        }}>
-                                            <h4 style={{
-                                                fontSize: '16px',
-                                                fontWeight: '600',
-                                                color: '#fffbeb',
-                                                margin: 0
-                                            }}>{set.setName}</h4>
-                                            <span style={{
-                                                fontSize: '11px',
-                                                backgroundColor: '#023534',
-                                                color: 'white',
-                                                padding: '4px 8px',
-                                                borderRadius: '12px',
-                                                border: '2px solid #fffbeb',
-                                                fontWeight: '500'
-                                            }}>{set.style}</span>
+                                        <div style={recommendedHeaderRowStyle}>
+                                            <h4 style={recommendedTitleStyle}>{set.setName}</h4>
+                                            <span style={recommendedTagStyle}>{set.style}</span>
                                         </div>
 
                                         {/* 상의/하의 이미지 - 좌우 배치 */}
-                                        <div style={{
-                                            display: 'flex',
-                                            gap: '12px',
-                                            marginBottom: '16px'
-                                        }}>
+                                        <div style={recommendedImageRowStyle}>
                                             {/* 상의 */}
                                             <div
                                                 style={{
@@ -1335,24 +1650,12 @@ const MainPage = () => {
                                                     setSelectedSets([topImageSet]);
                                                 }}
                                             >
-                                                <div style={{
-                                                    width: '100%',
-                                                    height: '180px',
-                                                    borderRadius: '8px',
-                                                    overflow: 'hidden',
-                                                    border: '2px solid #fffbeb',
-                                                    backgroundColor: '#dcdcdc',
-                                                    position: 'relative'
-                                                }}>
+                                                <div style={clothingImageWrapperStyle}>
                                                     <img
                                                         src={set.top.imageUrl}
                                                         alt="상의 이미지"
                                                         crossOrigin="anonymous"
-                                                        style={{
-                                                            width: '100%',
-                                                            height: '100%',
-                                                            objectFit: 'cover'
-                                                        }}
+                                                        style={clothingImageStyle}
                                                         onLoad={() => {
                                                         }}
                                                         onError={(e) => {
@@ -1375,17 +1678,7 @@ const MainPage = () => {
                                                             }
                                                         }}
                                                     />
-                                                    <div style={{
-                                                        position: 'absolute',
-                                                        top: '4px',
-                                                        left: '4px',
-                                                        backgroundColor: 'rgba(2, 53, 52, 0.8)',
-                                                        color: '#fffbeb',
-                                                        padding: '2px 6px',
-                                                        borderRadius: '4px',
-                                                        fontSize: '10px',
-                                                        fontWeight: '600'
-                                                    }}>
+                                                    <div style={clothingBadgeTopStyle}>
                                                         상의
                                                     </div>
                                                 </div>
@@ -1410,24 +1703,12 @@ const MainPage = () => {
                                                     setSelectedSets([bottomImageSet]);
                                                 }}
                                             >
-                                                <div style={{
-                                                    width: '100%',
-                                                    height: '180px',
-                                                    borderRadius: '8px',
-                                                    overflow: 'hidden',
-                                                    border: '2px solid #fffbeb',
-                                                    backgroundColor: '#023534',
-                                                    position: 'relative'
-                                                }}>
+                                                <div style={clothingBottomImageWrapperStyle}>
                                                     <img
                                                         src={set.bottom.imageUrl}
                                                         alt="하의 이미지"
                                                         crossOrigin="anonymous"
-                                                        style={{
-                                                            width: '100%',
-                                                            height: '100%',
-                                                            objectFit: 'cover'
-                                                        }}
+                                                        style={clothingImageStyle}
                                                         onLoad={() => {
                                                         }}
                                                         onError={(e) => {
@@ -1450,17 +1731,7 @@ const MainPage = () => {
                                                             }
                                                         }}
                                                     />
-                                                    <div style={{
-                                                        position: 'absolute',
-                                                        top: '4px',
-                                                        left: '4px',
-                                                        backgroundColor: 'rgba(255, 251, 235, 0.9)',
-                                                        color: '#023534',
-                                                        padding: '2px 6px',
-                                                        borderRadius: '4px',
-                                                        fontSize: '10px',
-                                                        fontWeight: '600'
-                                                    }}>
+                                                    <div style={clothingBadgeBottomStyle}>
                                                         하의
                                                     </div>
                                                 </div>
@@ -1477,43 +1748,20 @@ const MainPage = () => {
                         </div>
                     </div>
 
-                    <h2 style={{
-                        fontSize: '24px',
-                        fontWeight: 'bold',
-                        color: '#1e293b',
-                        marginBottom: '32px'
-                    }}>{user?.nickName || '사용자'}님의 피팅룸</h2>
+                   
 
                     {/* 가상 피팅 영역 - 좌우 분할 레이아웃 */}
-                    <div style={{
-                        display: 'flex',
-                        gap: '24px',
-                        justifyContent: 'center',
-                        alignItems: 'flex-start',
-                        width: '100%',
-                        maxWidth: '1200px',
-                        margin: '0 auto'
-                    }}>
+                    <div style={fittingLayoutStyle}>
                         {/* 왼쪽 - 가상 피팅 영역 */}
-                        <div style={{
-                            position: 'relative',
-                            width: '368px',
-                            height: '650px',
-                            backgroundColor: '#ffffff',
-                        borderRadius: '16px',
-                        overflow: 'hidden',
-                            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
-                            zIndex: 20,
-                            flexShrink: 0
-                    }}>
-                        {/* 사용자 이미지 배경 */}
-                        {imageLoading ? (
-                        <div style={{
-                            position: 'absolute',
-                            top: 0,
-                            left: 0,
-                            width: '100%',
-                            height: '100%',
+                        <div style={mannequinPanelStyle}>
+                            {/* 사용자 이미지 배경 */}
+                            {imageLoading ? (
+                            <div style={{
+                                position: 'absolute',
+                                top: 0,
+                                left: 0,
+                                width: '100%',
+                                height: '100%',
                                 backgroundColor: '#f3f4f6',
                                 display: 'flex',
                                 alignItems: 'center',
@@ -1523,187 +1771,93 @@ const MainPage = () => {
                             }}>
                                 ⏳ 이미지 로딩 중...
                             </div>
-                        ) : (
-                            <img
-                                key={`bg-${forceUpdate}`}
-                                src={displayImage}
-                                alt="배경"
-                                style={{
-                                    position: 'absolute',
-                                    top: '50%',
-                                    left: '50%',
-                                    transform: 'translate(-50%, -50%)',
-                                    width: '100%',
-                                    height: '100%',
-                                    objectFit: 'cover',
-                                    filter: 'brightness(0.9)'
-                                }}
-                                onError={(e) => {
-                                    (e.target as HTMLImageElement).src = per1;
-                                }}
-                            />
-                        )}
-
-                        {/* 오버레이 그라디언트 */}
-                        {/* <div style={{
-                            position: 'absolute',
-                            top: 0,
-                            left: 0,
-                            width: '100%',
-                            height: '100%',
-                            borderRadius: '16px',
-                            border: '1px solid #e2e8f0',
-                            background: 'linear-gradient(rgba(35, 35, 37, 0.05), rgba(0,0,0,0.1))',
-                            zIndex: 1
-                        }} /> */}
-
-                        {/* 모델 변경 및 제어 버튼들 */}
-                        <div style={{
-                            position: 'absolute',
-                            bottom: '20px',
-                            left: '20px',
-                            right: '20px',
-                            display: 'flex',
-                            gap: '8px',
-                            zIndex: 50
-                        }}>
-                            <input
-                                id="imageUpload"
-                                type="file"
-                                accept="image/*"
-                                style={{ display: 'none' }}
-                                onChange={handleImageUpload}
-                            />
-                            <button
-                                onClick={() => document.getElementById('imageUpload')?.click()}
-                                style={{
-                                    flex: 1,
-                                    backgroundColor: '#023534',
-                                    color: '#fffbeb',
-                                    border: 'none',
-                                    borderRadius: '8px',
-                                    padding: '6px 1px',
-                            fontSize: '14px',
-                                    fontWeight: '400',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s'
-                                }}
-                                onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#1d4ed8'}
-                                onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#2563eb'}
-                            >
-                                내 사진
-                            </button>
-                        <button
-                                onClick={() => setShowMannequinModal(true)}
-                                style={{
-                                    flex: 1,
-                                    backgroundColor: '#023534',
-                                    color: '#fffbeb',
-                                    border: 'none',
-                                    borderRadius: '8px',
-                                    padding: '6px 1px',
-                                    fontSize: '14px',
-                                    fontWeight: '400',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s'
-                                }}
-                                onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#4b5563'}
-                                onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#6b7280'}
-                            >
-                                마네킹
-                        </button>
-                            {selectedSets.length > 0 && (
-                    <button
-                                    onClick={() => setSelectedSets([])}
-                        style={{
-                                        flex: 1,
-                                        backgroundColor: '#023534',
-                                        color: '#fffbeb',
-                            border: 'none',
-                            borderRadius: '8px',
-                                        padding: '6px 1px',
-                                        fontSize: '14px',
-                                        fontWeight: '400',
-                            cursor: 'pointer',
-                                        transition: 'all 0.2s'
-                        }}
-                                    onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#b91c1c'}
-                                    onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#dc2626'}
-                    >
-                                    초기화
-                    </button>
+                            ) : (
+                                <img
+                                    key={`bg-${forceUpdate}`}
+                                    src={displayImage}
+                                    alt="배경"
+                                    style={{
+                                        position: 'absolute',
+                                        top: '50%',
+                                        left: '50%',
+                                        transform: 'translate(-50%, -50%)',
+                                        width: '100%',
+                                        height: '100%',
+                                        objectFit: 'cover',
+                                        filter: 'brightness(0.9)'
+                                    }}
+                                    onError={(e) => {
+                                        console.log('배경 이미지 로드 에러, 기본 이미지로 교체');
+                                        (e.target as HTMLImageElement).src = per1;
+                                    }}
+                                />
                             )}
+
+                            {/* 모델 변경 및 제어 버튼들 */}
+                            <div style={mannequinButtonRowStyle}>
+                                <input
+                                    id="imageUpload"
+                                    type="file"
+                                    accept="image/*"
+                                    style={{ display: 'none' }}
+                                    onChange={handleImageUpload}
+                                />
+                                <button
+                                    onClick={() => document.getElementById('imageUpload')?.click()}
+                                    style={mannequinActionButtonStyle}
+                                    onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#1d4ed8'}
+                                    onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#2563eb'}
+                                >
+                                    내 사진
+                                </button>
+                            <button
+                                    onClick={() => setShowMannequinModal(true)}
+                                    style={mannequinActionButtonStyle}
+                                    onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#4b5563'}
+                                    onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#6b7280'}
+                                >
+                                    마네킹
+                                </button>
+                                {selectedSets.length > 0 && (
+                        <button
+                                        onClick={() => setSelectedSets([])}
+                                        style={mannequinActionButtonStyle}
+                                        onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#b91c1c'}
+                                        onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#dc2626'}
+                        >
+                                        초기화
+                        </button>
+                                )}
+                            </div>
                         </div>
-                </div>
 
                         {/* 오른쪽 - 피팅 결과 Swiper 영역 */}
-                        <div style={{
-                            flex: 1,
-                            minHeight: '850px',
-                            maxWidth: '750px',
-                            
-                        }}>
+                        <div style={fittingEmptyWrapperStyle}>
                             {selectedSets.length === 0 ? (
                                 /* 옷장이 비어있을 때 + 버튼 표시 */
                                 userClosetItems.length === 0 ? (
-                                    <div style={{
-                                        width: '368px',
-                                        height: '650px',
-                                        backgroundColor: '#023534',
-                                        borderRadius: '16px',
-                                        border: '2px dashed #fffbeb',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        textAlign: 'center',
-                                        color: '#9ca3af',
-                                        transition: 'all 0.5s ease-in-out',
-                                        transform: 'scale(1)',
-                                        opacity: 1,
-                                        cursor: 'pointer'
-                                    }}
-                                    onClick={() => navigate('/chat')}
-                                    onMouseOver={(e) => {
-                                        e.currentTarget.style.backgroundColor = '#1a5f5f';
-                                        e.currentTarget.style.borderColor = '#fbbf24';
-                                        e.currentTarget.style.transform = 'scale(1.02)';
-                                    }}
-                                    onMouseOut={(e) => {
-                                        e.currentTarget.style.backgroundColor = '#023534';
-                                        e.currentTarget.style.borderColor = '#fffbeb';
-                                        e.currentTarget.style.transform = 'scale(1)';
-                                    }}
+                                    <div
+                                        style={interactiveEmptyCardStyle}
+                                        onClick={() => navigate('/chat')}
+                                        onMouseOver={(e) => {
+                                            const target = e.currentTarget as HTMLDivElement;
+                                            target.style.backgroundColor = '#1a5f5f';
+                                            target.style.borderColor = '#fbbf24';
+                                            target.style.transform = 'scale(1.02)';
+                                        }}
+                                        onMouseOut={(e) => {
+                                            const target = e.currentTarget as HTMLDivElement;
+                                            target.style.backgroundColor = '#023534';
+                                            target.style.borderColor = '#fffbeb';
+                                            target.style.transform = 'scale(1)';
+                                        }}
                                     >
-                                        <div>
-                                            <div style={{
-                                                width: '80px',
-                                                height: '80px',
-                                                backgroundColor: '#fffbeb',
-                                                borderRadius: '50%',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                margin: '0 auto 16px auto',
-                                                fontSize: '40px',
-                                                color: '#023534',
-                                                fontWeight: 'bold',
-                                                boxShadow: '0 4px 12px rgba(255, 251, 235, 0.3)'
-                                            }}>
+                                        <div style={emptyCardContentStyle}>
+                                            <div style={plusBadgeStyle}>
                                                 +
                                             </div>
-                                            <h3 style={{
-                                                fontSize: '18px',
-                                                fontWeight: '600',
-                                                margin: '0 0 8px 0',
-                                                color: '#fffbeb'
-                                            }}>옷장에 옷을 추가해보세요</h3>
-                                            <p style={{
-                                                fontSize: '14px',
-                                                margin: 0,
-                                                lineHeight: '1.5',
-                                                color: '#fffbeb',
-                                                opacity: '0.7'
-                                            }}>
+                                            <h3 style={emptyCardTitleStyle}>옷장에 옷을 추가해보세요</h3>
+                                            <p style={emptyCardDescriptionStyle}>
                                                 AI와 대화하며<br />
                                                 새로운 스타일을 발견해보세요
                                             </p>
@@ -1711,35 +1865,10 @@ const MainPage = () => {
                                     </div>
                                 ) : (
                                     /* 옷이 있지만 선택된 스타일이 없을 때 안내 */
-                                    <div style={{
-                                        width: '368px',
-                                        height: '650px',
-                                        backgroundColor: '#023534',
-                                        borderRadius: '16px',
-                                        border: '2px dashed #fffbeb',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        textAlign: 'center',
-                                        color: '#9ca3af',
-                                        transition: 'all 0.5s ease-in-out',
-                                        transform: 'scale(1)',
-                                        opacity: 1
-                                    }}>
-                                        <div>
-                                            <h3 style={{
-                                                fontSize: '18px',
-                                                fontWeight: '600',
-                                                margin: '0 0 8px 0',
-                                                color: '#fffbeb'
-                                            }}>스타일을 선택하세요</h3>
-                                            <p style={{
-                                                fontSize: '14px',
-                                                margin: 0,
-                                                lineHeight: '1.5',
-                                                color: '#fffbeb',
-                                                opacity: '0.7'
-                                            }}>
+                                    <div style={staticEmptyCardStyle}>
+                                        <div style={emptyCardContentStyle}>
+                                            <h3 style={emptyCardTitleStyle}>스타일을 선택하세요</h3>
+                                            <p style={emptyCardDescriptionStyle}>
                                                 위에서 스타일을 선택하면<br />
                                                 피팅 결과를 확인할 수 있습니다
                                             </p>
@@ -1748,37 +1877,10 @@ const MainPage = () => {
                                 )
                             ) : (
                                 /* 피팅 결과 Swiper */
-                                <div style={{
-                                    position: 'relative',
-                                    backgroundColor: '#023534',
-                                    border: '2px solid #fffbeb',
-                                    borderRadius: '12px',
-                                    padding: '20px',
-                                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
-                                    overflow: 'hidden',
-                                    height: '650px',
-                                    width: '100%',
-                                    maxWidth: '750px',
-                                    textAlign: 'center',
-                                    transition: 'all 0.5s ease-in-out',
-                                    transform: 'scale(1)',
-                                    opacity: 1
-                                }}>
+                                        <div style={lookSlideContainerStyle}>
                                     {/* Swiper 헤더 */}
-                                    <div style={{
-                        display: 'flex',
-                                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                                        marginBottom: '20px'
-                                    }}>
-                                        <h3 style={{
-                                            fontSize: '18px',
-                                            fontWeight: '600',
-                                            color: '#fffbeb',
-                                            margin: 0,
-                                            textAlign: 'center',
-                                            width: '100%'
-                                        }}>Look Slide ({selectedSets.length}개)</h3>
+                                    <div style={lookSlideHeaderStyle}>
+                                            <h3 style={lookSlideTitleStyle}>Look Slide ({selectedSets.length}개)</h3>
                                     </div>
                                     
                                     {/* 피팅 결과 Swiper */}
@@ -1787,8 +1889,7 @@ const MainPage = () => {
                                         justifyContent: 'center',
                         alignItems: 'center',
                                         width: '100%',
-                                        height: '100%',
-                                        // boxShadow: '16px 16px 16px rgba(0, 0, 0, 0.1)'
+                                        height: '100%'
                                     }}>
                                         <Swiper
                                             onSwiper={(swiper) => {
@@ -1824,57 +1925,15 @@ const MainPage = () => {
                                         >
                                         {selectedSets.map((set, index) => (
                                             <SwiperSlide key={`fitting-${set.id}-${index}`}>
-                                                <div style={{
-                                                    position: 'relative',
-                                                    width: '320px',
-                                                    height: '540px',
-                                                    backgroundColor: '#023534',
-                                                    borderRadius: '16px',
-                                                    overflow: 'hidden',
-                                                    // boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
-                                                    border: '2px solid #fffbeb',
-                                                    margin: '0 auto',
-                                                    boxShadow: '24px 24px 24px rgba(0, 0, 0, 0.1)'
-                                                    
-                                                }}>
+                                                <div style={lookSlideCardStyle}>
                                                     {/* 카드 헤더 */}
-                                                    <div style={{
-                                                        position: 'absolute',
-                                                        top: '12px',
-                                                        left: '12px',
-                                                        right: '12px',
-                                                        zIndex: 30,
-                        display: 'flex',
-                                                        justifyContent: 'space-between',
-                                                        alignItems: 'center'
-                                                    }}>
-                                                        <div style={{
-                                                            backgroundColor: '#fffbeb',
-                                                            color: '#023534',
-                                                            padding: '4px 8px',
-                                                            borderRadius: '12px',
-                                                            fontSize: '10px',
-                                                            fontWeight: '600'
-                                                        }}>
+                                                    <div style={lookSlideCardHeaderStyle}>
+                                                        <div style={lookSlideCardTitleStyle}>
                                                             {set.setName}
                                                         </div>
                                                         <button
                                                             onClick={() => setSelectedSets(prev => prev.filter(s => s.id !== set.id))}
-                                                            style={{
-                                                                width: '20px',
-                                                                height: '20px',
-                                                                backgroundColor: '#fffbeb',
-                                                                color: '#023534',
-                        border: 'none',
-                                                                borderRadius: '50%',
-                        cursor: 'pointer',
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                justifyContent: 'center',
-                                                                fontSize: '12px',
-                                                                fontWeight: 'bold',
-                                                                transition: 'all 0.2s'
-                                                            }}
+                                                            style={lookSlideRemoveButtonStyle}
                                                             onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = 'rgba(185, 28, 28, 0.9)'}
                                                             onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'rgba(220, 38, 38, 0.9)'}
                                                         >
@@ -1886,29 +1945,11 @@ const MainPage = () => {
                                                     <img 
                                                         src={set.fittedImageUrl}
                                                         alt={`${set.setName} 피팅 결과`}
-                        style={{
-                                                            position: 'absolute',
-                                                            top: '50%',
-                                                            left: '50%',
-                                                            transform: 'translate(-50%, -50%)',
-                                                            width: '90%',
-                                                            height: '80%',
-                                                            objectFit: 'contain',
-                                                        }}
+                        style={lookSlideImageStyle}
                                                     />
 
                                                     {/* 스타일 태그 */}
-                                                    <div style={{
-                                                        position: 'absolute',
-                                                        bottom: '8px',
-                                                        left: '8px',
-                                                        backgroundColor: 'rgba(0, 0, 0, 0.7)',
-                                                        color: 'white',
-                                                        padding: '4px 8px',
-                                                        borderRadius: '8px',
-                                                        fontSize: '10px',
-                                                        fontWeight: '500'
-                                                    }}>
+                                                    <div style={lookSlideBadgeStyle}>
                                                         {set.style}
                                                     </div>
                                                 </div>
@@ -1923,26 +1964,15 @@ const MainPage = () => {
                     </div>
 
                     {/* 세트 선택 안내 */}
-                    <div style={{
-                        marginTop: '2px',
-                        padding: '20px',
-                            display: 'flex',
-                        flexDirection: 'column',
-                            alignItems: 'center',
-                        gap: '16px'
-                    }}>
-                        
-                        
+                    <div style={infoSectionWrapperStyle}>
                     </div>
 
                 {/* === AI 추천 배너 === */}
+                <div style={aiBannerWrapperStyle}>
                 <button 
                     onClick={() => navigate('/chat')}
-                    className="absolute left-[calc(50.00%_-_212px)] w-[424px] h-[97px] flex bg-amber-50 rounded-[999px] overflow-hidden hover:shadow-lg cursor-pointer group mb-12"
-                    style={{
-                        position: 'relative',
-                        isolation: 'isolate'
-                    }}
+                    className={`${!isMobile ? 'absolute left-[calc(50.00%_-_212px)]' : ''} ${aiBannerClass}`}
+                    style={aiBannerStyle}
                 >
                     {/* 물이 차오르는 효과를 위한 배경 레이어 */}
                     <div 
@@ -1970,17 +2000,37 @@ const MainPage = () => {
                         className="flex flex-col items-center justify-center w-full h-full text-center"
                         style={{
                             position: 'relative',
-                            zIndex: 2
+                        zIndex: 2
                         }}
                     >
-                        <h2 className="text-2xl font-bold text-green-950 group-hover:text-amber-100 mb-2 transition-colors duration-500 delay-200">
+                        <h2 className="text-2xl font-bold text-green-950 
+                        group-hover:text-amber-100 mb-2 transition-colors duration-500 delay-200"
+                        style={{
+                            fontSize: isMobile ? '18px' : '24px',
+                            fontWeight: 'bold',
+                            fontFamily: 'YeogiOttaeJalnanGothic, sans-serif',
+                            marginBottom: '8px',
+                            transition: 'all 0.5s ease-in-out'
+                        }}
+                        >
                             새로운 AI 스타일 추천
                         </h2>
-                        <p className="text-green-950/80 group-hover:text-amber-100 text-base transition-colors duration-500 delay-200">
+                        <p className="text-green-950/80 group-hover:text-amber-100
+                         text-base transition-colors duration-500 delay-200"
+                         style={{
+                            fontSize: isMobile ? '14px' : '16px',
+                            fontWeight: 'bold',
+                            fontFamily: 'Inter-Medium, sans-serif',
+                            marginBottom: '8px',
+                            transition: 'all 0.5s ease-in-out'
+                         }}
+                         >
                             AI와 대화하며 더 많은 스타일을 발견해보세요
                         </p>
                 </div>
                 </button>
+
+                </div>
 
 
             </main>
