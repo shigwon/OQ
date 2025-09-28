@@ -110,7 +110,6 @@ const useAuthStore = create<AuthState>((set, get) => ({
         set({ isLoggedIn: false, accessToken: null, refreshToken: null, user: null, isInitialized: true });
       }
     } catch (error) {
-      console.error('토큰으로부터 사용자 정보 초기화 실패:', error);
       localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
       set({ isLoggedIn: false, accessToken: null, refreshToken: null, user: null, isInitialized: true });

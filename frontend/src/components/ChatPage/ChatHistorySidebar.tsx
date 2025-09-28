@@ -48,7 +48,6 @@ function ChatHistorySidebar({
       const response = await api.get('/api/chat-sessions');
       setChatSessions(response.data || []);
     } catch (error) {
-      console.error('채팅 세션 목록 조회 실패:', error);
     } finally {
       setIsLoading(false);
     }
@@ -117,7 +116,6 @@ function ChatHistorySidebar({
       setShowDeleteModal(false);
       setSessionToDelete(null);
     } catch (error) {
-      console.error('채팅 세션 삭제 실패:', error);
       setShowDeleteModal(false);
       setSessionToDelete(null);
     }
@@ -149,7 +147,6 @@ function ChatHistorySidebar({
       ));
       setEditingSessionId(null);
     } catch (error) {
-      console.error('제목 수정 실패:', error);
       setEditingSessionId(null);
     }
   };
@@ -170,7 +167,6 @@ function ChatHistorySidebar({
           : session
       ));
     } catch (error) {
-      console.error('제목 자동 생성 실패:', error);
     }
   };
 

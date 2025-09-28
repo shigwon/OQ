@@ -140,7 +140,6 @@ const EditUserInfoPage = () => {
         localStorage.removeItem("refreshToken");
         navigate("/login");
       } catch (err: any) {
-        console.error("회원 탈퇴 오류:", err);
         setError(err.message || "회원 탈퇴 실패. 다시 시도해주세요.");
       } finally {
         setShowDeleteModal(false);
@@ -228,7 +227,6 @@ const EditUserInfoPage = () => {
       alert('회원정보가 수정되었습니다!');
       navigate('/me')
     } catch (err: any) {
-      console.error('회원정보 수정 오류:', err);
       setError(err.message || '회원정보 수정 실패. 다시 시도해주세요.');
     }
   };
@@ -274,7 +272,6 @@ const EditUserInfoPage = () => {
         setGender(data.gender || '');
       })
       .catch((err) => {
-        console.error('사용자 정보 조회 실패:', err);
         setError("사용자 정보를 불러오지 못했습니다.");
       })
       .finally(() => setLoading(false));

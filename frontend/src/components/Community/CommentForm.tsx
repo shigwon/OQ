@@ -90,7 +90,6 @@ const CommentForm: React.FC<CommentFormProps> = ({
       
       onCommentCreated();
     } catch (error) {
-      console.error('댓글 작성 실패:', error);
       alert('댓글 작성에 실패했습니다.');
     } finally {
       setIsSubmitting(false);

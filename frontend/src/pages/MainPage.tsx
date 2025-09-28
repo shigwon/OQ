@@ -107,8 +107,6 @@ const MainPage = () => {
     const displayImage = user?.modelImg || per1;
 
     useEffect(() => {
-        console.log('displayImage 변경됨:', displayImage);
-        console.log('user?.modelImg:', user?.modelImg);
     }, [displayImage, user?.modelImg]);
     const [userStyles, setUserStyles] = useState<UserStylePreference[]>([]);
     const [styleCategories, setStyleCategories] = useState<StyleCategory[]>([]);
@@ -159,7 +157,6 @@ const MainPage = () => {
     // userClosetItems가 변경될 때마다 추천 세트 업데이트
     useEffect(() => {
         if (userClosetItems.length >= 0) { // >= 0으로 변경하여 빈 배열도 처리
-            console.log('👆 userClosetItems 변경됨, fetchRecommendedSets 호출');
             fetchRecommendedSets();
         }
     }, [userClosetItems]);
@@ -167,7 +164,6 @@ const MainPage = () => {
     // 페이지가 다시 포커스될 때 데이터 새로고침
     useEffect(() => {
         const handleFocus = () => {
-            console.log('🔄 페이지 포커스, 옷장 데이터 새로고침');
             fetchUserClosetItems();
         };
 
@@ -195,14 +191,11 @@ const MainPage = () => {
             if (response.ok) {
                 const items = await response.json();
                 setUserClosetItems(items);
-                console.log('사용자 옷장 아이템 조회 성공:', items);
                 // 옷장 아이템이 로드된 후 추천 세트는 useEffect에서 자동으로 업데이트됨
             } else {
-                console.error('사용자 옷장 아이템 조회 실패:', response.status, response.statusText);
                 setUserClosetItems([]);
             }
         } catch (error) {
-            console.error('사용자 옷장 아이템 조회 중 오류:', error);
             setUserClosetItems([]);
         }
     };
@@ -221,12 +214,9 @@ const MainPage = () => {
             if (response.ok) {
                 const categoryData = await response.json();
                 setCategories(categoryData);
-                console.log('카테고리 조회 성공:', categoryData);
             } else {
-                console.error('카테고리 조회 실패:', response.status, response.statusText);
             }
         } catch (error) {
-            console.error('카테고리 조회 중 오류:', error);
         }
     };
 
@@ -247,11 +237,9 @@ const MainPage = () => {
                 const styles = await response.json();
                 setUserStyles(styles);
             } else {
-                console.error('사용자 스타일 조회 실패:', response.status, response.statusText);
                 setUserStyles([]); // 빈 배열로 설정
             }
         } catch (error) {
-            console.error('사용자 스타일 조회 중 오류:', error);
             setUserStyles([]); // 빈 배열로 설정
         }
     };
@@ -270,33 +258,23 @@ const MainPage = () => {
                 const categories = await response.json();
                 setStyleCategories(categories);
             } else {
-                console.error('스타일 카테고리 API 호출 실패:', response.status, response.statusText);
                 throw new Error(`API 호출 실패: ${response.status}`);
             }
         } catch (error) {
-            console.error('스타일 카테고리 조회 중 오류:', error);
             setStyleCategories([]); // 빈 배열로 설정
         }
     };
 
     // 입어본 사진이 있는 옷장 아이템들을 RecommendedSet으로 변환
     const convertClosetItemsToRecommendedSets = (items: UserClosetItem[]): RecommendedSet[] => {
-        console.log('🔄 convertClosetItemsToRecommendedSets 실행');
-        console.log('전체 아이템:', items);
 
         const itemsWithTryOn = items.filter(item => item.tryOnImageUrl);
-        console.log('입어본 사진이 있는 아이템들:', itemsWithTryOn);
 
         // 디버깅용: 모든 아이템의 tryOnImageUrl 상태 확인
         if (items.length > 0) {
-            console.log('첫 번째 아이템 구조:', JSON.stringify(items[0], null, 2));
 
             // 최근 4개 아이템의 tryOnImageUrl 상태 확인
             const recentItems = items.slice(-4);
-            console.log('최근 4개 아이템의 tryOnImageUrl 상태:');
-            recentItems.forEach((item, index) => {
-                console.log(`${index + 1}. ${item.itemName} | setId: ${item.setId} | tryOnImageUrl: ${item.tryOnImageUrl ? '있음' : '없음'}`);
-            });
         }
 
         const recommendedSets: RecommendedSet[] = [];
@@ -352,8 +330,6 @@ const MainPage = () => {
             });
 
             if (topItem && bottomItem) {
-                console.log(`하의 아이템 확인: ${bottomItem.itemName}`);
-                console.log(`하의 이미지 URL: ${bottomItem.itemImageUrl}`);
 
                 recommendedSets.push({
                     id: setId,
@@ -482,36 +458,7 @@ const MainPage = () => {
         // 입어본 사진이 있는 옷장 아이템들로 추천 세트 생성
         const setsFromCloset = convertClosetItemsToRecommendedSets(userClosetItems);
 
-        console.log('🔍 fetchRecommendedSets 실행');
-        console.log('userClosetItems 개수:', userClosetItems.length);
-        console.log('입어본 사진이 있는 아이템:', userClosetItems.filter(item => item.tryOnImageUrl).length);
-        console.log('생성된 추천 세트:', setsFromCloset);
-
-        // 생성된 세트의 상세 정보 로그 및 이미지 접근 테스트
-        setsFromCloset.forEach(async (set, index) => {
-            console.log(`=== 세트 ${index + 1}: ${set.setName} ===`);
-            console.log('상의 이미지:', set.top.imageUrl);
-            console.log('하의 이미지:', set.bottom.imageUrl);
-            console.log('입어본 사진:', set.fittedImageUrl);
-
-            // S3 이미지 접근 테스트
-            try {
-                const testResponse = await fetch(set.top.imageUrl, { method: 'HEAD' });
-                console.log(`상의 이미지 접근 테스트 (${set.top.imageUrl}):`, testResponse.status);
-            } catch (error) {
-                console.error(`상의 이미지 접근 실패:`, error);
-            }
-
-            try {
-                const testResponse = await fetch(set.bottom.imageUrl, { method: 'HEAD' });
-                console.log(`하의 이미지 접근 테스트 (${set.bottom.imageUrl}):`, testResponse.status);
-            } catch (error) {
-                console.error(`하의 이미지 접근 실패:`, error);
-            }
-        });
-
         // 항상 실제 옷장 아이템만 표시
-        console.log('✅ 실제 옷장 아이템으로 추천 세트 설정');
         setRecommendedSets(setsFromCloset);
     };
 
@@ -538,7 +485,6 @@ const MainPage = () => {
             const hasPreferences: boolean = await response.json();
             setHasStylePreferences(hasPreferences);
         } catch (error) {
-            console.error('스타일 선호도 상태 확인 중 오류:', error);
             setHasStylePreferences(false);
         } finally {
             setLoading(false);
@@ -554,7 +500,6 @@ const MainPage = () => {
     }
 
     const handleStyleSelectionComplete = (selectedCategories: number[]) => {
-        console.log('스타일 선택 완료:', selectedCategories);
         setShowStyleSelector(false);
         // 스타일 선택 완료 후 다시 로드
         fetchUserStyles();
@@ -590,7 +535,6 @@ const MainPage = () => {
             });
 
             if (!uploadResponse.ok) {
-            console.error('업로드 실패', await uploadResponse.text());
             return;
             }
 
@@ -611,12 +555,9 @@ const MainPage = () => {
 
             localStorage.setItem('user', JSON.stringify(latestUser));
 
-            console.log('최신 유저 정보 갱신 완료:', latestUser);
             } else {
-            console.error('유저 정보 갱신 실패', meResponse.status);
             }
         } catch (error) {
-            console.error('이미지 업로드 중 오류:', error);
         } finally {
             setImageLoading(false);
             setShowImageOptions(false);
@@ -661,7 +602,6 @@ const MainPage = () => {
 
             if (uploadResponse.ok) {
                 const result = await uploadResponse.json();
-                console.log('마네킹 이미지 서버 업데이트 성공:', result);
 
                 // S3 URL로 즉시 업데이트 (캐시 버스팅)
                 if (result.imageUrl) {
@@ -676,10 +616,8 @@ const MainPage = () => {
                     }
                 }
             } else {
-                console.error('마네킹 이미지 서버 업데이트 실패:', uploadResponse.status);
             }
         } catch (error) {
-            console.error('마네킹 선택 오류:', error);
 
             // 인증 에러인 경우 로그인 페이지로 리다이렉트
             if (error instanceof Error && error.message.includes('401')) {
@@ -714,10 +652,8 @@ const MainPage = () => {
                 setForceUpdate(prev => prev + 1);
                 setShowImageOptions(false);
             } else {
-                console.error('기본 마네킹 설정 실패:', response.status);
             }
         } catch (error) {
-            console.error('기본 마네킹 설정 오류:', error);
         }
     };
 
@@ -741,7 +677,6 @@ const MainPage = () => {
         // 3. 페이지 이동
         navigate("/login");
     } catch (err) {
-        console.error("로그아웃 실패:", err);
     }
     };
 
@@ -873,7 +808,6 @@ const MainPage = () => {
                                         objectFit: 'cover'
                                     }}
                                         onError={(e) => {
-                                            console.log('메뉴 이미지 로드 에러, 기본 이미지로 교체');
                                             (e.target as HTMLImageElement).src = per1;
                                         }}
                                 />
@@ -1420,11 +1354,8 @@ const MainPage = () => {
                                                             objectFit: 'cover'
                                                         }}
                                                         onLoad={() => {
-                                                            console.log('상의 이미지 로드 성공:', set.top.imageUrl);
                                                         }}
                                                         onError={(e) => {
-                                                            console.error('상의 이미지 로드 실패:', set.top.imageUrl);
-                                                            console.error('에러 상세:', e);
                                                             // 에러 표시 div로 교체
                                                             const errorDiv = document.createElement('div');
                                                             errorDiv.style.width = '100%';
@@ -1498,11 +1429,8 @@ const MainPage = () => {
                                                             objectFit: 'cover'
                                                         }}
                                                         onLoad={() => {
-                                                            console.log('하의 이미지 로드 성공:', set.bottom.imageUrl);
                                                         }}
                                                         onError={(e) => {
-                                                            console.error('하의 이미지 로드 실패:', set.bottom.imageUrl);
-                                                            console.error('에러 상세:', e);
                                                             // 에러 표시 div로 교체
                                                             const errorDiv = document.createElement('div');
                                                             errorDiv.style.width = '100%';
@@ -1611,7 +1539,6 @@ const MainPage = () => {
                                     filter: 'brightness(0.9)'
                                 }}
                                 onError={(e) => {
-                                    console.log('배경 이미지 로드 에러, 기본 이미지로 교체');
                                     (e.target as HTMLImageElement).src = per1;
                                 }}
                             />

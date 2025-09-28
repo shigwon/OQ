@@ -81,7 +81,6 @@ const CreateCommunityPostPage: React.FC = () => {
 
       navigate(`/community/post/${post.postId}`);
     } catch (error) {
-      console.error('게시글 작성 실패:', error);
       alert('게시글 작성에 실패했습니다.');
     } finally {
       setIsSubmitting(false);
@@ -104,7 +103,6 @@ const CreateCommunityPostPage: React.FC = () => {
       logout();
       navigate("/login");
     } catch (err) {
-      console.error("로그아웃 실패:", err);
     }
   };
 

@@ -146,4 +146,8 @@ public class UserCloset {
             this.isFavorite = !this.isFavorite;
         }
     }
+
+    public void setItemImageUrl(String itemImageUrl) {
+        this.itemImageUrl = itemImageUrl;
+    }
 }
