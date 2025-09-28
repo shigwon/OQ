@@ -118,6 +118,10 @@ const MainPage = () => {
     const [showImageOptions, setShowImageOptions] = useState(false);
     const [showMannequinModal, setShowMannequinModal] = useState(false);
     const [imageLoading, setImageLoading] = useState(false);
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [setToDelete, setSetToDelete] = useState<RecommendedSet | null>(null);
+    const [deleteLoading, setDeleteLoading] = useState(false);
+    const [deleteMessage, setDeleteMessage] = useState<{type: 'success' | 'error', text: string} | null>(null);
     const swiperRef = useRef<SwiperType | null>(null);
     const fittingSwiperRef = useRef<SwiperType | null>(null);
 
@@ -211,6 +215,75 @@ const MainPage = () => {
             }
         } catch (error) {
             setUserClosetItems([]);
+        }
+    };
+
+    // 삭제 확인 모달 열기
+    const openDeleteModal = (set: RecommendedSet) => {
+        setSetToDelete(set);
+        setShowDeleteModal(true);
+    };
+
+    // 삭제 취소
+    const cancelDelete = () => {
+        setShowDeleteModal(false);
+        setSetToDelete(null);
+        setDeleteMessage(null);
+    };
+
+    // 세트 전체 삭제 실행
+    const confirmDeleteClosetSet = async () => {
+        if (!accessToken || !setToDelete) return;
+
+        setDeleteLoading(true);
+
+        try {
+            const itemsToDelete = [];
+
+            // 세트에 포함된 실제 아이템들 찾기
+            if (setToDelete.top.id !== 0) {
+                itemsToDelete.push(setToDelete.top.id);
+            }
+            if (setToDelete.bottom.id !== 0) {
+                itemsToDelete.push(setToDelete.bottom.id);
+            }
+
+            // 각 아이템 삭제
+            const deletePromises = itemsToDelete.map(async (itemId) => {
+                const response = await fetch(`${BASE_URL}/api/closets/items/${itemId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${accessToken}`,
+                    },
+                });
+                return { itemId, success: response.ok, response };
+            });
+
+            const results = await Promise.all(deletePromises);
+            const successfulDeletes = results.filter(result => result.success);
+            const failedDeletes = results.filter(result => !result.success);
+
+            if (successfulDeletes.length > 0) {
+                // 성공적으로 삭제된 아이템들 UI에서 제거
+                const deletedItemIds = successfulDeletes.map(result => result.itemId);
+                setUserClosetItems(prev => prev.filter(item => !deletedItemIds.includes(item.userClosetId)));
+
+                // 선택된 세트에서도 해당 세트 제거
+                setSelectedSets(prev => prev.filter(selectedSet => selectedSet.id !== setToDelete.id));
+
+                if (failedDeletes.length === 0) {
+                    setDeleteMessage({type: 'success', text: `'${setToDelete.setName}' 세트가 완전히 삭제되었습니다.`});
+                } else {
+                    setDeleteMessage({type: 'success', text: `'${setToDelete.setName}' 세트 중 일부 아이템이 삭제되었습니다. (${successfulDeletes.length}/${itemsToDelete.length}개 성공)`});
+                }
+            } else {
+                setDeleteMessage({type: 'error', text: '세트 삭제에 실패했습니다. 삭제 권한을 확인해주세요.'});
+            }
+        } catch (error) {
+            setDeleteMessage({type: 'error', text: '삭제 중 오류가 발생했습니다. 다시 시도해주세요.'});
+        } finally {
+            setDeleteLoading(false);
         }
     };
 
@@ -704,7 +777,7 @@ const MainPage = () => {
     const mainContentStyle = useMemo((): CSSProperties => ({
         maxWidth: isMobile ? '100%' : '1200px',
         margin: '0 auto',
-        padding: isMobile ? '96px 16px 24px 16px' : '120px 24px 32px 24px',
+        padding: isMobile ? '80px 16px 16px 16px' : '100px 24px 20px 24px',
     }), [isMobile]);
 
     const sectionTitleStyle = useMemo((): CSSProperties => ({
@@ -749,20 +822,20 @@ const MainPage = () => {
         width: '100%',
         backgroundColor: '#023534',
         borderRadius: '12px',
-        padding: '16px',
+        padding: '12px',
         border: `2px solid ${isSelected ? '#023534' : '#fffbeb'}`,
         transition: 'all 0.3s',
         cursor: 'pointer',
         boxShadow: '16px 16px 16px rgba(0, 0, 0, 0.1)',
         height: '100%',
-        minHeight: isMobile ? '320px' : '380px'
+        minHeight: isMobile ? '240px' : '280px'
     }), [isMobile]);
 
     const recommendedHeaderRowStyle = useMemo((): CSSProperties => ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: isMobile ? '12px' : '16px'
+        marginBottom: isMobile ? '8px' : '12px'
     }), [isMobile]);
 
     const recommendedTitleStyle = useMemo((): CSSProperties => ({
@@ -784,7 +857,7 @@ const MainPage = () => {
 
     const clothingImageWrapperStyle = useMemo((): CSSProperties => ({
         width: '100%',
-        height: isMobile ? '160px' : '180px',
+        height: isMobile ? '120px' : '140px',
         borderRadius: '8px',
         overflow: 'hidden',
         border: '2px solid #fffbeb',
@@ -822,8 +895,8 @@ const MainPage = () => {
     const recommendedImageRowStyle = useMemo((): CSSProperties => ({
         display: 'flex',
         flexDirection: isMobile ? 'column' : 'row',
-        gap: isMobile ? '10px' : '12px',
-        marginBottom: isMobile ? '12px' : '16px'
+        gap: isMobile ? '8px' : '10px',
+        marginBottom: isMobile ? '8px' : '10px'
     }), [isMobile]);
 
     const clothingImageStyle = useMemo((): CSSProperties => ({
@@ -944,8 +1017,8 @@ const MainPage = () => {
         boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
         zIndex: 20,
         flexShrink: 0,
-        marginTop: isMobile ? '40px' : 0,
-        marginBottom: isMobile ? '40px' : 0
+        marginTop: isMobile ? '20px' : 0,
+        marginBottom: isMobile ? '20px' : 0
     }), [isMobile]);
 
     const mannequinButtonRowStyle = useMemo((): CSSProperties => ({
@@ -1009,18 +1082,18 @@ const MainPage = () => {
 
     const infoSectionWrapperStyle = useMemo((): CSSProperties => ({
         marginTop: '2px',
-        padding: isMobile ? '16px' : '20px',
+        padding: isMobile ? '8px' : '10px',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: '16px'
+        gap: '8px'
     }), [isMobile]);
 
     const aiBannerWrapperStyle = useMemo((): CSSProperties => ({
         width: '100%',
         display: 'flex',
         justifyContent: 'start',
-        marginTop: isMobile ? '32px' : '60px',
+        marginTop: isMobile ? '16px' : '30px',
     }), [isMobile]);
 
     const aiBannerClass = useMemo((): string => (
@@ -1072,7 +1145,7 @@ const MainPage = () => {
         alignItems: isMobile ? 'center' : 'flex-start',
         width: '100%',
         maxWidth: '1200px',
-        marginTop: isMobile ? '0px' : '150px'
+        marginTop: isMobile ? '0px' : '80px'
     }), [isMobile]);
 
     const fittingEmptyWrapperStyle = useMemo((): CSSProperties => ({
@@ -1509,6 +1582,175 @@ const MainPage = () => {
                 </div>
             )}
 
+            {/* === 삭제 확인 모달 === */}
+            {showDeleteModal && setToDelete && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                        zIndex: 1000,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: isMobile ? '16px' : '0'
+                    }}
+                    onClick={deleteLoading ? undefined : cancelDelete}
+                >
+                    <div
+                        style={{
+                            backgroundColor: 'white',
+                            borderRadius: isMobile ? '12px' : '16px',
+                            padding: isMobile ? '20px' : '24px',
+                            maxWidth: isMobile ? '320px' : '400px',
+                            width: '100%',
+                            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+                            textAlign: 'center'
+                        }}
+                        onClick={e => e.stopPropagation()}
+                    >
+                        {deleteMessage ? (
+                            // 삭제 결과 메시지
+                            <>
+                                <div style={{
+                                    marginBottom: isMobile ? '16px' : '20px'
+                                }}>
+                                    <div style={{
+                                        fontSize: isMobile ? '40px' : '48px',
+                                        marginBottom: '8px'
+                                    }}>
+                                        {deleteMessage.type === 'success' ? '✅' : '❌'}
+                                    </div>
+                                    <h3 style={{
+                                        fontSize: isMobile ? '16px' : '18px',
+                                        fontWeight: 'bold',
+                                        margin: 0,
+                                        color: deleteMessage.type === 'success' ? '#059669' : '#dc2626'
+                                    }}>
+                                        {deleteMessage.type === 'success' ? '삭제 완료' : '삭제 실패'}
+                                    </h3>
+                                </div>
+                                <p style={{
+                                    fontSize: isMobile ? '14px' : '15px',
+                                    color: '#374151',
+                                    margin: '0 0 20px 0',
+                                    lineHeight: 1.5
+                                }}>
+                                    {deleteMessage.text}
+                                </p>
+                                <button
+                                    onClick={cancelDelete}
+                                    style={{
+                                        backgroundColor: '#10b981',
+                                        color: 'white',
+                                        border: 'none',
+                                        borderRadius: '8px',
+                                        padding: isMobile ? '10px 20px' : '12px 24px',
+                                        fontSize: isMobile ? '14px' : '15px',
+                                        fontWeight: '600',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s'
+                                    }}
+                                    onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#059669'}
+                                    onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = '#10b981'}
+                                >
+                                    확인
+                                </button>
+                            </>
+                        ) : (
+                            // 삭제 확인
+                            <>
+                                <div style={{
+                                    marginBottom: isMobile ? '16px' : '20px'
+                                }}>
+                                    <div style={{
+                                        fontSize: isMobile ? '40px' : '48px',
+                                        marginBottom: '8px'
+                                    }}>
+                                        🗑️
+                                    </div>
+                                    <h3 style={{
+                                        fontSize: isMobile ? '16px' : '18px',
+                                        fontWeight: 'bold',
+                                        margin: 0,
+                                        color: '#1f2937'
+                                    }}>
+                                        세트 삭제
+                                    </h3>
+                                </div>
+                                <p style={{
+                                    fontSize: isMobile ? '14px' : '15px',
+                                    color: '#374151',
+                                    margin: '0 0 20px 0',
+                                    lineHeight: 1.5
+                                }}>
+                                    <strong>'{setToDelete.setName}'</strong> 세트를 삭제하시겠습니까?
+                                    <br /><br />
+                                    세트에 포함된 모든 아이템이 삭제되며,<br />
+                                    삭제된 아이템은 복구할 수 없습니다.
+                                </p>
+                                <div style={{
+                                    display: 'flex',
+                                    gap: isMobile ? '8px' : '12px',
+                                    justifyContent: 'center'
+                                }}>
+                                    <button
+                                        onClick={cancelDelete}
+                                        disabled={deleteLoading}
+                                        style={{
+                                            backgroundColor: '#6b7280',
+                                            color: 'white',
+                                            border: 'none',
+                                            borderRadius: '8px',
+                                            padding: isMobile ? '10px 16px' : '12px 20px',
+                                            fontSize: isMobile ? '14px' : '15px',
+                                            fontWeight: '600',
+                                            cursor: deleteLoading ? 'not-allowed' : 'pointer',
+                                            opacity: deleteLoading ? 0.5 : 1,
+                                            transition: 'all 0.2s'
+                                        }}
+                                        onMouseOver={(e) => !deleteLoading && ((e.target as HTMLElement).style.backgroundColor = '#4b5563')}
+                                        onMouseOut={(e) => !deleteLoading && ((e.target as HTMLElement).style.backgroundColor = '#6b7280')}
+                                    >
+                                        취소
+                                    </button>
+                                    <button
+                                        onClick={confirmDeleteClosetSet}
+                                        disabled={deleteLoading}
+                                        style={{
+                                            backgroundColor: deleteLoading ? '#9ca3af' : '#dc2626',
+                                            color: 'white',
+                                            border: 'none',
+                                            borderRadius: '8px',
+                                            padding: isMobile ? '10px 16px' : '12px 20px',
+                                            fontSize: isMobile ? '14px' : '15px',
+                                            fontWeight: '600',
+                                            cursor: deleteLoading ? 'not-allowed' : 'pointer',
+                                            opacity: deleteLoading ? 0.7 : 1,
+                                            transition: 'all 0.2s'
+                                        }}
+                                        onMouseOver={(e) => !deleteLoading && ((e.target as HTMLElement).style.backgroundColor = '#b91c1c')}
+                                        onMouseOut={(e) => !deleteLoading && ((e.target as HTMLElement).style.backgroundColor = '#dc2626')}
+                                    >
+                                        {deleteLoading ? (
+                                            <>
+                                                <span style={{ marginRight: '6px' }}>⏳</span>
+                                                삭제중...
+                                            </>
+                                        ) : (
+                                            '삭제'
+                                        )}
+                                    </button>
+                                </div>
+                            </>
+                        )}
+                    </div>
+                </div>
+            )}
+
             {/* === 메인 콘텐츠 === */}
             <main style={mainContentStyle}>
 
@@ -1572,13 +1814,13 @@ const MainPage = () => {
                                                 width:isMobile ? '100%' : '368px',
                                                 backgroundColor: '#023534',
                                                 borderRadius: '12px',
-                                                padding: '16px',
+                                                padding: '12px',
                                                 border: '2px dashed #fffbeb',
                                                 transition: 'all 0.3s',
                                                 cursor: 'pointer',
                                                 boxShadow: '16px 16px 16px rgba(0, 0, 0, 0.1)',
                                                 height: '100%',
-                                                minHeight:isMobile ? '240px' : '380px',
+                                                minHeight:isMobile ? '240px' : '280px',
                                                 display: 'flex',
                                                 flexDirection: 'column',
                                                 alignItems: 'center',
@@ -1626,7 +1868,42 @@ const MainPage = () => {
                                         {/* 스타일 제목 */}
                                         <div style={recommendedHeaderRowStyle}>
                                             <h4 style={recommendedTitleStyle}>{set.setName}</h4>
-                                            <span style={recommendedTagStyle}>{set.style}</span>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                <span style={recommendedTagStyle}>{set.style}</span>
+                                                {/* 세트 삭제 버튼 */}
+                                                <button
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        openDeleteModal(set);
+                                                    }}
+                                                    style={{
+                                                        width: '24px',
+                                                        height: '24px',
+                                                        backgroundColor: 'rgba(220, 38, 38, 0.9)',
+                                                        color: 'white',
+                                                        border: 'none',
+                                                        borderRadius: '50%',
+                                                        cursor: 'pointer',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        fontSize: '12px',
+                                                        fontWeight: 'bold',
+                                                        transition: 'all 0.2s'
+                                                    }}
+                                                    onMouseOver={(e) => {
+                                                        (e.target as HTMLElement).style.backgroundColor = 'rgba(185, 28, 28, 0.9)';
+                                                        (e.target as HTMLElement).style.transform = 'scale(1.1)';
+                                                    }}
+                                                    onMouseOut={(e) => {
+                                                        (e.target as HTMLElement).style.backgroundColor = 'rgba(220, 38, 38, 0.9)';
+                                                        (e.target as HTMLElement).style.transform = 'scale(1)';
+                                                    }}
+                                                    title={`${set.setName} 세트 삭제`}
+                                                >
+                                                    ✕
+                                                </button>
+                                            </div>
                                         </div>
 
                                         {/* 상의/하의 이미지 - 좌우 배치 */}
@@ -1640,14 +1917,8 @@ const MainPage = () => {
                                                 }}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
-                                                    // 상의 아이템의 입어본 사진을 피팅룸에 표시
-                                                    const topImageSet = {
-                                                        ...set,
-                                                        id: `top_${set.id}`,
-                                                        setName: `${set.top.name} (상의)`,
-                                                        fittedImageUrl: set.fittedImageUrl
-                                                    };
-                                                    setSelectedSets([topImageSet]);
+                                                    // 세트의 입어본 사진을 피팅룸에 표시
+                                                    setSelectedSets([set]);
                                                 }}
                                             >
                                                 <div style={clothingImageWrapperStyle}>
@@ -1693,14 +1964,8 @@ const MainPage = () => {
                                                 }}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
-                                                    // 하의 아이템의 입어본 사진을 피팅룸에 표시
-                                                    const bottomImageSet = {
-                                                        ...set,
-                                                        id: `bottom_${set.id}`,
-                                                        setName: `${set.bottom.name} (하의)`,
-                                                        fittedImageUrl: set.fittedImageUrl
-                                                    };
-                                                    setSelectedSets([bottomImageSet]);
+                                                    // 세트의 입어본 사진을 피팅룸에 표시
+                                                    setSelectedSets([set]);
                                                 }}
                                             >
                                                 <div style={clothingBottomImageWrapperStyle}>
