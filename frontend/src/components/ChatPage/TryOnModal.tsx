@@ -37,6 +37,49 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
     return parts[0] || item;
   };
 
+  // 입어본 사진 전용 압축 함수
+  const compressTryOnImage = async (imageUrl: string): Promise<Blob> => {
+    const response = await fetch(imageUrl);
+    const blob = await response.blob();
+
+    // 이미 작은 파일이면 그대로 반환
+    if (blob.size < 1024 * 1024) { // 1MB 미만
+      return blob;
+    }
+
+    return new Promise((resolve) => {
+      const img = new Image();
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+
+      img.onload = () => {
+        // 입어본 사진은 최대 600x800으로 제한 (세로가 긴 비율 고려)
+        const maxWidth = 600;
+        const maxHeight = 800;
+        let { width, height } = img;
+
+        const widthRatio = maxWidth / width;
+        const heightRatio = maxHeight / height;
+        const ratio = Math.min(widthRatio, heightRatio, 1); // 1을 넘지 않도록
+
+        width *= ratio;
+        height *= ratio;
+
+        canvas.width = width;
+        canvas.height = height;
+
+        ctx?.drawImage(img, 0, 0, width, height);
+
+        // 압축 품질 0.7로 설정 (입어본 사진은 품질이 중요)
+        canvas.toBlob((compressedBlob) => {
+          resolve(compressedBlob!);
+        }, 'image/jpeg', 0.7);
+      };
+
+      img.src = URL.createObjectURL(blob);
+    });
+  };
+
   const handleAddToClosetWithTryOn = async () => {
     if (!recommendation) {
       return;
@@ -53,12 +96,13 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
       let uploadedTryOnImageUrl = tryOnImageUrl; // 캐시된 이미지 URL 직접 사용
 
       if (tryOnImageUrl) {
-        // 필요시 S3 업로드를 시도하지만, 실패해도 캐시된 URL 사용
+        // 입어본 사진 압축 후 S3 업로드
         try {
-          const response = await fetch(tryOnImageUrl);
-          const blob = await response.blob();
+          const compressedBlob = await compressTryOnImage(tryOnImageUrl);
           const formData = new FormData();
-          formData.append('image', blob, `try_on_${Date.now()}.jpg`);
+          // 파일명을 더 간단하게 생성 (길이 문제 해결)
+          const shortFileName = `try_${Date.now().toString().slice(-8)}.jpg`;
+          formData.append('image', compressedBlob, shortFileName);
 
           const uploadResponse = await api.post('/api/closets/items/temp/image', formData, {
             headers: {
@@ -95,8 +139,8 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
 
             let finalBlob;
 
-            // Base64 크기가 100KB 이상이면 압축
-            if (base64Data.length > 100000) {
+            // Base64 크기가 50KB 이상이면 압축 (더 적극적인 압축)
+            if (base64Data.length > 50000) {
 
               // Canvas를 사용하여 이미지 압축
               const img = new Image();
@@ -105,8 +149,8 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
 
               const compressedBlob = await new Promise<Blob>((resolve) => {
                 img.onload = () => {
-                  // 최대 크기 제한 (500x500)
-                  const maxSize = 500;
+                  // 최대 크기 제한 (400x400으로 더 작게)
+                  const maxSize = 400;
                   let { width, height } = img;
 
                   if (width > maxSize || height > maxSize) {
@@ -120,10 +164,10 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
 
                   ctx?.drawImage(img, 0, 0, width, height);
 
-                  // 압축 품질 0.6으로 설정
+                  // 압축 품질 0.5로 더 강하게 압축
                   canvas.toBlob((blob) => {
                     resolve(blob!);
-                  }, 'image/jpeg', 0.6);
+                  }, 'image/jpeg', 0.5);
                 };
                 img.src = `data:image/jpeg;base64,${base64Data}`;
               });
@@ -143,8 +187,10 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
             const blob = finalBlob;
 
             const formData = new FormData();
-            // 고유한 파일명 생성 (카테고리와 타임스탬프 포함)
-            const fileName = `ai_${item.category}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}.jpg`;
+            // 더 간단한 파일명 생성 (길이 문제 해결)
+            const shortTimestamp = Date.now().toString().slice(-8);
+            const shortRandom = Math.random().toString(36).substr(2, 4);
+            const fileName = `ai_${shortTimestamp}_${shortRandom}.jpg`;
             formData.append('image', blob, fileName);
 
 
