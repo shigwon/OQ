@@ -1255,7 +1255,6 @@ const MainPage = () => {
             <Header 
                 onMenuToggle={() => setIsMenuOpen(!isMenuOpen)}
                 isMenuOpen={isMenuOpen}
-                showLoginButton={!isLoggedIn}
             />
 
             {/* === 사이드 메뉴 === */}
