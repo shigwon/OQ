@@ -997,9 +997,8 @@ class ClothingRecommendationAgent:
         
         try:
             response = self.client.chat.completions.create(
-                model="gpt-5-mini",
+                model="gpt-4o-mini",
                 messages=[
-                    {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
                     {"role": "user", "content": prompt}
                 ],
                 temperature=0.4,
@@ -1521,9 +1520,8 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         
         try:
             response = self.client.chat.completions.create(
-                model="gpt-5-mini",
+                model="gpt-4o-mini",
                 messages=[
-                    {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
                     {"role": "user", "content": prompt}
                 ],
                 temperature=0.4,
@@ -1770,9 +1768,8 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
         
         try:
             response = self.client.chat.completions.create(
-                model="gpt-5-mini",
+                model="gpt-4o-mini",
                 messages=[
-                    {"role": "system", "content": "당신은 JSON 형식으로만 응답하는 AI입니다. 반드시 올바른 JSON 형식으로 응답하세요."},
                     {"role": "user", "content": prompt}
                 ],
                 temperature=0.4,
@@ -2663,9 +2660,8 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                 send_stream("GPT-4 모델이 개인 맞춤 추천을 생성하고 있습니다...")
 
             response = self.client.chat.completions.create(
-                model="gpt-5-mini",
+                model="gpt-4o-mini",
                 messages=[
-                    {"role": "system", "content": "당신은 친근하고 따뜻한 패션 스타일리스트입니다. 고객과 친구처럼 편안하게 대화하며, 자연스럽고 친근한 톤으로 옷 추천을 해주세요. 딱딱한 표현보다는 '~할 수 있어요', '~해주세요', '~드릴게요' 같은 부드러운 말투를 사용하세요. JSON 형식으로 응답하되, 설명은 친근하게 작성해주세요."},
                     {"role": "user", "content": prompt}
                 ],
                 temperature=0.4,
@@ -2699,40 +2695,8 @@ TPO에 맞는 완벽한 코디부터 개인 취향 맞춤 스타일까지
                 send_stream("AI 모델 응답 처리 중 오류 발생")
                 send_stream("기본 추천으로 대체 생성 중...")
 
-            # 기본 추천 생성시에도 체형 팁 포함
-            body_tips = self._get_body_style_tips(state.get("body_info", {}))
-            state["recommendations"] = [
-                {
-                    "title": "기본 캐주얼 룩",
-                    "description": "편안하고 무난한 일상 코디",
-                    "items": [
-                        {"category": "상의", "item": "흰색 티셔츠", "color": "화이트", "material": "면"},
-                        {"category": "하의", "item": "청바지", "color": "네이비", "material": "데님"}
-                    ],
-                    "styling_tips": f"심플하고 깔끔한 매치. {body_tips}",
-                    "tpo_reason": "기본적인 캐주얼 상황에 적합"
-                },
-                {
-                    "title": "깔끔한 비즈니스 캐주얼",
-                    "description": "정돈된 느낌의 세미 포멀 코디",
-                    "items": [
-                        {"category": "상의", "item": "화이트 셔츠", "color": "화이트", "material": "면"},
-                        {"category": "하의", "item": "네이비 슬랙스", "color": "네이비", "material": "폴리에스터"}
-                    ],
-                    "styling_tips": f"깔끔하고 세련된 스타일. {body_tips}",
-                    "tpo_reason": "다양한 상황에서 무난하게 착용 가능"
-                },
-                {
-                    "title": "모던 스마트 룩",
-                    "description": "세련되고 현대적인 느낌의 코디",
-                    "items": [
-                        {"category": "상의", "item": "블랙 니트", "color": "블랙", "material": "울"},
-                        {"category": "하의", "item": "그레이 치노", "color": "그레이", "material": "면"}
-                    ],
-                    "styling_tips": f"트렌디하면서도 편안한 매치. {body_tips}",
-                    "tpo_reason": "모던하고 스타일리시한 느낌"
-                }
-            ]
+            # AI 모델 응답 실패 시 빈 추천 리스트 반환
+            state["recommendations"] = []
         
         return state
     
