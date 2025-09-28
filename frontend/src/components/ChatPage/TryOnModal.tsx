@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import result from '../../assets/samples/result.png';
 import useUserStore from '../../stores/authStore';
 import api from '../../utils/api';
@@ -29,6 +29,8 @@ interface TryOnModalProps {
 
 const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToCloset, tryOnImageUrl, recommendation }) => {
   const user = useUserStore((state) => state.user);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isCompleted, setIsCompleted] = useState(false);
 
   const getClothingName = (item: string) => {
     const parts = item.split(' ');
@@ -37,9 +39,14 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
 
   const handleAddToClosetWithTryOn = async () => {
     if (!recommendation) {
-      alert('추천 정보를 찾을 수 없습니다.');
       return;
     }
+
+    if (isSaving) {
+      return; // 이미 저장 중이면 중복 실행 방지
+    }
+
+    setIsSaving(true); // 저장 시작
 
     try {
       // 입어본 사진 URL 직접 사용 (S3 업로드 대신 캐시된 URL 사용)
@@ -208,20 +215,23 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
       const failedSaves = results.filter(result => result.status === 'rejected').length;
 
       if (successfulSaves > 0) {
-        if (failedSaves > 0) {
-          alert(`${setName} 중 ${successfulSaves}개 아이템이 성공적으로 저장되었습니다. (${failedSaves}개 실패)`);
-        } else {
-          alert(`${setName}이 입어본 사진과 함께 내 옷장에 저장되었습니다!`);
-        }
+        // 성공적으로 저장됨
+        setIsSaving(false);
+        setIsCompleted(true);
+
+        // 1.5초 후 모달 닫기
+        setTimeout(() => {
+          onClose();
+        }, 1500);
       } else {
-        alert('옷장 저장에 실패했습니다. 다시 시도해주세요.');
+        // 저장 실패
+        setIsSaving(false); // 저장 실패 시 로딩 해제
         return;
       }
 
-      onClose();
-
     } catch (error: any) {
-      alert('옷장 저장에 실패했습니다. 다시 시도해주세요.');
+      // 에러 발생
+      setIsSaving(false);
     }
   };
   return (
@@ -252,7 +262,7 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
           pointerEvents: "all",
           cursor: "default",
         }}
-        onClick={onClose}
+        onClick={isSaving || isCompleted ? undefined : onClose}
       >
       {/* 내부 컨테이너 */}
       <div
@@ -270,16 +280,18 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
       >
         {/* 닫기 버튼 */}
         <button
-          onClick={onClose}
+          onClick={isSaving || isCompleted ? undefined : onClose}
+          disabled={isSaving || isCompleted}
           style={{
             position: "absolute",
             top: "10px",
             right: "10px",
             background: "transparent",
             border: "none",
-            cursor: "pointer",
+            cursor: (isSaving || isCompleted) ? "not-allowed" : "pointer",
             fontSize: "20px",
-            color: "#6b7280",
+            color: (isSaving || isCompleted) ? "#d1d5db" : "#6b7280",
+            opacity: (isSaving || isCompleted) ? 0.5 : 1,
           }}
         >
           ✕
@@ -307,18 +319,36 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
         <div style={{ marginTop: "16px" }}>
           <button
             onClick={recommendation && tryOnImageUrl ? handleAddToClosetWithTryOn : onAddToCloset}
+            disabled={isSaving || isCompleted}
             style={{
               display: "inline-block",
               padding: "10px 16px",
-              backgroundColor: "#10b981", // 초록색
+              backgroundColor: isCompleted ? "#059669" : isSaving ? "#9ca3af" : "#10b981", // 완료: 진한 초록, 로딩: 회색, 기본: 초록
               color: "white",
               borderRadius: "8px",
               border: "none",
               fontWeight: "500",
-              cursor: "pointer",
+              cursor: (isSaving || isCompleted) ? "not-allowed" : "pointer",
+              opacity: isSaving ? 0.7 : 1,
+              transition: "all 0.3s ease",
+              transform: isCompleted ? "scale(1.02)" : "scale(1)",
             }}
           >
-            👔 {recommendation && tryOnImageUrl ? '입어본 사진과 함께 옷장에 저장' : '내 옷장'}
+            {isCompleted ? (
+              <>
+                <span style={{ marginRight: "8px" }}>✅</span>
+                저장완료!
+              </>
+            ) : isSaving ? (
+              <>
+                <span style={{ marginRight: "8px" }}>⏳</span>
+                저장중...
+              </>
+            ) : (
+              <>
+                👔 {recommendation && tryOnImageUrl ? '입어본 사진과 함께 옷장에 저장' : '내 옷장'}
+              </>
+            )}
           </button>
         </div>
       </div>
