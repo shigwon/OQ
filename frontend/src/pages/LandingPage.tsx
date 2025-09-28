@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useLayoutEffect, useMemo } from "re
 import { useNavigate } from 'react-router-dom';
 import { useInView } from 'react-intersection-observer';
 import Header from '../components/layout/Header';
+import useAuthStore from '../stores/authStore';
+import per1 from '../assets/samples/per1.png';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import {
   motion as motionNew,
@@ -14,11 +16,10 @@ import {
 } from 'motion/react';
 import chatgptImage202599104155 from '../assets/source/ChatGPT Image 2025년 9월 9일 오전 10_41_55.png';
 import hero1 from '../assets/source/hero_2.jpg';
-import image2 from '../assets/source/Image2.png';
-import image3 from '../assets/source/Image3.png';
-import image4 from '../assets/source/Image4.png';
-import image from '../assets/source/Image2.png';
-import image5 from '../assets/source/Image5.png';
+import 옷 from '../assets/source/옷.png';
+import 인공지능 from '../assets/source/인공지능.png';
+import 추천 from '../assets/source/추천.png';
+
 import rectangle2 from '../assets/source/Rectangle.png';
 import rectangle from '../assets/source/Rectangle.png';
 import 고민 from '../assets/source/고민.png';
@@ -198,6 +199,7 @@ const ScrollVelocity: React.FC<ScrollVelocityProps> = ({
 
 export const LandingPage = () => {
   const navigate = useNavigate();
+  const { user, logout } = useAuthStore();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
 
@@ -394,14 +396,300 @@ export const LandingPage = () => {
     [isMobile]
   );
 
+  const handleLogOut = async () => {
+    try {
+      logout();
+      navigate("/login");
+    } catch (err) {
+      console.error("로그아웃 에러:", err);
+    }
+  };
+
+  const handleOpenStyleSelector = () => {
+    navigate('/main');
+  };
+
+  const handleAdminPage = () => {
+    navigate('/admin');
+  };
+
     return (
     <div className="flex flex-col min-h-screen items-center relative overflow-hidden" style={{ backgroundColor: '#023534' }}>
       {/* Header Component */}
       <Header 
         onMenuToggle={() => setIsMenuOpen(!isMenuOpen)}
         isMenuOpen={isMenuOpen}
-        showLoginButton={true}
       />
+
+      {/* === 사이드 메뉴 === */}
+      {isMenuOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            zIndex: 50
+          }}
+          onClick={() => setIsMenuOpen(false)}
+        >
+          <div
+            style={{
+              position: 'absolute',
+              right: 0,
+              top: 0,
+              height: '100%',
+              width: '300px',
+              backgroundColor: 'white',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
+            }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div style={{ padding: '24px' }}>
+              {/* 메뉴 헤더 */}
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: '24px'
+              }}>
+                <h2 style={{
+                  fontSize: '18px',
+                  fontWeight: 'bold',
+                  margin: 0,
+                  color: '#111827',
+                  fontFamily: 'YeogiOttaeJalnanGothic, sans-serif'
+                }}>메뉴</h2>
+                <button
+                  onClick={() => setIsMenuOpen(false)}
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    backgroundColor: '#f3f4f6',
+                    border: 'none',
+                    borderRadius: '8px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    color: '#374151',
+                    fontSize: '16px'
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* 프로필 정보 */}
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                marginBottom: '24px',
+                padding: '16px',
+                backgroundColor: '#f9fafb',
+                borderRadius: '12px'
+              }}>
+                <img
+                  src={user?.modelImg || per1}
+                  alt="프로필"
+                  style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '50%',
+                    objectFit: 'cover'
+                  }}
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = per1;
+                  }}
+                />
+                <div>
+                  <p style={{
+                    fontWeight: '600',
+                    margin: 0,
+                    fontSize: '14px',
+                    color: '#111827'
+                  }}>{user?.nickName || '사용자'}</p>
+                  <p style={{
+                    fontSize: '12px',
+                    color: '#6b7280',
+                    margin: 0
+                  }}>{user?.email || ''}</p>
+                </div>
+              </div>
+
+              {/* 메뉴 아이템들 */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <button
+                  onClick={() => { navigate('/me'); setIsMenuOpen(false); }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '12px',
+                    border: 'none',
+                    borderRadius: '8px',
+                    backgroundColor: 'transparent',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    fontSize: '14px',
+                    color: '#374151',
+                    fontFamily: 'Inter-Medium, sans-serif'
+                  }}
+                  onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
+                  onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
+                >
+                  👤 내 프로필
+                </button>
+
+                <button
+                  onClick={() => { navigate('/main'); setIsMenuOpen(false); }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '12px',
+                    border: 'none',
+                    borderRadius: '8px',
+                    backgroundColor: 'transparent',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    fontSize: '14px',
+                    color: '#374151',
+                    fontFamily: 'Inter-Medium, sans-serif'
+                  }}
+                  onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
+                  onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
+                >
+                  🏠 메인 페이지
+                </button>
+
+                <button
+                  onClick={() => { handleOpenStyleSelector(); setIsMenuOpen(false); }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '12px',
+                    border: 'none',
+                    borderRadius: '8px',
+                    backgroundColor: 'transparent',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    fontSize: '14px',
+                    color: '#374151',
+                    fontFamily: 'Inter-Medium, sans-serif'
+                  }}
+                  onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
+                  onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
+                >
+                  🎨 스타일 설정
+                </button>
+
+                <button
+                  onClick={() => { navigate('/chat'); setIsMenuOpen(false); }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '12px',
+                    border: 'none',
+                    borderRadius: '8px',
+                    backgroundColor: 'transparent',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    fontSize: '14px',
+                    color: '#374151',
+                    fontFamily: 'Inter-Medium, sans-serif'
+                  }}
+                  onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
+                  onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
+                >
+                  🤖 AI 스타일 추천
+                </button>
+
+                <button
+                  onClick={() => { navigate('/community'); setIsMenuOpen(false); }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '12px',
+                    border: 'none',
+                    borderRadius: '8px',
+                    backgroundColor: 'transparent',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    fontSize: '14px',
+                    color: '#374151',
+                    fontFamily: 'Inter-Medium, sans-serif'
+                  }}
+                  onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#f9fafb'}
+                  onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
+                >
+                  👥 커뮤니티
+                </button>
+
+                {user && user.role === 'admin' && (
+                  <button
+                    onClick={() => { handleAdminPage(); setIsMenuOpen(false); }}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '12px',
+                      border: 'none',
+                      borderRadius: '8px',
+                      backgroundColor: 'transparent',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      fontSize: '14px',
+                      color: '#dc2626'
+                    }}
+                    onMouseOver={(e) => (e.target as HTMLElement).style.backgroundColor = '#fef2f2'}
+                    onMouseOut={(e) => (e.target as HTMLElement).style.backgroundColor = 'transparent'}
+                  >
+                    ⚙️ 관리자 페이지
+                  </button>
+                )}
+              </div>
+
+              {/* 로그아웃 버튼 */}
+              <div style={{
+                marginTop: '32px',
+                paddingTop: '16px',
+                borderTop: '1px solid #e5e7eb'
+              }}>
+                <button
+                  onClick={() => { handleLogOut(); setIsMenuOpen(false); }}
+                  style={{
+                    width: '100%',
+                    backgroundColor: '#1f2937',
+                    color: 'white',
+                    padding: '12px',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontWeight: '500',
+                    cursor: 'pointer',
+                    fontSize: '14px',
+                    fontFamily: 'Helvetica, sans-serif'
+                  }}
+                >
+                  로그아웃
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Noise Effect */}
       <Noise 
@@ -494,7 +782,7 @@ export const LandingPage = () => {
               {/* 사각형 박스 안에 텍스트 */}
               <div className="flex bg-lime-200 rounded-[10px] shadow-lg mx-auto md:mx-0" style={firstInfoBoxStyle}>
                 <p className="text-lg" style={infoParagraphStyle}>
-                  텍스트 프롬프트, 이미지, 혹은 음성으로<br />
+                  텍스트 프롬프트, 이미지로<br />
                     당신이 원하는 스타일을 자유롭게 입력해 주세요.
                 </p>
               </div>
@@ -644,11 +932,11 @@ export const LandingPage = () => {
               >
                 <div className={`flex items-center ${isMobile ? 'gap-3' : 'gap-4'}`}>
                   <img
-                    className={`${isMobile ? 'w-32 h-24' : 'w-40 h-32'} aspect-[1] object-cover transition-transform duration-500 hover:rotate-3
+                    className={`${isMobile ? 'w-32 h-24' : 'w-32 h-32'} aspect-[1] object-cover transition-transform duration-500 hover:rotate-3
                       ${card1InView ? 'rotate-0' : 'rotate-12'}
                     `}
                     alt="Image"
-                    src={image3}
+                    src={추천}
                   />
 
                   
@@ -680,11 +968,11 @@ export const LandingPage = () => {
               >
                 <div className={`flex items-center ${isMobile ? 'gap-3' : 'gap-6'}`}>
                   <img
-                    className={`${isMobile ? 'w-32 h-24' : 'w-40 h-32'} aspect-[1] object-cover transition-transform duration-500 hover:rotate-3
+                    className={`${isMobile ? 'w-32 h-24' : 'w-32 h-32'} aspect-[1] object-cover transition-transform duration-500 hover:rotate-3
                       ${card2InView ? 'rotate-0' : 'rotate-12'}
                     `}
                     alt="Image"
-                    src={image4}
+                    src={인공지능}
                   />
 
                   
@@ -714,11 +1002,11 @@ export const LandingPage = () => {
               >
                 <div className={`flex items-center ${isMobile ? 'gap-3' : 'gap-6'}`}>
                   <img
-                    className={`${isMobile ? 'w-32 h-24' : 'w-40 h-32'} aspect-[1] object-cover transition-transform duration-500 hover:rotate-3
+                    className={`${isMobile ? 'w-32 h-24' : 'w-32 h-32'} aspect-[1] object-cover transition-transform duration-500 hover:rotate-3
                       ${card3InView ? 'rotate-0' : 'rotate-12'}
                     `}
                     alt="Image"
-                    src={image}
+                    src={옷 }
                   />
 
                   

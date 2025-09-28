@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import useAuthStore from '../../stores/authStore';
 
 interface HeaderProps {
   onMenuToggle: () => void;
@@ -7,11 +8,15 @@ interface HeaderProps {
   showLoginButton?: boolean;
 }
 
-const Header: React.FC<HeaderProps> = ({ onMenuToggle, isMenuOpen, showLoginButton = false }) => {
+const Header: React.FC<HeaderProps> = ({ onMenuToggle, isMenuOpen, showLoginButton }) => {
   const navigate = useNavigate();
+  const { isLoggedIn } = useAuthStore();
   const [isVisible, setIsVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
   const [isMobile, setIsMobile] = useState(false);
+
+  // showLoginButton이 명시적으로 전달되지 않으면 로그인 상태의 반대로 설정
+  const shouldShowLoginButton = showLoginButton !== undefined ? showLoginButton : !isLoggedIn;
 
   useEffect(() => {
     const controlHeader = () => {
@@ -70,8 +75,8 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, isMenuOpen, showLoginButt
   );
 
   const buttonClass = useMemo(
-    () => `header__nav-lnk text-white transition-all duration-300 font-medium tracking-wider border border-white rounded-full hover:bg-white transform hover:scale-105 hover:shadow-lg ${isMobile ? 'px-3 py-1.5 text-sm' : 'px-4 py-2 text-base'} ${!showLoginButton && isMenuOpen ? 'bg-white text-black' : ''}`,
-    [isMobile, isMenuOpen, showLoginButton]
+    () => `header__nav-lnk transition-all duration-300 font-medium tracking-wider border border-white rounded-full hover:bg-white hover:text-black transform hover:scale-105 hover:shadow-lg ${isMobile ? 'px-3 py-1.5 text-sm' : 'px-4 py-2 text-base'} ${!shouldShowLoginButton && isMenuOpen ? 'bg-white text-black' : 'text-white'}`,
+    [isMobile, isMenuOpen, shouldShowLoginButton]
   );
 
   return (
@@ -84,13 +89,13 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, isMenuOpen, showLoginButt
       <div className={containerClasses}>
         {/* Logo */}
         <div className="header__logo-wrap">
-          <a 
-            href="/" 
-            className="header__logo mb-2 flex items-center transform transition-transform duration-300 hover:scale-105" 
+          <button 
+            onClick={() => navigate('/')}
+            className="header__logo mb-2 flex items-center transform transition-transform duration-300 hover:scale-105 bg-transparent border-none cursor-pointer" 
             style={{ fontFamily: 'MapoFlowerIsland' }}
           >
             <span className="text-white text-2xl font-bold drop-shadow-lg">OQ</span>
-          </a>
+          </button>
         </div>
 
         {/* Navigation */}
@@ -99,23 +104,23 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, isMenuOpen, showLoginButt
             {/* Navigation Links */}
             <ul className={navListClasses}>
               <li className="header__nav-item">
-                <a 
-                  href="/main" 
-                  className={`${navLinkClass} hover:text-gray-300`}
+                <button 
+                  onClick={() => navigate('/main')}
+                  className={`${navLinkClass}  hover:text-gray-300 bg-transparent border-none cursor-pointer`}
                   style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
                 >
                   MAIN
-                </a>
+                </button>
               </li>
              
               
               <li className={`header__nav-item ${isMobile ? '' : 'transform translate-y-[-10px]'}`}>
                 <button 
-                  onClick={showLoginButton ? () => navigate('/login') : onMenuToggle}
-                  className={`${buttonClass} ${isMobile ? '' : 'hover:text-black'}`}
+                  onClick={shouldShowLoginButton ? () => navigate('/login') : onMenuToggle}
+                  className={buttonClass}
                   style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
                 >
-                  {showLoginButton ? 'LOGIN' : 'MENU'}
+                  {shouldShowLoginButton ? 'LOGIN' : 'MENU'}
                 </button>
               </li>
             </ul>
