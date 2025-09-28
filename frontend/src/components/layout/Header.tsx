@@ -107,24 +107,8 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, isMenuOpen, showLoginButt
                   MAIN
                 </a>
               </li>
-              <li className="header__nav-item">
-                <a 
-                  href="/services" 
-                  className={`${navLinkClass} hover:text-gray-300`}
-                  style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
-                >
-                  SERVICES
-                </a>
-              </li>
-              <li className="header__nav-item">
-                <a 
-                  href="/about" 
-                  className={`${navLinkClass} hover:text-gray-300`}
-                  style={{ fontFamily: 'YeogiOttaeJalnanGothic' }}
-                >
-                  ABOUT
-                </a>
-              </li>
+             
+              
               <li className={`header__nav-item ${isMobile ? '' : 'transform translate-y-[-10px]'}`}>
                 <button 
                   onClick={showLoginButton ? () => navigate('/login') : onMenuToggle}

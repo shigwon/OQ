@@ -35,35 +35,71 @@ const styles = `
     height: 100vh;
   }
 
+  @keyframes find-id-fade-out {
+    0% {
+      opacity: 1;
+    }
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
   @media (max-width: 768px) {
     .find-id-container {
       flex-direction: column;
-      background-color: #050635;
+      background-color: #023534;
+      min-height: 100vh;
     }
 
     .find-id-form-section {
       width: 100%;
-      order: 2;
-      padding: 40px 20px;
-      height: auto;
-      min-height: calc(100vh - 250px);
+      order: 1;
+      padding: 80px 24px 40px;
+      height: 100vh;
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
     }
 
     .find-id-image-section {
+      display: none;
+    }
+
+    .find-id-image-section.mobile-intro-active {
+      display: block;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
       width: 100%;
-      height: 250px;
-      order: 1;
+      height: 100%;
+      min-height: 100vh;
       margin: 0;
+      background-position: center;
+      background-size: cover;
+      background-repeat: no-repeat;
+      z-index: 999;
+      opacity: 1;
+      pointer-events: none;
+      animation: find-id-fade-out 1.2s forwards;
     }
   }
 `;
 
 // Add styles to document head
 if (typeof document !== 'undefined') {
-  const styleSheet = document.createElement("style");
-  styleSheet.type = "text/css";
-  styleSheet.innerText = styles;
-  document.head.appendChild(styleSheet);
+  const existing = document.getElementById('find-id-responsive-styles');
+  if (!existing) {
+    const styleSheet = document.createElement('style');
+    styleSheet.type = 'text/css';
+    styleSheet.id = 'find-id-responsive-styles';
+    styleSheet.innerText = styles;
+    document.head.appendChild(styleSheet);
+  }
 }
 
 const FindIdPage: React.FC = () => {
@@ -82,6 +118,39 @@ const FindIdPage: React.FC = () => {
   const [isEmailSending, setIsEmailSending] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState(0);
+  const [isMobile, setIsMobile] = useState(false);
+  const [showMobileIntro, setShowMobileIntro] = useState(false);
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (typeof window !== 'undefined') {
+        setIsMobile(window.innerWidth <= 768);
+      }
+    };
+
+    handleResize();
+
+    window.addEventListener('resize', handleResize, { passive: true });
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+
+    if (!isMobile) {
+      setShowMobileIntro(false);
+      return undefined;
+    }
+
+    setShowMobileIntro(true);
+    const timer = window.setTimeout(() => {
+      setShowMobileIntro(false);
+    }, 1200);
+
+    return () => window.clearTimeout(timer);
+  }, [isMobile]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -342,10 +411,10 @@ const FindIdPage: React.FC = () => {
           onClick={() => navigate(-1)}
           style={{
             position: 'absolute',
-            top: '30px',
-            left: '30px',
-            width: '40px',
-            height: '40px',
+            top: isMobile ? '20px' : '30px',
+            left: isMobile ? '20px' : '30px',
+            width: isMobile ? '36px' : '40px',
+            height: isMobile ? '36px' : '40px',
             backgroundColor: 'rgba(255, 255, 255, 0.1)',
             border: '1px solid rgba(255, 255, 255, 0.2)',
             borderRadius: '8px',
@@ -355,7 +424,7 @@ const FindIdPage: React.FC = () => {
             justifyContent: 'center',
             transition: 'all 0.2s',
             color: '#ffffff',
-            fontSize: '20px'
+            fontSize: isMobile ? '18px' : '20px'
           }}
           onMouseOver={(e) => {
             (e.target as HTMLElement).style.backgroundColor = 'rgba(255, 255, 255, 0.2)';
@@ -370,24 +439,36 @@ const FindIdPage: React.FC = () => {
         </button>
 
         {/* 로고 영역 */}
-        <div style={{ textAlign: 'center', marginBottom: '50px' }}>
-          <div style={{
-            width: '280px',
-            height: '100px',
-            margin: '0 auto 35px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: '20px',
-            backdropFilter: 'blur(10px)',
-            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)'
-          }}>
-            <img src={OQ_Logo} alt="OQ Logo" style={{ width: '300px', height: 'auto' }} />
+        <div
+          style={{
+            textAlign: 'center',
+            marginBottom: isMobile ? '36px' : '50px'
+          }}
+        >
+          <div
+            style={{
+              width: isMobile ? '200px' : '280px',
+              height: isMobile ? '80px' : '100px',
+              margin: '0 auto 30px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '28px',
+              backdropFilter: 'blur(10px)',
+              boxShadow: '0 12px 36px rgba(0, 0, 0, 0.2)',
+              backgroundColor: 'rgba(21, 20, 20, 0.1)'
+            }}
+          >
+            <img
+              src={OQ_Logo}
+              alt="OQ Logo"
+              style={{ width: isMobile ? '200px' : '300px', height: 'auto' }}
+            />
           </div>
 
           <p style={{
             color: 'rgba(255, 255, 255, 0.7)',
-            fontSize: '16px',
+            fontSize: isMobile ? '13px' : '16px',
             margin: 0,
             fontWeight: '400',
             letterSpacing: '0.3px'
@@ -396,7 +477,15 @@ const FindIdPage: React.FC = () => {
           </p>
         </div>
 
-        <form style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', maxWidth: '360px' }}>
+        <form
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: isMobile ? '14px' : '20px',
+            width: '100%',
+            maxWidth: isMobile ? '320px' : '360px'
+          }}
+        >
             {/* 이름 입력 */}
             <input
               type="text"

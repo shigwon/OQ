@@ -81,9 +81,10 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
       console.log("프록시를 통한 이미지 다운로드 성공");
       setFile(downloadedFile);
       return downloadedFile;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("프록시 이미지 다운로드 에러:", err);
-      console.error("에러 상세:", err.response?.status, err.response?.data);
+      const error = err as { response?: { status?: number; data?: unknown } };
+      console.error("에러 상세:", error.response?.status, error.response?.data);
 
       // 백업: 직접 fetch 시도 (CORS 허용되는 경우)
       try {
@@ -104,14 +105,17 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
         console.log("직접 다운로드 성공");
         setFile(downloadedFile);
         return downloadedFile;
-      } catch (directErr: any) {
+      } catch (directErr: unknown) {
         console.error("직접 다운로드도 실패:", directErr);
 
         // 더 구체적인 에러 메시지
         let errorMessage = "모델 이미지를 불러올 수 없습니다.";
-        if (err.response?.status === 500) {
+        const error = err as { response?: { status?: number } };
+        const directError = directErr as { name?: string; message?: string };
+        
+        if (error.response?.status === 500) {
           errorMessage += " 백엔드 서버 오류가 발생했습니다.";
-        } else if (directErr.name === 'TypeError' && directErr.message.includes('fetch')) {
+        } else if (directError.name === 'TypeError' && directError.message?.includes('fetch')) {
           errorMessage += " CORS 정책으로 인해 직접 접근이 차단되었습니다.";
         }
 
@@ -428,16 +432,17 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
       // 모달 닫기
       setShowTryOnModal(false);
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('옷장 저장 실패:', error);
-      console.error('에러 상세:', error.response?.status, error.response?.data);
+      const err = error as { response?: { status?: number; data?: unknown } };
+      console.error('에러 상세:', err.response?.status, err.response?.data);
 
       let errorMessage = '옷장 저장에 실패했습니다.';
-      if (error.response?.status === 500) {
+      if (err.response?.status === 500) {
         errorMessage += ' 서버 오류가 발생했습니다.';
-      } else if (error.response?.status === 400) {
+      } else if (err.response?.status === 400) {
         errorMessage += ' 요청 데이터가 올바르지 않습니다.';
-      } else if (error.response?.status === 401) {
+      } else if (err.response?.status === 401) {
         errorMessage += ' 로그인이 필요합니다.';
       }
 
@@ -484,8 +489,8 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
         key={`${recommendation.title}-${index}`}
         className="rounded-[30px] bg-[#023534] px-3 py-4 outline outline-[2px] outline-offset-[-6px] outline-amber-50/60"
       >
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="text-lg font-extrabold text-amber-50 line-clamp-2">
+        <div className="flex items-start justify-between gap-1 ml-1">
+          <h3 className="text-[16px] font-extrabold text-amber-50 line-clamp-2  ">
             {recommendation.title || `추천 ${index + 1}`}
           </h3>
           <button
@@ -497,25 +502,25 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
               }
             }}
             disabled={loading}
-            className="rounded-full bg-[#023534] px-3 py-2 text-sm font-semibold text-white shadow-inner outline outline-[2px] outline-offset-[-2px] outline-amber-50/70 transition 
+            className="rounded-full bg-[#023534] px-3 py-2 text-[12px] font-semibold text-white shadow-inner outline outline-[2px] outline-offset-[-2px] outline-amber-50/70 transition 
             hover:bg-amber-50 hover:text-[#023534] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? '합성중...' : '미리보기'}
           </button>
         </div>
 
-        <div className=" space-y-2 text-yellow-50/90 ">
+        <div className=" ml-2 space-y-2 text-yellow-50/90 ">
           <div
-            className="text-base font-bold leading-relaxed"
+            className="text-[14px] font-bold leading-relaxed"
             dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.description) }}
           />
           <div
-            className="text-sm leading-relaxed text-yellow-50/80"
+            className="text-[12px]  leading-relaxed text-yellow-50/80"
             dangerouslySetInnerHTML={{ __html: processMarkdown(recommendation.styling_tips || '') }}
           />
         </div>
 
-        <div className="mt-4 flex flex-wrap  justify-between">
+        <div className="mt-4 mx-6 flex flex-wrap   justify-between">
           {renderGarmentFrame(topItems[0], '상의')}
           {renderGarmentFrame(bottomItems[0], bottomItems[0]?.category === '스커트' ? '스커트' : '하의')}
         </div>
@@ -543,7 +548,7 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
           </div>
         )}
 
-        <div className="mt-6 space-y-5">
+        <div className="mt-6 space-y-5 ml-2">
           <div>
             <h3 className="text-[20px] font-extrabold text-amber-50">스타일링 팁</h3>
             <p
@@ -565,29 +570,20 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
 
   return (
     <>
-      <style>
-        {`
-          .modal-prevent-default * {
-            cursor: default !important;
-          }
-          .modal-prevent-default button {
-            cursor: pointer !important;
-          }
-          .modal-prevent-default input {
-            cursor: text !important;
-          }
-          .modal-prevent-default ::-webkit-scrollbar {
-            display: none;
-          }
-          .modal-prevent-default {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-          }
-        `}
-      </style>
-      <div className="modal-prevent-default fixed inset-0 z-[99999] flex items-center justify-end bg-black/60 px-2 py-5">
-        <div className="absolute inset-0" onClick={onClose} />
-        <div className={`relative z-10 flex h-full w-full max-w-[520px] flex-col overflow-hidden rounded-[30px] bg-[#023534] text-amber-50 shadow-[0_0_30px_rgba(0,0,0,0.45)]  transition-transform duration-300 ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+      {/* 오버레이 배경 */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 bg-black/60 z-[99998] transition-opacity duration-300"
+          onClick={onClose}
+        />
+      )}
+      
+      {/* 모달 */}
+      <div className={`
+        modal-prevent-default fixed top-0 right-0 h-full z-[99999] transition-all duration-300 ease-in-out
+        ${isOpen ? 'translate-x-0' : 'translate-x-full'}
+      `}>
+        <div className="flex h-full w-full max-w-[520px] flex-col overflow-hidden rounded-l-[30px] bg-[#023534] text-amber-50 shadow-[-10px_0_30px_rgba(0,0,0,0.45)]">
           <header className="bg-teal-900/60 px-3 pb-3 pt-4">
             <div className="flex items-start justify-between">
               <div className="space-y-2">
@@ -630,6 +626,28 @@ const ClothingRecommendationModal: React.FC<ClothingRecommendationModalProps> = 
           </footer>
         </div>
       </div>
+
+      {/* CSS 스타일 */}
+      <style>
+        {`
+          .modal-prevent-default * {
+            cursor: default !important;
+          }
+          .modal-prevent-default button {
+            cursor: pointer !important;
+          }
+          .modal-prevent-default input {
+            cursor: text !important;
+          }
+          .modal-prevent-default ::-webkit-scrollbar {
+            display: none;
+          }
+          .modal-prevent-default {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+          }
+        `}
+      </style>
 
       {showTryOnModal && tryOnUrl && (
         <TryOnModal
