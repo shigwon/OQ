@@ -577,11 +577,14 @@ function ChatPage() {
                   )
                 );
 
-                // AI 답변 완료 후 옷 추천인 경우 자동으로 이미지 가져오기
+                // AI 답변 완료 후 옷 추천인 경우 즉시 이미지 로딩 상태로 설정
                 if (isRecommendation && isClothingRecommendation(finalMessage) && realChatMessageId) {
-                  setTimeout(async () => {
+                  // 즉시 이미지 로딩 상태로 설정
+                  setIsImageLoading(true);
+
+                  // 비동기로 이미지 가져오기
+                  (async () => {
                     try {
-                      setIsImageLoading(true);
                       const response = await api.get(`/api/chat/messages/${realChatMessageId}/recommendations`);
 
                       if (response.data?.recommendations && response.data.recommendations.length > 0) {
@@ -666,7 +669,7 @@ function ChatPage() {
                     } catch (error) {
                       setIsImageLoading(false);
                     }
-                  }, 1000); // 1초 후 백그라운드에서 실행
+                  })(); // 즉시 실행되는 비동기 함수
                 }
 
                 setIsLoading(false);
