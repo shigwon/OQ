@@ -360,8 +360,18 @@ export function cleanupCursorTrail() {
     cursorImage = null;
   }
 
-  // 기본 커서 복원
+  // 기본 커서 복원 - body와 html 모두에 적용
   document.body.style.cursor = 'auto';
+  document.documentElement.style.cursor = 'auto';
+
+  // 모든 요소에서 cursor: none 제거
+  const allElements = document.querySelectorAll('*');
+  allElements.forEach(el => {
+    const element = el as HTMLElement;
+    if (element.style.cursor === 'none') {
+      element.style.cursor = 'auto';
+    }
+  });
 
   const svgs = document.querySelectorAll('svg[data-cursor-trail]');
   svgs.forEach(svg => svg.remove());

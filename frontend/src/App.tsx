@@ -62,10 +62,16 @@ function AppContent() {
       initCursorTrail();
     } else {
       cleanupCursorTrail();
+      // 기본 커서 복원
+      document.body.style.cursor = 'auto';
+      document.documentElement.style.cursor = 'auto';
     }
 
     return () => {
       cleanupCursorTrail();
+      // 기본 커서 복원
+      document.body.style.cursor = 'auto';
+      document.documentElement.style.cursor = 'auto';
     };
   }, [location.pathname]);
 
