@@ -399,14 +399,12 @@ const Signup = () => {
       }
 
       const data = await response.text();
-      console.log('API 응답 (텍스트):', data);
 
       setShowVerificationInput(true);
       setEmailSent(true);
       setTimeRemaining(300); // 5분 = 300초
       setEmailError('');
     } catch (err) {
-      console.error('이메일 발송 오류', err);
       setEmailError((err as Error).message || '이메일 발송에 실패했습니다. 다시 시도해주세요.');
       setShowVerificationInput(false);
       setEmailSent(false);
@@ -438,7 +436,6 @@ const Signup = () => {
         setNicknameError('');
       }
     } catch (err) {
-      console.error('닉네임 중복 검사 오류', err);
       setNicknameError('');
     }
   };
@@ -465,7 +462,6 @@ const Signup = () => {
         setLoginIdError('');
       }
     } catch (err) {
-      console.error('아이디 중복 검사 오류', err);
       setLoginIdError('');
     }
   };
@@ -491,13 +487,11 @@ const Signup = () => {
       }
 
       const data = await response.text();
-      console.log('API 응답 (텍스트):', data);
 
       setIsEmailVerified(true);
       setShowVerificationInput(false);
       setError(null);
     } catch (err) {
-      console.error('인증번호 매칭실패', err);
       setError('인증번호 인증에 실패했습니다. 다시 시도해주세요.');
       setIsEmailVerified(false);
       setShowVerificationInput(true);
@@ -527,11 +521,8 @@ const Signup = () => {
         body: JSON.stringify(userData),
       });
 
-      console.log(userData)
-
       if (!signupResponse.ok) {
         const errorData = await signupResponse.json();
-        console.log(userData)
 
         // 중복 에러 처리
         if (signupResponse.status === 409) {
@@ -579,7 +570,6 @@ const Signup = () => {
       localStorage.setItem('refreshToken', authData.refreshToken);
       localStorage.setItem('user', JSON.stringify(authData.user));
 
-      console.log('회원가입 및 자동 로그인 성공!', authData);
 
       resetUIState();
       setLoginId('');
@@ -601,7 +591,6 @@ const Signup = () => {
       navigate('/survey');
     } catch (err: any) {
         
-      console.error('회원가입 오류:', err);
       setError((err as Error).message || '회원가입 실패. 다시 시도해주세요.');
     } finally {
       setSubmitting(false);

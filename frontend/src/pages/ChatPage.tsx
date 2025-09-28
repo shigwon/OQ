@@ -128,7 +128,6 @@ function ChatPage() {
               setIsWaitingForChat(true); // 메시지가 없으면 대기 상태
             }
           } catch (messageError) {
-            console.error('메시지 로드 실패:', messageError);
             setIsWaitingForChat(true);
           }
         } else {
@@ -136,7 +135,6 @@ function ChatPage() {
           setIsWaitingForChat(true);
         }
       } catch (error) {
-        console.error('채팅 세션 로드 실패:', error);
         setIsWaitingForChat(true);
       }
     };
@@ -176,7 +174,6 @@ function ChatPage() {
         setIsWaitingForChat(true);
       }
     } catch (error) {
-      console.error('채팅 메시지 로드 실패:', error);
       setIsWaitingForChat(true);
     }
   };
@@ -321,10 +318,7 @@ function ChatPage() {
   const handleRecommendationClick = async (message: string, messageId?: string) => {
     try {
       if (messageId && !isNaN(Number(messageId))) {
-        console.log('DB에서 추천 데이터 요청 시작:', messageId);
         const response = await api.get(`/api/chat/messages/${messageId}/recommendations`);
-        console.log('DB에서 받은 추천 데이터:', response.data);
-        console.log('첫 번째 추천 아이템 샘플:', response.data.recommendations[0]?.items?.[0]);
 
         if (response.data?.recommendations && response.data.recommendations.length > 0) {
           const backendRecommendations = response.data.recommendations;
@@ -359,22 +353,17 @@ function ChatPage() {
             };
           });
 
-          console.log('DB에서 변환된 최종 추천 데이터:', finalRecommendations);
-        console.log('첫 번째 변환된 아이템:', finalRecommendations[0]?.items?.[0]);
           setRecommendations(finalRecommendations);
           setIsModalOpen(true);
           return;
         } else {
-          console.warn('DB에서 추천 데이터가 없음');
           alert('추천 데이터가 없습니다.');
           return;
         }
       }
 
-      console.warn('유효하지 않은 메시지 ID:', messageId);
       alert('추천 데이터를 불러올 수 없습니다. 메시지 ID가 유효하지 않습니다.');
     } catch (error) {
-      console.error('DB 추천 데이터 로드 실패:', error);
       alert('추천 데이터를 불러오는 중 오류가 발생했습니다.');
     }
   };
@@ -408,7 +397,6 @@ function ChatPage() {
                   window.dispatchEvent(new Event('newChatCreated'));
                 }
               } catch (error) {
-                console.error('제목 자동 생성 실패:', error);
               }
             }, 2000); // 2초 후 제목 생성 시도 (첫 메시지 전송 후)
           }
@@ -420,7 +408,6 @@ function ChatPage() {
           return;
         }
       } catch (error) {
-        console.error('새 채팅 세션 생성 실패:', error);
         alert('채팅 세션을 생성할 수 없습니다.');
         return;
       }
@@ -561,13 +548,10 @@ function ChatPage() {
                   setTimeout(async () => {
                     try {
                       setIsImageLoading(true);
-                      console.log('AI 답변 완료 후 자동으로 옷 이미지 가져오기 시작:', realChatMessageId);
                       const response = await api.get(`/api/chat/messages/${realChatMessageId}/recommendations`);
 
                       if (response.data?.recommendations && response.data.recommendations.length > 0) {
                         const backendRecommendations = response.data.recommendations;
-                        console.log('백그라운드에서 받은 추천 데이터 구조:', backendRecommendations[0]);
-                        console.log('추천 데이터의 모든 키:', Object.keys(backendRecommendations[0]));
 
                         // 옷 추천 API 호출을 위한 데이터 변환
                         const outfitSets: OutfitSet[] = backendRecommendations.map((rec: any, index: number) => {
@@ -592,10 +576,7 @@ function ChatPage() {
 
                         try {
                           // 실제 옷 이미지 API 호출
-                          console.log('백그라운드에서 옷 이미지 API 호출...');
                           const outfitResponse = await fetchOutfitImages(outfitSets);
-                          console.log('옷 이미지 API 성공:', outfitResponse);
-                          console.log('받은 이미지 데이터 샘플:', outfitResponse['outfit-sets-results'][0]);
 
                           // API 성공 시 백엔드에 이미지 데이터 저장 요청
                           const saveImageRequests = backendRecommendations.map(async (rec: any, index: number) => {
@@ -615,35 +596,19 @@ function ChatPage() {
                                     imageBase64: outfitResult.bottom.image_base64
                                   }
                                 });
-                                console.log(`추천 ${rec.setNumber}의 이미지 DB 저장 완료`);
-                                console.log('저장된 데이터:', {
-                                  topImage: {
-                                    filename: outfitResult.top.filename,
-                                    imageBase64: outfitResult.top.image_base64 ? outfitResult.top.image_base64.substring(0, 50) + '...' : 'undefined'
-                                  },
-                                  bottomImage: {
-                                    filename: outfitResult.bottom.filename,
-                                    imageBase64: outfitResult.bottom.image_base64 ? outfitResult.bottom.image_base64.substring(0, 50) + '...' : 'undefined'
-                                  }
-                                });
                               } catch (saveError) {
-                                console.error(`추천 ${rec.setNumber}의 이미지 DB 저장 실패:`, saveError);
                               }
                             }
                           });
 
                           await Promise.all(saveImageRequests);
-                          console.log('모든 이미지 DB 저장 요청 완료');
 
                         } catch (outfitApiError) {
-                          console.warn('백그라운드 옷 이미지 API 호출 실패:', outfitApiError);
-                          console.warn('API 호출 실패로 인해 실제 이미지가 DB에 저장되지 않았습니다.');
                         } finally {
                           setIsImageLoading(false);
                         }
                       }
                     } catch (error) {
-                      console.error('백그라운드 추천 데이터 로드 실패:', error);
                       setIsImageLoading(false);
                     }
                   }, 1000); // 1초 후 백그라운드에서 실행
@@ -688,13 +653,11 @@ function ChatPage() {
                 return; // while 루프 종료
               }
             } catch (parseError) {
-              console.error('SSE 데이터 파싱 오류:', parseError);
             }
           }
         }
       }
     } catch (error) {
-      console.error('Error sending message:', error);
       // 에러 발생 시 AI 메시지 업데이트
       setMessages(prev =>
         prev.map(msg =>

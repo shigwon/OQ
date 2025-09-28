@@ -29,7 +29,6 @@ const Header: React.FC<HeaderProps> = ({ title = "Fashion", subtitle, onCreatePo
       logout();
       navigate("/login");
     } catch (err) {
-      console.error("로그아웃 실패:", err);
     }
   };
 

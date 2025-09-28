@@ -29,12 +29,9 @@ const UserPage = () => {
       return "/assets/default_user.png"; // fallback 이미지
     }
   };
-  console.log(defaultImg);
-  console.log(user);
   
   useEffect(() => {
     if (!accessToken) {
-      console.log('토큰이 없습니다. 로그인 페이지로 이동합니다.');
       navigate('/login');
       return;
     }
@@ -49,7 +46,6 @@ const UserPage = () => {
       .then((res) => {
         if (!res.ok) {
           if (res.status === 401 || res.status === 403) {
-            console.log('인증 실패. 로그인 페이지로 이동합니다.');
             localStorage.removeItem('accessToken');
             localStorage.removeItem('refreshToken');
             navigate('/login');
@@ -63,7 +59,6 @@ const UserPage = () => {
         if (data) setUser(data);
       })
       .catch((err) => {
-        console.error('사용자 정보 조회 실패:', err);
         if (err.message.includes('401') || err.message.includes('403')) {
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');

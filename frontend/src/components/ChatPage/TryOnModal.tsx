@@ -46,8 +46,6 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
       let uploadedTryOnImageUrl = tryOnImageUrl; // 캐시된 이미지 URL 직접 사용
 
       if (tryOnImageUrl) {
-        console.log('입어본 사진 URL 사용:', uploadedTryOnImageUrl);
-
         // 필요시 S3 업로드를 시도하지만, 실패해도 캐시된 URL 사용
         try {
           const response = await fetch(tryOnImageUrl);
@@ -63,9 +61,7 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
 
           // S3 업로드 성공하면 새 URL 사용
           uploadedTryOnImageUrl = uploadResponse.data;
-          console.log('입어본 사진 S3 업로드 성공:', uploadedTryOnImageUrl);
         } catch (uploadError) {
-          console.warn('입어본 사진 S3 업로드 실패, 캐시된 URL 사용:', uploadError);
           // 업로드 실패해도 캐시된 URL 그대로 사용
         }
       }
@@ -90,14 +86,10 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
             // Base64를 Blob으로 변환 및 압축
             const base64Data = item.imageBase64.replace(/^data:image\/[a-z]+;base64,/, '');
 
-            // 이미지 크기 확인 및 압축
-            console.log(`${item.category} 원본 Base64 길이:`, base64Data.length);
-
             let finalBlob;
 
             // Base64 크기가 100KB 이상이면 압축
             if (base64Data.length > 100000) {
-              console.log(`${item.category} 이미지가 너무 큽니다. 압축을 시도합니다.`);
 
               // Canvas를 사용하여 이미지 압축
               const img = new Image();
@@ -130,7 +122,6 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
               });
 
               finalBlob = compressedBlob;
-              console.log(`${item.category} 압축된 Blob 크기:`, finalBlob.size);
             } else {
               // 압축 불필요, 기존 방식 사용
               const byteCharacters = atob(base64Data);
@@ -149,10 +140,6 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
             const fileName = `ai_${item.category}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}.jpg`;
             formData.append('image', blob, fileName);
 
-            console.log(`${item.category} 이미지 업로드 시도...`);
-            console.log(`${item.category} Base64 길이:`, item.imageBase64?.length);
-            console.log(`${item.category} Blob 크기:`, blob.size);
-            console.log(`${item.category} Blob 타입:`, blob.type);
 
             const uploadResponse = await api.post('/api/closets/items/temp/image', formData, {
               headers: {
@@ -161,12 +148,10 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
             });
 
             itemImageUrl = uploadResponse.data;
-            console.log(`${item.category} 이미지 업로드 성공:`, itemImageUrl);
 
             // 서버 부하 방지를 위해 잠시 대기
             await new Promise(resolve => setTimeout(resolve, 500));
           } catch (uploadError) {
-            console.warn(`${item.category} 이미지 업로드 실패:`, uploadError);
             // 업로드 실패해도 계속 진행 (itemImageUrl은 null로 유지)
           }
         }
@@ -183,11 +168,9 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
           // Base64 크기가 너무 크면 null로 저장 (DB 에러 방지)
           const base64Data = item.imageBase64.replace(/^data:image\/[a-z]+;base64,/, '');
           if (base64Data.length > 200000) { // 200KB 제한
-            console.warn(`${item.category} Base64 데이터가 너무 큽니다 (${base64Data.length}). null로 저장합니다.`);
             finalImageUrl = null;
           } else {
             finalImageUrl = `data:image/jpeg;base64,${item.imageBase64}`;
-            console.log(`${item.category} 이미지 업로드 실패, Base64 Data URL 사용`);
           }
         }
 
@@ -209,20 +192,11 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
           setName: setName // 세트 이름 추가
         };
 
-        // 디버깅용: 전송할 데이터 로그
-        console.log(`=== ${item.category} 옷장 저장 요청 데이터 ===`);
-        console.log('setId:', setId);
-        console.log('setName:', setName);
-        console.log('tryOnImageUrl:', uploadedTryOnImageUrl);
-        console.log('itemImageUrl:', itemImageUrl);
-        console.log('전체 데이터:', JSON.stringify(closetItemData, null, 2));
 
         try {
           const response = await api.post('/api/closets/items', closetItemData);
-          console.log(`${item.category} 옷장 저장 성공:`, response.data);
           return response.data;
         } catch (saveError) {
-          console.error(`${item.category} 옷장 저장 실패:`, saveError);
           throw saveError; // 에러를 다시 던져서 Promise.all에서 감지하도록 함
         }
       });
@@ -247,7 +221,6 @@ const TryOnModal: React.FC<TryOnModalProps> = ({ imageUrl, onClose, onAddToClose
       onClose();
 
     } catch (error: any) {
-      console.error('옷장 저장 실패:', error);
       alert('옷장 저장에 실패했습니다. 다시 시도해주세요.');
     }
   };

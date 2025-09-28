@@ -32,7 +32,6 @@ const SelectModel = () => {
     if (file) {
       setSelectedFile(file);
       setUseModelPhoto(false); // 내 사진 사용 시 모델 사진 사용 해제
-      console.log("선택된 파일:", file.name);
 
       try {
         const formData = new FormData();
@@ -51,10 +50,8 @@ const SelectModel = () => {
           }
         );
 
-        console.log("업로드 성공:", res.data);
         // TODO: res.data.imageUrl 등을 상태에 저장하거나 DB에 반영
       } catch (err: any) {
-        console.error("업로드 실패:", err);
         alert("이미지 업로드에 실패했습니다. 다시 시도해주세요.");
       }
     }
@@ -70,7 +67,6 @@ const SelectModel = () => {
     setUseModelPhoto(true);
     setSelectedFile(null); // 내 사진 해제
     setShowModal(false);
-    console.log("모델 사진 사용:", true);
 
     try {
       const token = localStorage.getItem("accessToken");
@@ -89,10 +85,8 @@ const SelectModel = () => {
         }
       );
 
-      console.log("모델 사용 저장 성공:", res.data);
       // TODO: res.data.status === 'ok' 같은 값으로 상태 업데이트 가능
     } catch (err: any) {
-      console.error("모델 사용 저장 실패:", err);
       alert("모델 사용 설정에 실패했습니다. 다시 시도해주세요.");
     }
   };
@@ -126,7 +120,6 @@ const SelectModel = () => {
   // 모델 사용 취소 핸들러
   const handleCancelModelUse = () => {
     setUseModelPhoto(false);
-    console.log('모델 사진 사용 취소');
     // TODO: 추후 DB 연동 시 useModelPhoto 상태를 서버에 저장
   };
 

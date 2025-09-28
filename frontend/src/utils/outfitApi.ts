@@ -58,10 +58,8 @@ export const fetchOutfitImages = async (outfitSets: OutfitSet[]): Promise<Outfit
     return data;
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
-      console.error('옷 이미지 API 요청 타임아웃 (5분 초과):', error);
       throw new Error('이미지 생성 시간이 너무 오래 걸립니다. 다시 시도해주세요.');
     }
-    console.error('옷 이미지 가져오기 실패:', error);
     throw error;
   }
 };

@@ -19,7 +19,6 @@ const TestPage: React.FC = () => {
       }
       setDecodedImage(imageSrc);
     } catch (err) {
-      console.error("디코딩 실패:", err);
       alert("올바른 Base64 코드가 아닙니다.");
     }
   };

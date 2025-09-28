@@ -273,25 +273,17 @@ function animateIdleGrow() {
 declare const gsap: any;
 
 export function initCursorTrail() {
-  console.log('initCursorTrail called');
-
   // 화면 크기 체크만 (터치스크린 있는 노트북 때문에 터치 체크 제거)
   const isMobile = window.matchMedia('(max-width: 768px)').matches;
 
-  console.log('Is mobile:', isMobile, 'Screen width:', window.innerWidth, 'Touch points:', navigator.maxTouchPoints);
-
   // 모바일이면 커서 효과 비활성화
   if (isMobile) {
-    console.log('Mobile device detected (small screen). Cursor trail disabled.');
     return;
   }
 
   if (typeof gsap === 'undefined') {
-    console.warn('GSAP is not loaded. Cursor trail effect disabled.');
     return;
   }
-
-  console.log('GSAP loaded, initializing cursor trail');
 
   // 여러 경로로 시도
   const possiblePaths = [
@@ -319,8 +311,6 @@ export function initCursorTrail() {
   `;
   document.body.appendChild(cursorImage);
 
-  console.log('Custom cursor image created as DOM element');
-
   window.addEventListener('pointerdown', updatePointer);
   window.addEventListener('pointermove', updatePointer);
 
@@ -333,8 +323,6 @@ export function initCursorTrail() {
   createTrail(TRAIL_COLORS.normal[1], 30, 5);
 
   animateIdleGrow();
-
-  console.log('Cursor trail initialized successfully');
 
   // 화면 크기 변경 감지
   const mediaQuery = window.matchMedia('(max-width: 768px)');
