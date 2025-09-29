@@ -1,0 +1,390 @@
+@import "tailwindcss";
+/* Swiper 스타일 */
+@import 'swiper/css';
+@import 'swiper/css/effect-coverflow';
+@import 'swiper/css/pagination';
+@import 'swiper/css/navigation';
+
+/* Swiper 스타일 */
+@import 'swiper/css';
+@import 'swiper/css/effect-coverflow';
+@import 'swiper/css/pagination';
+@import 'swiper/css/navigation';
+
+@font-face {
+    font-family: 'MapoFlowerIsland';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/MapoFlowerIslandA.woff') format('woff');
+    font-weight: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'TMoneyDungunbaram';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_20-07@1.0/TmoneyRoundWindRegular.woff') format('woff');
+    font-weight: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'TMoneyDungunbaram';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_20-07@1.0/TmoneyRoundWindExtraBold.woff') format('woff');
+    font-weight: 800;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Juache';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_one@1.0/BMJUA.woff') format('woff');
+    font-weight: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Paperozi';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-4Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Paperozi';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-5Medium.woff2') format('woff2');
+    font-weight: 500;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Paperozi';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-6SemiBold.woff2') format('woff2');
+    font-weight: 600;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Paperozi';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-7Bold.woff2') format('woff2');
+    font-weight: 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Paperozi';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-8ExtraBold.woff2') format('woff2');
+    font-weight: 800;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Escoredream';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-2ExtraLight.woff') format('woff');
+    font-weight: 200;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Escoredream';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-3Light.woff') format('woff');
+    font-weight: 300;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Escoredream';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-4Regular.woff') format('woff');
+    font-weight: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Escoredream';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-5Medium.woff') format('woff');
+    font-weight: 500;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'ReperipointOblique';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/LeferiPoint-WhiteObliqueA.woff') format('woff');
+    font-weight: 200;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'ReperipointOblique';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/LeferiPoint-BlackObliqueA.woff') format('woff');
+    font-weight: 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'YleeMemoriesNeverSleep';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2205@1.0/yleeMortalHeartImmortalMemory.woff2') format('woff2');
+    font-weight: normal;
+    font-display: swap;
+}
+
+
+@layer base {
+  :root {
+    --background: 255 255 255;
+    --foreground: 10 10 10;
+    --card: 255 255 255;
+    --card-foreground: 10 10 10;
+    --primary: 239 68 68;
+    --primary-foreground: 255 255 255;
+    --secondary: 245 245 245;
+    --secondary-foreground: 10 10 10;
+    --muted: 245 245 245;
+    --muted-foreground: 115 115 115;
+    --accent: 245 245 245;
+    --accent-foreground: 10 10 10;
+    --destructive: 239 68 68;
+    --destructive-foreground: 255 255 255;
+    --border: 229 229 229;
+    --input: 229 229 229;
+    --ring: 239 68 68;
+  }
+
+  .dark {
+    --background: 10 10 10;
+    --foreground: 255 255 255;
+    --card: 26 26 26;
+    --card-foreground: 255 255 255;
+    --primary: 239 68 68;
+    --primary-foreground: 255 255 255;
+    --secondary: 38 38 38;
+    --secondary-foreground: 255 255 255;
+    --muted: 38 38 38;
+    --muted-foreground: 163 163 163;
+    --accent: 38 38 38;
+    --accent-foreground: 255 255 255;
+    --destructive: 220 38 38;
+    --destructive-foreground: 255 255 255;
+    --border: 42 42 42;
+    --input: 42 42 42;
+    --ring: 239 68 68;
+  }
+
+  * {
+    border-color: hsl(var(--border));
+  }
+
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  /* Input fields should have proper text color */
+  input, textarea, select {
+    color: rgb(17, 24, 39);
+  }
+
+  .dark input, .dark textarea, .dark select {
+    color: rgb(243, 244, 246);
+    background-color: rgb(31, 41, 55);
+  }
+}
+
+html {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-synthesis: none;
+}
+
+/* 데스크톱에서만 커서 숨기기 (비활성화됨) */
+/* @media (min-width: 769px) and (hover: hover) {
+  html {
+    cursor: none;
+  }
+
+  * {
+    cursor: none !important;
+  }
+} */
+
+/* 모바일/터치 디바이스에서는 기본 커서 유지 및 스크롤 허용 */
+@media (max-width: 768px), (hover: none) {
+  html {
+    touch-action: auto;
+    cursor: auto;
+  }
+
+  * {
+    cursor: auto !important;
+  }
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: white;
+}
+
+#root {
+  min-height: 100vh;
+  width: 100%;
+}
+
+/* 커스텀 유틸리티 클래스들 */
+@layer components {
+  /* 모바일 패션앱 스타일 버튼 */
+  .btn-primary {
+    @apply bg-black text-white font-medium py-4 px-8 rounded-2xl transition-all duration-200 active:scale-95 hover:shadow-lg;
+  }
+
+  .btn-secondary {
+    @apply bg-gray-100 text-gray-900 font-medium py-4 px-8 rounded-2xl transition-all duration-200 active:scale-95 hover:bg-gray-200;
+  }
+
+  .btn-outline {
+    @apply border-2 border-gray-900 text-gray-900 font-medium py-4 px-8 rounded-2xl transition-all duration-200 active:scale-95 hover:bg-gray-900 hover:text-white;
+  }
+
+  /* 카드 스타일 */
+  .card {
+    @apply bg-white rounded-3xl p-4 shadow-sm border border-gray-100;
+  }
+
+  .card-hover {
+    @apply bg-white rounded-3xl p-4 shadow-sm border border-gray-100 hover:shadow-lg transition-shadow duration-300 cursor-pointer;
+  }
+
+  /* 입력 필드 스타일 */
+  .input-field {
+    @apply w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent transition-all duration-200;
+  }
+
+  /* 네비게이션 바 */
+  .navbar {
+    @apply fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-lg border-t border-gray-100 px-4 py-2 z-50;
+  }
+
+  /* 헤더 */
+  .header {
+    @apply sticky top-0 bg-white/80 backdrop-blur-lg border-b border-gray-100 px-4 py-3 z-40;
+  }
+
+  /* 이미지 컨테이너 */
+  .image-container {
+    @apply relative overflow-hidden rounded-2xl bg-gray-100;
+  }
+
+  /* 그리드 레이아웃 */
+  .product-grid {
+    @apply grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5;
+  }
+
+  /* 텍스트 스타일 */
+  .text-headline {
+    @apply text-2xl sm:text-3xl font-bold tracking-tight;
+  }
+
+  .text-subtitle {
+    @apply text-lg sm:text-xl font-semibold;
+  }
+
+  .text-body {
+    @apply text-sm sm:text-base text-gray-600;
+  }
+
+  .text-caption {
+    @apply text-xs sm:text-sm text-gray-500;
+  }
+}
+
+/* 애니메이션 */
+@keyframes swing {
+  0%, 100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+.swing-animation-1 {
+  animation: swing 2s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.swing-animation-2 {
+  animation: swing 2.2s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.swing-animation-3 {
+  animation: swing 2.4s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.swing-animation-4 {
+  animation: swing 2.6s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.swing-animation-5 {
+  animation: swing 2.8s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+/* 스크롤바 스타일링 */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* 커스텀 스크롤바 */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  @apply bg-transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  @apply bg-gray-300 rounded-full;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  @apply bg-gray-400;
+}
+
+/* 안전 영역 패딩 (모바일 노치 대응) */
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 모바일 최적화 탭 영역 */
+.touch-target {
+  @apply min-h-[44px] min-w-[44px];
+}
+
+/* 커서 트레일 효과를 위한 SVG 스타일 */
+svg[data-cursor-trail] {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 100%;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+svg[data-cursor-trail] line {
+  stroke-width: 10;
+  stroke-linecap: round;
+}
