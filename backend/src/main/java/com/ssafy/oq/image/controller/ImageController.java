@@ -1,5 +1,6 @@
 package com.ssafy.oq.image.controller;
 
+import com.ssafy.oq.image.dto.GenderRequestDto;
 import com.ssafy.oq.image.dto.ImageUploadResponseDto;
 import com.ssafy.oq.image.service.ImageUploadService;
 import com.ssafy.oq.user.entity.User;
@@ -132,18 +133,18 @@ public class ImageController {
         @ApiResponse(responseCode = "401", description = "인증되지 않은 사용자")
     })
     public ResponseEntity<ImageUploadResponseDto> setDefaultMannequin(
-            @Parameter(description = "마네킹 타입 (male, female)", required = true)
-            @RequestParam("type") String mannequinType,
+            @RequestBody GenderRequestDto request,
             @AuthenticationPrincipal User user) {
         
+        String mannequinType = request.getGender().toLowerCase();
         log.info("Default mannequin setting request from user: {}, type: {}", user.getUserId(), mannequinType);
-        
+
         try {
             // 기존 이미지가 있다면 삭제
             if (user.getModelImg() != null && !user.getModelImg().isEmpty()) {
                 imageUploadService.deleteModelImage(user.getModelImg());
             }
-            
+
             // 기본 마네킹 이미지 URL 생성
             String defaultImageUrl = generateDefaultMannequinUrl(mannequinType);
             
@@ -165,17 +166,16 @@ public class ImageController {
     }
 
     private String generateDefaultMannequinUrl(String mannequinType) {
-        // 기본 마네킹 이미지 URL을 생성
-        // 실제 구현에서는 S3에 업로드된 기본 마네킹 이미지들의 URL을 반환
-        String baseUrl = "https://your-bucket-name.s3.ap-northeast-2.amazonaws.com/default-mannequins/";
-        
+        // 플레이스홀더 이미지 서비스 사용
+        String placeholderBase = "https://via.placeholder.com/400x600/";
+
         switch (mannequinType.toLowerCase()) {
             case "male":
-                return baseUrl + "male-mannequin.jpg";
+                return placeholderBase + "4A90E2/FFFFFF?text=Male+Mannequin";
             case "female":
-                return baseUrl + "female-mannequin.jpg";
+                return placeholderBase + "FF69B4/FFFFFF?text=Female+Mannequin";
             default:
-                return baseUrl + "default-mannequin.jpg";
+                return placeholderBase + "A9A9A9/FFFFFF?text=Default+Mannequin";
         }
     }
 }

@@ -4,7 +4,7 @@
 # Claude AI 설정 파일 및 디렉토리
 .claude/
 CLAUDE.md
-
+ai/__pycache__/
 # ===========================================================
 # 환경 변수 및 보안 설정
 # ===========================================================
@@ -19,6 +19,7 @@ CLAUDE.md
 /workspace.xml
 /mavenHomeManager.xml
 
+venv
 # HTTP 클라이언트 요청 파일
 /httpRequests/
 

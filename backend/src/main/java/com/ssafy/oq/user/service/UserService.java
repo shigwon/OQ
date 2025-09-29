@@ -4,6 +4,7 @@ import com.ssafy.oq.common.jwt.JwtTokenProvider;
 import com.ssafy.oq.user.dto.*;
 import com.ssafy.oq.user.entity.User;
 import com.ssafy.oq.user.exception.DuplicateUserException;
+import com.ssafy.oq.user.exception.EmailVerificationException;
 import com.ssafy.oq.user.exception.InvalidPasswordException;
 import com.ssafy.oq.user.exception.UserNotFoundException;
 import com.ssafy.oq.user.repository.UserRepository;
@@ -247,13 +248,40 @@ public class UserService {
         if (userRepository.existsByLoginId(signUpRequestDto.getLoginId())) {
             throw new DuplicateUserException("이미 사용중인 로그인 ID입니다.");
         }
-        
+
         if (userRepository.existsByEmail(signUpRequestDto.getEmail())) {
             throw new DuplicateUserException("이미 사용중인 이메일입니다.");
         }
-        
+
         if (userRepository.existsByNickName(signUpRequestDto.getNickName())) {
             throw new DuplicateUserException("이미 사용중인 닉네임입니다.");
+        }
+    }
+
+    /**
+     * 닉네임 중복 검증
+     */
+    public void validateNicknameDuplicate(String nickname) {
+        if (userRepository.existsByNickName(nickname)) {
+            throw new DuplicateUserException("이미 사용중인 닉네임입니다.");
+        }
+    }
+
+    /**
+     * 로그인 ID 중복 검증
+     */
+    public void validateLoginIdDuplicate(String loginId) {
+        if (userRepository.existsByLoginId(loginId)) {
+            throw new DuplicateUserException("이미 사용중인 아이디입니다.");
+        }
+    }
+
+    /**
+     * 이메일 중복 검증
+     */
+    public void validateEmailDuplicate(String email) {
+        if (userRepository.existsByEmail(email)) {
+            throw new DuplicateUserException("이미 사용중인 이메일입니다.");
         }
     }
     
@@ -271,6 +299,65 @@ public class UserService {
     private User findUserByUserId(Integer userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("사용자를 찾을 수 없습니다."));
+    }
+    
+    /**
+     * 아이디 찾기
+     * 이름과 이메일 인증을 통해 아이디를 찾습니다.
+     */
+    @Transactional(readOnly = true)
+    public FindIdResponseDto findLoginId(FindIdRequestDto findIdRequestDto) {
+        log.info("아이디 찾기 시도: name = {}, email = {}", findIdRequestDto.getName(), findIdRequestDto.getEmail());
+
+        // 인증된 코드의 이메일 주소 조회 (재사용용)
+        String verifiedEmail = emailService.getEmailByVerifiedCode(findIdRequestDto.getVerificationCode());
+
+        // 인증된 이메일과 요청 이메일 일치 확인
+        if (!verifiedEmail.equals(findIdRequestDto.getEmail())) {
+            throw new EmailVerificationException("인증 코드와 이메일이 일치하지 않습니다.");
+        }
+
+        // 이름과 이메일로 사용자 조회
+        User user = userRepository.findByNameAndEmail(findIdRequestDto.getName(), findIdRequestDto.getEmail())
+                .orElseThrow(() -> new UserNotFoundException("해당 정보로 가입된 사용자를 찾을 수 없습니다."));
+
+        log.info("아이디 찾기 완료: loginId = {}", user.getLoginId());
+
+        return FindIdResponseDto.of(user.getLoginId(), user.getCreatedAt());
+    }
+    
+    /**
+     * 비밀번호 초기화
+     * 아이디, 이름, 이메일 인증을 통해 비밀번호를 재설정합니다.
+     */
+    public void resetPassword(PasswordResetRequestDto resetRequestDto) {
+        log.info("비밀번호 초기화 시도: loginId = {}, name = {}", resetRequestDto.getLoginId(), resetRequestDto.getName());
+
+        // 비밀번호와 비밀번호 확인 일치 검증
+        if (!resetRequestDto.getNewPassword().equals(resetRequestDto.getConfirmPassword())) {
+            throw new InvalidPasswordException("새 비밀번호와 비밀번호 확인이 일치하지 않습니다.");
+        }
+
+        // 인증된 코드의 이메일 주소 조회 (재사용용)
+        String verifiedEmail = emailService.getEmailByVerifiedCode(resetRequestDto.getVerificationCode());
+
+        // 인증된 이메일과 요청 이메일 일치 확인
+        if (!verifiedEmail.equals(resetRequestDto.getEmail())) {
+            throw new EmailVerificationException("인증 코드와 이메일이 일치하지 않습니다.");
+        }
+
+        // 아이디, 이름, 이메일로 사용자 조회
+        User user = userRepository.findByLoginIdAndNameAndEmail(
+                resetRequestDto.getLoginId(),
+                resetRequestDto.getName(),
+                resetRequestDto.getEmail())
+                .orElseThrow(() -> new UserNotFoundException("해당 정보로 가입된 사용자를 찾을 수 없습니다."));
+
+        // 비밀번호 재설정
+        user.setPassword(passwordEncoder.encode(resetRequestDto.getNewPassword()));
+        userRepository.save(user);
+
+        log.info("비밀번호 초기화 완료: userId = {}", user.getUserId());
     }
     
     /**

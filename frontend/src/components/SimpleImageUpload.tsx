@@ -17,7 +17,7 @@ export const SimpleImageUpload: React.FC = () => {
     formData.append('file', selectedFile);
 
     try {
-      const response = await fetch('/api/images/model-image', {
+      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/images/model-image`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('accessToken')}`

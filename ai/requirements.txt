@@ -3,6 +3,11 @@ langgraph>=0.2.0
 langchain-core>=0.3.0  
 openai>=1.0.0
 
+# FastAPI 웹 서버
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+pydantic>=2.5.0
+
 # 데이터베이스
 pymysql>=1.1.0
 mysql-connector-python>=8.0.0
@@ -26,6 +31,10 @@ python-dateutil>=2.8.0
 
 # 타입 힌트 (Python < 3.9)
 typing-extensions>=4.0.0
+
+# Kafka
+aiokafka>=0.11.0
+kafka-python>=2.0.2
 
 # 선택적 - 그래프 시각화
 # 'langgraph[png]'  # PNG 생성하려면 주석 해제

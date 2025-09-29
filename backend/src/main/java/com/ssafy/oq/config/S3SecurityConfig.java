@@ -106,7 +106,7 @@ public class S3SecurityConfig {
             CORSRule corsRule = CORSRule.builder()
                     .allowedHeaders("*")
                     .allowedMethods("GET", "PUT", "POST", "DELETE", "HEAD")
-                    .allowedOrigins("http://localhost:3000", "http://localhost:5173") // 프론트엔드 URL
+                    .allowedOrigins("https://j13c202.p.ssafy.io", "https://todaycuration.site", "http://localhost:3000", "http://localhost:5173") // 프론트엔드 URL
                     .exposeHeaders("ETag", "x-amz-server-side-encryption", "x-amz-request-id")
                     .maxAgeSeconds(3000)
                     .build();

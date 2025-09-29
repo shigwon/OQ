@@ -1,0 +1,31 @@
+services:
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+      args:
+        ENV: ${ENVIRONMENT:-prod}
+    container_name: oq-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - frontend_dist:/usr/share/nginx/html
+      - /etc/letsencrypt:/etc/letsencrypt
+    networks:
+      - oq-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  frontend_dist:
+    name: oq_frontend_dist
+
+networks:
+  oq-network:
+    external: true
+    name: oq-network

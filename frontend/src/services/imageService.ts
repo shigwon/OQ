@@ -1,6 +1,6 @@
-import { ImageUploadResponse } from '../types/api';
+import type { ImageUploadResponse } from '../types/api';
 
-const API_BASE_URL = 'http://localhost:8080/api';
+const API_BASE_URL = `${import.meta.env.VITE_API_BASE_URL}/api`;
 
 class ImageService {
   private getAuthHeaders(): HeadersInit {

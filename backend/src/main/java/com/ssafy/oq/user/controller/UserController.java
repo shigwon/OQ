@@ -3,6 +3,7 @@ package com.ssafy.oq.user.controller;
 import com.ssafy.oq.image.service.ImageUploadService;
 import com.ssafy.oq.user.dto.*;
 import com.ssafy.oq.user.entity.User;
+import com.ssafy.oq.user.exception.DuplicateUserException;
 import com.ssafy.oq.user.service.EmailService;
 import com.ssafy.oq.user.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -18,6 +19,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.HashMap;
+import java.util.Map;
 
 @Slf4j
 @RestController
@@ -61,15 +65,25 @@ public class UserController {
     }
     
     @PostMapping("/email/send")
-    @Operation(summary = "이메일 인증 코드 발송", description = "회원가입을 위한 이메일 인증 코드를 발송합니다.")
+    @Operation(summary = "이메일 인증 코드 발송", description = "용도에 따른 이메일 인증 코드를 발송합니다.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "이메일 발송 성공"),
-            @ApiResponse(responseCode = "400", description = "잘못된 이메일 형식"),
-            @ApiResponse(responseCode = "409", description = "이미 사용중인 이메일")
+            @ApiResponse(responseCode = "400", description = "잘못된 이메일 형식")
     })
-    public ResponseEntity<String> sendVerificationEmail(@RequestParam String email) {
-        log.info("이메일 인증 코드 발송 요청: {}", email);
-        emailService.sendVerificationEmailByEmail(email);
+    public ResponseEntity<String> sendVerificationEmail(
+            @RequestParam String email,
+            @RequestParam(defaultValue = "SIGNUP") String type) {
+        log.info("이메일 인증 코드 발송 요청: email={}, type={}", email, type);
+
+        EmailService.EmailPurpose purpose;
+        try {
+            purpose = EmailService.EmailPurpose.valueOf(type.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            purpose = EmailService.EmailPurpose.SIGNUP;
+        }
+
+        emailService.sendVerificationEmailWithPurpose(email, purpose);
+
         return ResponseEntity.ok("인증 코드가 이메일로 발송되었습니다.");
     }
     
@@ -85,7 +99,73 @@ public class UserController {
         emailService.verifyEmailByCode(verificationRequestDto.getVerificationCode());
         return ResponseEntity.ok("이메일 인증이 완료되었습니다.");
     }
-    
+
+    @GetMapping("/check-nickname")
+    @Operation(summary = "닉네임 중복 검사", description = "닉네임이 이미 사용 중인지 확인합니다.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "사용 가능한 닉네임"),
+            @ApiResponse(responseCode = "409", description = "이미 사용 중인 닉네임")
+    })
+    public ResponseEntity<Map<String, String>> checkNickname(@RequestParam String nickname) {
+        log.info("닉네임 중복 검사 요청: {}", nickname);
+
+        try {
+            userService.validateNicknameDuplicate(nickname);
+            Map<String, String> response = new HashMap<>();
+            response.put("message", "사용 가능한 닉네임입니다.");
+            return ResponseEntity.ok(response);
+        } catch (DuplicateUserException e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("error", "DUPLICATE_NICKNAME");
+            error.put("message", "이미 사용 중인 닉네임입니다.");
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+        }
+    }
+
+    @GetMapping("/check-loginid")
+    @Operation(summary = "로그인 ID 중복 검사", description = "로그인 ID가 이미 사용 중인지 확인합니다.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "사용 가능한 아이디"),
+            @ApiResponse(responseCode = "409", description = "이미 사용 중인 아이디")
+    })
+    public ResponseEntity<Map<String, String>> checkLoginId(@RequestParam String loginId) {
+        log.info("로그인 ID 중복 검사 요청: {}", loginId);
+
+        try {
+            userService.validateLoginIdDuplicate(loginId);
+            Map<String, String> response = new HashMap<>();
+            response.put("message", "사용 가능한 아이디입니다.");
+            return ResponseEntity.ok(response);
+        } catch (DuplicateUserException e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("error", "DUPLICATE_LOGINID");
+            error.put("message", "이미 사용 중인 아이디입니다.");
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+        }
+    }
+
+    @GetMapping("/check-email")
+    @Operation(summary = "이메일 중복 검사", description = "이메일이 이미 사용 중인지 확인합니다.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "사용 가능한 이메일"),
+            @ApiResponse(responseCode = "409", description = "이미 사용 중인 이메일")
+    })
+    public ResponseEntity<Map<String, String>> checkEmail(@RequestParam String email) {
+        log.info("이메일 중복 검사 요청: {}", email);
+
+        try {
+            userService.validateEmailDuplicate(email);
+            Map<String, String> response = new HashMap<>();
+            response.put("message", "사용 가능한 이메일입니다.");
+            return ResponseEntity.ok(response);
+        } catch (DuplicateUserException e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("error", "DUPLICATE_EMAIL");
+            error.put("message", "이미 사용 중인 이메일입니다.");
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+        }
+    }
+
     @GetMapping("/me")
     @SecurityRequirement(name = "JWT")
     @Operation(summary = "내 정보 조회", description = "현재 로그인한 사용자의 정보를 조회합니다.")
@@ -158,6 +238,34 @@ public class UserController {
         log.info("회원 탈퇴 요청: {}", user.getLoginId());
         userService.deleteUser(user.getLoginId());
         return ResponseEntity.noContent().build();
+    }
+    
+    @PostMapping("/find-id")
+    @Operation(summary = "아이디 찾기", description = "이름과 이메일 인증을 통해 아이디를 찾습니다.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "아이디 찾기 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 요청 데이터"),
+            @ApiResponse(responseCode = "404", description = "사용자를 찾을 수 없음"),
+            @ApiResponse(responseCode = "410", description = "만료된 인증 코드")
+    })
+    public ResponseEntity<FindIdResponseDto> findUserId(@Valid @RequestBody FindIdRequestDto findIdRequestDto) {
+        log.info("아이디 찾기 요청: name={}, email={}", findIdRequestDto.getName(), findIdRequestDto.getEmail());
+        FindIdResponseDto response = userService.findLoginId(findIdRequestDto);
+        return ResponseEntity.ok(response);
+    }
+    
+    @PostMapping("/reset-password")
+    @Operation(summary = "비밀번호 초기화", description = "아이디, 이름, 이메일 인증을 통해 비밀번호를 재설정합니다.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "비밀번호 초기화 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 요청 데이터"),
+            @ApiResponse(responseCode = "404", description = "사용자를 찾을 수 없음"),
+            @ApiResponse(responseCode = "410", description = "만료된 인증 코드")
+    })
+    public ResponseEntity<String> resetPassword(@Valid @RequestBody PasswordResetRequestDto resetRequestDto) {
+        log.info("비밀번호 초기화 요청: loginId={}, name={}", resetRequestDto.getLoginId(), resetRequestDto.getName());
+        userService.resetPassword(resetRequestDto);
+        return ResponseEntity.ok("비밀번호가 성공적으로 초기화되었습니다.");
     }
     
 }

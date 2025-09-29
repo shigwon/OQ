@@ -23,3 +23,50 @@ export interface User {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface StyleImage {
+  styleImageId: number;
+  styleCategoryId: number;
+  imageName: string;
+  imageUrl: string;
+  description?: string;
+  displayOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StyleCategory {
+  styleCategoryId: number;
+  categoryName: string;
+  displayName: string;
+  description: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  styleImages?: StyleImage[] | string[];
+}
+
+export interface UserStylePreference {
+  preferenceId: number;
+  userId: number;
+  styleCategoryId: number;
+  categoryName: string;
+  displayName: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StylePreferenceRequest {
+  stylePreferences: {
+    styleCategoryId: number;
+  }[];
+}
+
+export interface StylePreferenceResponse {
+  userId: number;
+  preferences: UserStylePreference[];
+  totalCount: number;
+  isCompleted: boolean;
+}
